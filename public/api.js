@@ -904,22 +904,19 @@ function createCastCard(person) {
   return card;
 }
 
-/**
- * Silky poster fade-in: the artwork starts invisible and fades
- * in over ~0.45s the moment its bitmap is ready — no abrupt
- * pop-in while a fresh row/grid fills in. Cache-safe: if the
- * image is already complete (memory/disk cache) the class is
- * applied synchronously; a poster that swaps to its fallback via
- * handleImageError still fades in when the fallback bitmap
- * arrives (the once-listener only fires on successful loads).
- */
+/** A small image fade which remains visible if scripts or an image fail. */
 function silkyImage(img) {
   if (!img) return;
   if (img.complete && img.naturalWidth > 0) {
     img.classList.add('is-loaded');
     return;
   }
-  img.addEventListener('load', () => img.classList.add('is-loaded'), { once: true });
+  img.classList.add('is-loading');
+  img.addEventListener('load', () => {
+    img.classList.remove('is-loading');
+    img.classList.add('is-loaded');
+  }, { once: true });
+  img.addEventListener('error', () => img.classList.remove('is-loading'), { once: true });
 }
 
 /** Escape user/API text before injecting into HTML. */
@@ -1087,8 +1084,71 @@ function setMeta(attribute, key, value) {
    6. COMMON UI INITIALIZER (runs on every page)
    ============================================================ */
 
+// Observe only existing card surfaces, not the entire document. Cards stay
+// visible by default if either browser API or JavaScript is unavailable.
+let cardEntrancesInitialized = false;
+function initCardEntrances() {
+  if (cardEntrancesInitialized || !window.IntersectionObserver || !window.MutationObserver) return;
+  const surfaces = document.querySelectorAll('.movies-row, .movies-grid');
+  if (!surfaces.length) return;
+  cardEntrancesInitialized = true;
+
+  const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+  const lastEntrance = new WeakMap();
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      const card = entry.target;
+      if (!entry.isIntersecting || !card.isConnected ||
+          (reducedMotion && reducedMotion.matches) ||
+          card.contains(document.activeElement)) return;
+
+      // A small cooldown avoids flickering if a card straddles a viewport edge.
+      const previous = lastEntrance.get(card);
+      if (previous !== undefined && entry.time - previous < 700) return;
+      lastEntrance.set(card, entry.time);
+      card.classList.toggle('zeus-card-from-top', entry.boundingClientRect.top < 0);
+      card.classList.add('zeus-card-enter');
+    });
+  }, { rootMargin: '0px', threshold: 0 });
+
+  const resetEntrance = (card) => card.classList.remove('zeus-card-enter', 'zeus-card-from-top');
+  const clearEntrance = (event) => {
+    if (event.animationName !== 'zeusCardEnter' || !event.target.classList.contains('zeus-card-enter')) return;
+    resetEntrance(event.target);
+  };
+  document.addEventListener('animationend', clearEntrance);
+  document.addEventListener('animationcancel', clearEntrance);
+  document.addEventListener('focusin', (event) => {
+    const card = event.target.closest && event.target.closest('.movie-card.zeus-card-enter');
+    if (card) resetEntrance(card);
+  });
+  const onMotionChange = (event) => {
+    if (!event.matches) return;
+    surfaces.forEach((surface) => {
+      surface.querySelectorAll(':scope > .movie-card.zeus-card-enter').forEach(resetEntrance);
+    });
+  };
+  if (reducedMotion && reducedMotion.addEventListener) reducedMotion.addEventListener('change', onMotionChange);
+  else if (reducedMotion && reducedMotion.addListener) reducedMotion.addListener(onMotionChange);
+
+  const isCard = (node) => node.nodeType === 1 && node.classList.contains('movie-card');
+  const mutations = new MutationObserver((records) => {
+    records.forEach((record) => {
+      record.removedNodes.forEach((node) => {
+        if (isCard(node)) { observer.unobserve(node); resetEntrance(node); }
+      });
+      record.addedNodes.forEach((node) => { if (isCard(node)) observer.observe(node); });
+    });
+  });
+  surfaces.forEach((surface) => {
+    surface.querySelectorAll(':scope > .movie-card').forEach((card) => observer.observe(card));
+    mutations.observe(surface, { childList: true });
+  });
+}
+
 function initCommonUI() {
   initPageLoader();
+  try { initCardEntrances(); } catch (motionError) { /* decoration must never block the page */ }
   initSmoothNavigation();
   initVisibilityPerf();
   initNavbar();
@@ -1750,8 +1810,7 @@ function syncSeenIntro() {
   }
 }
 
-/** Page loading animation — the existing lightning entrance plays on
-    the first visit and can still be skipped by clicking the overlay. */
+/** Release the legacy splash immediately; actual loading uses inline skeletons. */
 function initPageLoader() {
   const loader = $('#page-loader');
   if (!loader) return;
@@ -1763,67 +1822,12 @@ function initPageLoader() {
     if (event.key === INTRO_SEEN_KEY && event.newValue === '1') syncSeenIntro();
   });
 
-  // The head check hides the entrance before paint for returning visitors
-  // and fails open if neither storage can remember the visit.
-  if (document.documentElement.classList.contains('no-page-loader') || hasSeenIntro()) {
-    document.documentElement.classList.add('no-page-loader');
-    loader.remove();
-    return;
-  }
-
-  // Watch owns its separate entrance. Removing the generic loader here
-  // also leaves invalid watch URLs visible when no entrance is started.
-  if (document.getElementById('cine-overlay')) {
-    loader.remove();
-    return;
-  }
-
-  const reducedMotion = window.matchMedia
-    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reducedMotion) {
-    markIntroSeen();
-    loader.remove();
-    return;
-  }
-
-  // Record the visit before the animation begins, not only after it ends:
-  // a reload or navigation halfway through must not play the intro again.
-  const remembered = markIntroSeen();
-  let dismissed = false;
-  const dismissLoader = () => {
-    if (dismissed) return;
-    dismissed = true;
-    if (!remembered) markIntroSeen(); // storage might have recovered
-    loader.classList.add('hidden');
-    document.body.classList.remove('cine-hold');
-    setTimeout(() => loader.remove(), 1100);
-    loader.removeEventListener('click', dismissLoader);
-  };
-
-  loader.addEventListener('click', dismissLoader);
-  spawnLoaderParticles(loader);
-  injectSkyBolt(loader);
-  // Arm the existing choreography in one frame, then reveal the content
-  // when the name animation ends (or the visitor clicks to skip).
-  loader.classList.add('pr-go');
-  document.body.classList.add('cine-hold');
-
-  const nameEl = loader.querySelector('.loader-name');
-  const onRevealEnd = (event) => {
-    if (event.animationName === 'name-reveal') dismissLoader();
-  };
-  if (nameEl) {
-    const reveal = typeof nameEl.getAnimations === 'function'
-      ? nameEl.getAnimations().find((animation) => animation.animationName === 'name-reveal')
-      : null;
-    if (reveal && reveal.playState === 'finished') {
-      dismissLoader();
-    } else {
-      nameEl.addEventListener('animationend', onRevealEnd);
-    }
-  }
-  // Safety net for throttled tabs or engines that never emit animationend.
-  setTimeout(dismissLoader, 6000);
+  // Also tells the existing watch entrance to skip its full-screen overlay.
+  // This is independent of storage availability and never delays content.
+  document.documentElement.classList.add('no-page-loader');
+  document.body.classList.remove('cine-hold');
+  if (!hasSeenIntro()) markIntroSeen();
+  loader.remove();
 }
 
 /** Floating electric dust field for the cinematic loader —
