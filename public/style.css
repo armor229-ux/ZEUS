@@ -364,9 +364,11 @@ body.no-scroll {
   to { transform: rotate(360deg); }
 }
 
+/* A finite, gentle sweep runs only while real placeholders are present. */
 @keyframes shimmerSweep {
-  from { transform: translateX(-100%); }
-  to   { transform: translateX(100%); }
+  0% { opacity: 0; transform: translateX(-100%); }
+  12%, 88% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(100%); }
 }
 
 /* Skeleton building blocks */
@@ -385,7 +387,8 @@ body.no-scroll {
     rgba(255, 255, 255, 0.05) 50%,
     rgba(255, 255, 255, 0) 70%
   );
-  animation: shimmerSweep 1.7s infinite;
+  opacity: 0;
+  animation: shimmerSweep 1.4s ease-in-out 2;
 }
 
 .skeleton-line {
@@ -426,6 +429,13 @@ body.no-scroll {
     filter 1s cubic-bezier(0.16, 1, 0.3, 1),
     visibility 1s ease;
   will-change: opacity, transform, filter;
+}
+
+/* Legacy splash markup must never cover content, even before scripts load
+   or when JavaScript is unavailable. Loading feedback is inline below. */
+.page-loader,
+.cine-overlay {
+  display: none !important;
 }
 
 /* Sequence gate: api.js adds .pr-go the moment the strike
@@ -554,27 +564,24 @@ body.no-scroll {
    fades back in — no hard reload flash, no black screen.
    ============================================================ */
 @keyframes zeusPageIn {
-  from { opacity: 0; transform: scale(0.97); }
-  to   { opacity: 1; transform: scale(1); }
+  from { opacity: 0.96; }
+  to   { opacity: 1; }
 }
 
 .hero,
 main,
 footer,
 .ad-banner-wrapper {
-  animation: zeusPageIn 1s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation: zeusPageIn 220ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
-/* While the cinematic loader holds the stage, the page content
-   waits just off-state (scale 0.97 / opacity 0) and reveals the
-   moment the loader starts dissolving (api.js drops .cine-hold)
-   — a buttery crossfade with zero harsh cuts or black pops. */
+/* A stale loader script must not make content invisible. */
 body.cine-hold .hero,
 body.cine-hold main,
 body.cine-hold footer,
 body.cine-hold .ad-banner-wrapper {
   animation: none;
-  opacity: 0;
+  opacity: 1;
 }
 
 /* Leaving: only the content melts into the dark surface —
@@ -1519,7 +1526,13 @@ body.banner-visible {
     rgba(255, 255, 255, 0.04) 50%,
     rgba(255, 255, 255, 0) 65%
   );
-  animation: shimmerSweep 1.8s infinite;
+  opacity: 0;
+  animation: shimmerSweep 1.4s ease-in-out 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer::after,
+  .hero-skeleton::after { animation: none; }
 }
 
 /* ---- ZEUS page-load lightning flash ------------------------------
@@ -1854,18 +1867,15 @@ body.banner-visible {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  /* Silky film-card load: artwork starts invisible and fades in
-     once its bitmap is ready (api.js silkyImage adds .is-loaded)
-     instead of popping in abruptly mid-scroll. Opacity-only =
-     compositor work, no layout. */
-  opacity: 0;
-  transition: opacity 0.45s ease;
-}
-.poster-img.is-loaded {
+  /* Visible by default, even without JavaScript or after an image error. */
   opacity: 1;
+  transition: opacity 0.35s ease;
 }
+.poster-img.is-loading { opacity: 0.88; }
+.poster-img.is-loaded { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
-  .poster-img {
+  .poster-img,
+  .poster-img.is-loading {
     opacity: 1;
     transition: none;
   }
@@ -8716,65 +8726,36 @@ body[data-scroll-fast="1"] .movie-card::before {
 }
 
 /* ============================================================
-   47. SILKY FILM-CARD ENTRANCE
+   47. FILM-CARD VIEWPORT ENTRANCE
    ------------------------------------------------------------
-   Film cards no longer snap from skeleton to fully-rendered:
-   each card rises 14px + fades in over 0.5s with a tiny 35ms
-   per-card stagger, so rows and grids land like a dealt hand of
-   cards. Transform/opacity only — pure compositor work, zero
-   reflow. Delays cap at 10 cards per surface; cards deeper in a
-   grid (content-visibility: auto) start their clock when they
-   first render, so below-the-fold cards gently fade in as they
-   arrive while scrolling. Disabled under prefers-reduced-motion.
+   Cards are visible by default. The shared observer adds this
+   short class only at a viewport entry, including on the way
+   back up. Independent translate preserves the existing hover
+   transform; older browsers can use the opacity-only fallback.
    ============================================================ */
-@keyframes zeusCardIn {
-  from { opacity: 0; transform: translateY(14px) scale(0.98); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
+@keyframes zeusCardEnter {
+  from { opacity: 0.88; translate: 0 var(--zeus-card-entry-y, 6px); }
+  to   { opacity: 1; translate: 0 0; }
 }
-
-.movies-row > .movie-card,
-.movies-grid > .movie-card {
-  animation: zeusCardIn 0.5s var(--ease-out) backwards;
+.movies-row > .movie-card.zeus-card-enter,
+.movies-grid > .movie-card.zeus-card-enter {
+  animation: zeusCardEnter 280ms var(--ease-out);
 }
+.movie-card.zeus-card-from-top { --zeus-card-entry-y: -6px; }
 
-/* Scrollbar-drag / fast-fling guard — same pattern as §46E/§46F:
-   while body[data-scroll-fast] is active (set by the rAF velocity
-   module in header-autohide.js during scrollbar drags and flings),
-   cards streaming past skip the entrance animation — dozens of
-   staggered 0.5s animations firing per dragged screenful is pure
-   scroll tax. Cards that first render AFTER the drag settles
-   (~140ms) still get the full silky entrance. Zero change at rest. */
-body[data-scroll-fast="1"] .movies-row > .movie-card,
-body[data-scroll-fast="1"] .movies-grid > .movie-card {
+/* Never move a focused control, and keep its keyboard outline visible. */
+.movies-row > .movie-card.zeus-card-enter:focus-within,
+.movies-grid > .movie-card.zeus-card-enter:focus-within {
   animation: none;
 }
-
-.movies-row > .movie-card:nth-child(2),
-.movies-grid > .movie-card:nth-child(2) { animation-delay: 35ms; }
-.movies-row > .movie-card:nth-child(3),
-.movies-grid > .movie-card:nth-child(3) { animation-delay: 70ms; }
-.movies-row > .movie-card:nth-child(4),
-.movies-grid > .movie-card:nth-child(4) { animation-delay: 105ms; }
-.movies-row > .movie-card:nth-child(5),
-.movies-grid > .movie-card:nth-child(5) { animation-delay: 140ms; }
-.movies-row > .movie-card:nth-child(6),
-.movies-grid > .movie-card:nth-child(6) { animation-delay: 175ms; }
-.movies-row > .movie-card:nth-child(7),
-.movies-grid > .movie-card:nth-child(7) { animation-delay: 210ms; }
-.movies-row > .movie-card:nth-child(8),
-.movies-grid > .movie-card:nth-child(8) { animation-delay: 245ms; }
-.movies-row > .movie-card:nth-child(9),
-.movies-grid > .movie-card:nth-child(9) { animation-delay: 280ms; }
-.movies-row > .movie-card:nth-child(10),
-.movies-grid > .movie-card:nth-child(10) { animation-delay: 315ms; }
-.movies-row > .movie-card:nth-child(n+11),
-.movies-grid > .movie-card:nth-child(n+11) { animation-delay: 315ms; }
+.movie-card .card-link:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 3px;
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .movies-row > .movie-card,
-  .movies-grid > .movie-card {
-    animation: none;
-  }
+  .movies-row > .movie-card.zeus-card-enter,
+  .movies-grid > .movie-card.zeus-card-enter { animation: none; }
 }
 
 /* ============================================================
@@ -8819,7 +8800,7 @@ html {
    bfcache restores so BACK can never land on an invisible page.
    ============================================================ */
 @keyframes zeusPageIn {
-  from { opacity: 0; }
+  from { opacity: 0.96; }
   to   { opacity: 1; }
 }
 body {

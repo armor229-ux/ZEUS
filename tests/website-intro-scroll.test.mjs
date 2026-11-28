@@ -185,77 +185,50 @@ test('all intro pages perform the same fail-open check before the body', () => {
   assert.equal(count, 15);
 });
 
-test('first generic intro records its start and plays until the reveal ends', () => {
+test('the generic splash is released immediately and never holds content', () => {
   const env = introEnvironment();
+  env.body.classList.add('cine-hold'); // also recover an interrupted older intro
   env.intro.initPageLoader();
   assert.equal(env.local.getItem(key), '1');
-  assert.ok(env.loader.classList.contains('pr-go'));
-  assert.ok(env.body.classList.contains('cine-hold'));
-  env.name.emit('animationend', { animationName: 'another-animation' });
-  assert.equal(env.body.classList.contains('cine-hold'), true);
-  env.name.emit('animationend', { animationName: 'name-reveal' });
-  assert.ok(env.loader.classList.contains('hidden'));
+  assert.ok(env.loader.removed);
+  assert.ok(env.documentElement.classList.contains('no-page-loader'));
   assert.equal(env.body.classList.contains('cine-hold'), false);
-  env.timer.tick(1100);
-  assert.ok(env.loader.removed);
+  assert.equal(env.loader.classList.contains('pr-go'), false);
+  assert.doesNotThrow(() => env.intro.initPageLoader());
 });
 
-test('clicking or the existing safety timeout dismisses the generic intro', () => {
-  for (const action of ['click', 'timeout']) {
-    const env = introEnvironment();
-    env.intro.initPageLoader();
-    if (action === 'click') env.loader.emit('click');
-    else env.timer.tick(6000);
-    assert.equal(env.local.getItem(key), '1', action);
-    assert.equal(env.body.classList.contains('cine-hold'), false, action);
-  }
-});
-
-test('watch owns the first entrance, records its start, and invalid URLs cannot trap the generic loader', () => {
-  const env = introEnvironment({ cine: true });
+test('returning visitors do not wait for a splash or require a click', () => {
+  const env = introEnvironment({ local: storage({ values: { [key]: '1' } }) });
   env.intro.initPageLoader();
   assert.ok(env.loader.removed);
-  assert.equal(env.local.getItem(key), null);
-  env.intro.playCineEntrance();
-  assert.ok(env.overlay.classList.contains('cine-playing'));
-  assert.equal(env.local.getItem(key), '1');
-  env.timer.tick(1350);
-  assert.equal(env.local.getItem(key), '1');
-  assert.ok(env.overlay.classList.contains('cine-out'));
-  env.timer.tick(500);
-  assert.equal(env.overlay.style.display, 'none');
+  assert.equal(env.body.classList.contains('cine-hold'), false);
+  assert.ok(env.documentElement.classList.contains('no-page-loader'));
+});
+
+test('watch and invalid watch URLs do not wait behind an entrance', () => {
+  const watch = introEnvironment({ cine: true });
+  watch.intro.initPageLoader();
+  watch.intro.playCineEntrance();
+  assert.ok(watch.loader.removed);
+  assert.equal(watch.overlay.style.display, 'none');
+  assert.equal(watch.overlay.classList.contains('cine-playing'), false);
+  assert.equal(watch.shell.classList.contains('shell-enter'), false);
+  assert.equal(watch.local.getItem(key), '1');
 
   const invalid = introEnvironment({ cine: true });
   invalid.intro.initPageLoader();
   invalid.intro.hideCineOverlay(true);
   assert.ok(invalid.loader.removed);
   assert.equal(invalid.overlay.style.display, 'none');
-  assert.equal(invalid.local.getItem(key), null);
 });
 
-test('watch click skips and returning visitors skip both overlays', () => {
-  const first = introEnvironment({ cine: true });
-  first.intro.initPageLoader();
-  first.intro.playCineEntrance();
-  first.overlay.emit('click');
-  assert.ok(first.overlay.classList.contains('cine-out'));
-  assert.equal(first.local.getItem(key), '1');
-
-  const returning = introEnvironment({ cine: true, local: first.local });
-  returning.intro.initPageLoader();
-  returning.intro.playCineEntrance();
-  assert.ok(returning.loader.removed);
-  assert.equal(returning.overlay.style.display, 'none');
-  assert.equal(returning.shell.classList.contains('shell-enter'), false);
-});
-
-test('refreshing or navigating during either first entrance never replays it', () => {
+test('refreshing or navigating cannot bring the splash back', () => {
   for (const cine of [false, true]) {
     const first = introEnvironment({ cine });
     first.intro.initPageLoader();
     if (cine) first.intro.playCineEntrance();
-    assert.equal(first.local.getItem(key), '1'); // animation still playing
-    assert.equal(cine ? first.overlay.classList.contains('cine-done') : first.loader.removed, false);
+    assert.ok(first.loader.removed);
+    assert.equal(first.local.getItem(key), '1');
 
     const next = introEnvironment({ cine, local: first.local });
     runEarly(earlyScript(read(cine ? 'watch.html' : 'privacy.html')), next.local, next.session, next.document);
@@ -281,61 +254,50 @@ test('reduced motion hides both entrances before scripts and never starts either
   }
 });
 
-test('blocked persistent writes fall back to session, and fully blocked storage fails open', () => {
+test('blocked storage falls back safely without holding the page', () => {
   const local = storage({ blockRead: true, blockWrite: true });
   const session = storage();
   const env = introEnvironment({ local, session });
   env.intro.initPageLoader();
   assert.equal(session.getItem(key), '1');
-  env.loader.emit('click');
   assert.ok(env.intro.hasSeenIntro());
+  assert.ok(env.loader.removed);
 
-  // A storage object may accept writes but refuse reads, or silently drop
-  // writes. Verify the marker before relying on it instead of the fallback.
+  // Verify the marker before relying on it: writes can be ignored or unreadable.
   for (const unusableLocal of [storage({ blockRead: true }), storage({ ignoreWrite: true })]) {
     const fallback = storage();
     const current = introEnvironment({ local: unusableLocal, session: fallback });
     current.intro.initPageLoader();
     assert.equal(fallback.getItem(key), '1');
+    assert.ok(current.loader.removed);
   }
 
-  // If write access disappears after the early check, dismissing the
-  // entrance must still release the page even though it cannot be saved.
   const writesDenied = introEnvironment({
-    local: storage({ blockWrite: true }),
-    session: storage({ blockWrite: true })
+    local: storage({ blockWrite: true }), session: storage({ blockWrite: true })
   });
-  writesDenied.intro.initPageLoader();
-  assert.doesNotThrow(() => writesDenied.loader.emit('click'));
-  assert.equal(writesDenied.body.classList.contains('cine-hold'), false);
-  writesDenied.timer.tick(1100);
+  assert.doesNotThrow(() => writesDenied.intro.initPageLoader());
   assert.ok(writesDenied.loader.removed);
+  assert.equal(writesDenied.body.classList.contains('cine-hold'), false);
 
-  // When storage comes back during the entrance, dismissal retries saving.
-  for (const cine of [false, true]) {
-    let denied = true;
-    const data = storage();
-    const intermittent = {
-      getItem: data.getItem,
-      setItem(name, value) {
-        if (denied) throw new Error('storage temporarily unavailable');
-        data.setItem(name, value);
-      }
-    };
-    const recovery = introEnvironment({ local: intermittent, session: storage({ blockWrite: true }), cine });
-    recovery.intro.initPageLoader();
-    if (cine) recovery.intro.playCineEntrance();
-    assert.equal(data.getItem(key), null);
-    denied = false;
-    if (cine) recovery.overlay.emit('click');
-    else recovery.loader.emit('click');
-    assert.equal(data.getItem(key), '1');
-  }
+  let denied = true;
+  const data = storage();
+  const intermittent = {
+    getItem: data.getItem,
+    setItem(name, value) {
+      if (denied) throw new Error('storage temporarily unavailable');
+      data.setItem(name, value);
+    }
+  };
+  const recovery = introEnvironment({ local: intermittent, session: storage({ blockWrite: true }) });
+  recovery.intro.initPageLoader();
+  assert.equal(data.getItem(key), null);
+  denied = false;
+  assert.equal(recovery.intro.markIntroSeen(), true);
+  assert.equal(data.getItem(key), '1');
 
   const bothBlocked = introEnvironment({
     local: storage({ blockRead: true, blockWrite: true }),
-    session: storage({ blockRead: true, blockWrite: true }),
-    cine: true
+    session: storage({ blockRead: true, blockWrite: true }), cine: true
   });
   runEarly(earlyScript(read('watch.html')), bothBlocked.local, bothBlocked.session, bothBlocked.document);
   bothBlocked.intro.initPageLoader();
