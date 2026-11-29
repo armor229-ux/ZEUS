@@ -142,7 +142,7 @@ test('every shipped HTML route loads the same versioned local theme before body 
     'terms.html', 'tv.html', 'watch.html', 'watchlist.html'];
   for (const name of pages) {
     const page = read(name), end = page.indexOf('</head>');
-    for (const asset of ['zeus-theme.css?v=3', 'zeus-theme.js?v=3']) {
+    for (const asset of ['zeus-theme.css?v=4', 'zeus-theme.js?v=3']) {
       assert.ok(page.indexOf(asset) >= 0 && page.indexOf(asset) < end, name + ': ' + asset);
     }
     assert.ok(page.includes('logo.svg?v=2'), name + ': versioned official logo');
@@ -189,7 +189,9 @@ test('homepage replaces the provider promotion with catalog-backed movie shelves
   assert.doesNotMatch(html, /id="hero-(?:dots|prev|next)"/);
   assert.doesNotMatch(html, /Recently added in 4K/i);
   assert.match(html, /aria-label="Featured movies and TV shows"/);
-  assert.doesNotMatch(html, /id="genre-jump"|id="genre-row"|genre-subsection|href="\/genre"/);
+  assert.doesNotMatch(html, /id="genre-jump"|genre-subsection|href="\/genre"/);
+  assert.match(html, /id="section-genres"/);
+  assert.match(html, /id="genre-row"/);
   assert.match(html, /id="more-films-row"/);
   assert.match(script, /MORE_FILM_SOURCES = \[35, 28, 18, 27, 10749, 12, 878, 53\]/);
   assert.match(script, /HERO_BACKDROP_SIZE = 'original'/);

@@ -86,20 +86,30 @@
       thumb.style.transition = '';
     }
   }
-  function activate(item) {
+  function activate(item, instant) {
     if (!item || items.indexOf(item) === -1) return;
     items.forEach(function (other) {
       other.classList.toggle('active', other === item);
       if (other.tagName === 'A') {
-        if (other === item) other.setAttribute('aria-current', 'page');
+        if (other === item) other.setAttribute('aria-current', other.hash === '#section-genres' ? 'location' : 'page');
         else other.removeAttribute('aria-current');
       }
     });
-    place(item, false);
+    place(item, !!instant);
   }
   var initiallyActive = active();
   if (initiallyActive && initiallyActive.tagName === 'A') initiallyActive.setAttribute('aria-current', 'page');
   place(initiallyActive, true);
+  // A same-page fragment is a location, not a separate page. Keep the
+  // indicator accurate for direct links and browser back/forward as well.
+  var genresHere = pill.querySelector('a[href="#section-genres"]');
+  function syncHomeLocation() {
+    if (!genresHere) return;
+    if (window.location.hash === '#section-genres') activate(genresHere, true);
+    else if (initiallyActive) activate(initiallyActive, true);
+  }
+  syncHomeLocation();
+  window.addEventListener('hashchange', syncHomeLocation);
   pill.addEventListener('click', function (event) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     var item = event.target.closest && event.target.closest('.zeus-nav-item');
@@ -126,7 +136,7 @@
     requestAnimationFrame(function () { pending = false; place(active(), true); });
   }
   window.addEventListener('resize', schedulePlace, { passive: true });
-  window.addEventListener('pageshow', schedulePlace);
+  window.addEventListener('pageshow', function () { syncHomeLocation(); schedulePlace(); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedulePlace);
   if (window.ResizeObserver) {
     var observer = new ResizeObserver(schedulePlace);

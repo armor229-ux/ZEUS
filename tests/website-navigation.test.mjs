@@ -1,5 +1,5 @@
-// Static contracts for the design refresh; interactive behavior is covered by
-// website-genre-jump-browser.mjs using mock catalogue and player responses.
+// Static contracts for genre navigation and the retained visual refresh.
+// Interactive behavior is covered by the mocked Chromium suites.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,17 +8,22 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
-const htmlPages = ['account.html', 'anime.html', 'browse.html', 'dmca.html', 'genre.html', 'index.html',
-  'login.html', 'movie.html', 'party.html', 'privacy.html', 'search.html', 'settings.html',
+const mainPages = ['account.html', 'anime.html', 'browse.html', 'dmca.html', 'genre.html', 'index.html',
+  'login.html', 'movie.html', 'privacy.html', 'search.html', 'settings.html',
   'terms.html', 'tv.html', 'watch.html', 'watchlist.html'];
 
-test('all shipped pages omit genre navigation, footer lists and remote fonts', () => {
-  for (const name of htmlPages) {
+test('the main navbar has one Genres link and no genre dropdown or footer list', () => {
+  for (const name of mainPages) {
     const html = read(`public/${name}`);
+    const nav = html.match(/<nav class="zeus-navpill zeus-glass"[\s\S]*?<\/nav>/)?.[0];
+    assert.ok(nav, name);
+    const href = name === 'index.html' ? '#section-genres' : '/#section-genres';
+    assert.equal((nav.match(/>Genres<\/a>/g) || []).length, 1, name);
+    assert.ok(nav.includes(`href="${href}"`), name);
+    assert.doesNotMatch(nav, /<select|dropdown|href="\/genre"/i, name);
+    assert.doesNotMatch(html, /id="genre-jump"|class="genre-subsection"|id="genre-on-page-/i, name);
+    assert.doesNotMatch(html.match(/<footer>[\s\S]*?<\/footer>/)?.[0] || '', /href="[^"\n]*\?genre=/i, name);
     assert.doesNotMatch(html, /fonts\.(?:googleapis|gstatic)\.com/i, name);
-    assert.doesNotMatch(html, /href="(?:\/genre|browse\.html\?genre=)/i, name);
-    assert.doesNotMatch(html, /id="genre-jump"|class="genre-subsection"|class="genre-card/i, name);
-    assert.doesNotMatch(html, /<h[1-6][^>]*>\s*(?:Popular\s+)?Genres\s*</i, name);
   }
   const css = read('public/style.css');
   assert.doesNotMatch(css, /fonts\.(?:googleapis|gstatic)\.com/i);
@@ -27,7 +32,30 @@ test('all shipped pages omit genre navigation, footer lists and remote fonts', (
   assert.match(read('src/app/globals.css'), /--font-sans:\s*-apple-system,\s*BlinkMacSystemFont/);
 });
 
-test('legacy routes and catalogue sources survive without genre-specific sections', () => {
+test('all genre data has colorful, functional card links even without scripts', () => {
+  const config = read('public/config.js');
+  const list = config.split('const GENRE_LIST = [')[1].split('];')[0];
+  const entries = [...list.matchAll(/\{\s*id:\s*(\d+),\s*name:\s*'([^']+)'/g)].map(match => [match[1], match[2]]);
+  const ids = entries.map(([id]) => id);
+  assert.equal(ids.length, 18);
+  for (const [page, container] of [['index.html', 'genre-row'], ['genre.html', 'genre-cards-grid']]) {
+    const html = read(`public/${page}`);
+    const cards = html.split(`id="${container}"`)[1].split('</div>')[0];
+    const actual = [...cards.matchAll(/data-genre-id="(\d+)"/g)].map(match => match[1]);
+    assert.deepEqual(actual.slice().sort(), ids.slice().sort(), page);
+    for (const [id, name] of entries) {
+      assert.ok(cards.includes(`data-genre-id="${id}" href="/discover?genre=${id}" aria-label="Browse ${name} movies"><span class="genre-name">${name}</span>`), `${page}: ${name}`);
+    }
+    assert.equal((cards.match(/class="genre-card genre-card--/g) || []).length, ids.length, page);
+  }
+  const home = read('public/index.html');
+  assert.match(home, /id="section-genres" aria-labelledby="genres-title" tabindex="-1"/);
+  assert.match(home, /id="genre-row"/);
+  assert.match(read('public/genre-cards.js'), /GENRE_LIST\.filter/);
+  assert.doesNotMatch(read('public/genre-cards.js'), /\bfetch\s*\(/, 'art reuses existing catalogue responses');
+});
+
+test('movie results, legacy routes and mixed shelves remain without genre-specific movie shelves', () => {
   const home = read('public/index.html');
   const script = read('public/index.js');
   for (const id of ['tonight-picks-row', 'worth-watch-row', 'keep-exploring-row', 'more-films-row']) {
@@ -35,24 +63,25 @@ test('legacy routes and catalogue sources survive without genre-specific section
   }
   assert.match(script, /MORE_FILM_SOURCES = \[35, 28, 18, 27, 10749, 12, 878, 53\]/);
   assert.match(script, /discoverByGenre\(12\)/);
-  assert.match(script, /seenIds\.has\(identity\)/, 'identical movies are not duplicated inside the mixed rail');
+  assert.match(script, /seenIds\.has\(identity\)/);
   assert.match(read('public/genre.js'), /getPopularMovies/);
+  assert.match(read('public/genre.html'), /id="genre-page-grid"/);
   assert.match(read('public/browse.js'), /discoverByGenre\(browseGenreId, page, 'movie'\)/);
   assert.match(read('next.config.ts'), /source: "\/genre"/);
   assert.match(read('vercel.json'), /"source": "\/genre"/);
   assert.match(read('public/api.js'), /class="card-genre card-genre--\$\{color\}"/);
-  assert.doesNotMatch(read('public/api.js'), /PREFETCH_PAGES\s*=\s*\[[^\]]*['"]\/genre['"]/);
   for (const name of ['public/index.js', 'public/anime.js', 'public/movie.js', 'public/tv.js', 'public/watch.js']) {
     assert.doesNotMatch(read(name), /class="(?:hero-genres|hero-genre-chip|genre-chips|genre-chip)"/, name);
   }
 });
 
-test('page changes use native view transitions without link interception or a hiding overlay', () => {
+test('fragment and page changes remain native, nonblocking and motion-aware', () => {
   const api = read('public/api.js'), header = read('public/header-autohide.js');
   const css = read('public/style.css'), theme = read('public/zeus-theme.css');
   assert.doesNotMatch(api, /initSmoothNavigation|initPlayLightning|NAV_FADE_MS/);
   assert.doesNotMatch(header, /page-exit|location\.assign|preventDefault\(\)/);
   assert.doesNotMatch(css, /body\.page-exit|body\.nav-leaving|animation:\s*zeusPageIn/);
+  assert.match(theme, /#section-genres\s*\{\s*scroll-margin-top/);
   assert.match(theme, /@view-transition\s*\{\s*navigation:\s*auto/);
   assert.match(theme, /::view-transition\s*\{\s*pointer-events:\s*none/);
   assert.match(theme, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);

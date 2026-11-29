@@ -100,6 +100,8 @@ try {
     assert.equal(await page.locator('noscript .hero-title').isVisible(), true);
     assert.equal(await page.locator('#hero-skeleton').isVisible(), false);
     assert.equal(await page.locator('#genre-jump, nav a[href="/genre"]').count(), 0);
+    assert.equal(await page.locator('#genre-row .genre-card').count(), 18, 'genre links survive without JavaScript');
+    assert.equal(await page.getByRole('link', { name: 'Browse Comedy movies' }).getAttribute('href'), '/discover?genre=35');
     await page.goto(base + '/party.html');
     assert.equal(await page.locator('.party-action[href="login.html"]').count(), 1);
     assert.equal(await page.locator('.party-action[href="settings.html"]').count(), 1);
@@ -117,7 +119,8 @@ try {
     assert.equal(genreRequests.length, 8, 'all existing sources are shared with the mixed film rail');
     assert.equal(new Set(genreRequests.map(url => url.searchParams.get('with_genres'))).size, 8);
     await page.evaluate(() => stopAutoSlide());
-    assert.equal(await page.locator('#genre-jump, #genre-row, .genre-subsection, .zeus-navpill a[href="/genre"]').count(), 0);
+    assert.equal(await page.locator('#genre-jump, .genre-subsection, .zeus-navpill a[href="/genre"]').count(), 0);
+    assert.equal(await page.locator('#genre-row .genre-card').count(), 18);
     assert.deepEqual(await page.locator('#more-films-row .movie-card').first().locator('.card-genre').allTextContents(), ['Action', 'Comedy']);
     assert.equal(await page.locator('#section-arabic, #section-turkish, #hero-prev, #hero-next, #hero-dots, .hero-media-type').count(), 0);
     assert.equal(await page.locator('.hero-slide.active .hero-title').textContent(), 'Fixture Film 1');
@@ -314,7 +317,8 @@ try {
     await page.locator('#hero-error').waitFor({ state: 'visible' });
     await page.waitForSelector('#more-films-row .state-message');
     assert.equal(await page.locator('#hero-skeleton[hidden]').count(), 1, mode + ': skeleton is hidden');
-    assert.equal(await page.locator('#genre-jump, #genre-row, .genre-subsection, .zeus-navpill a[href="/genre"]').count(), 0);
+    assert.equal(await page.locator('#genre-jump, .genre-subsection, .zeus-navpill a[href="/genre"]').count(), 0);
+    assert.equal(await page.locator('#genre-row .genre-card').count(), 18);
     assert.equal(await page.locator('#more-films-row .movie-card').count(), 0, mode + ': no invented films');
     assert.equal(await page.locator('#more-films-row .btn-retry').count(), mode === 'error' ? 1 : 0);
     assert.equal(tmdbRequests.filter(url => url.pathname.endsWith('/discover/movie') && url.searchParams.has('with_genres')).length, 8);
@@ -558,7 +562,7 @@ try {
     await page.waitForSelector('#more-films-row .movie-card');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, width + ': homepage fits');
     const items = await page.locator('.zeus-navpill .zeus-nav-item:visible').all();
-    assert.equal(items.length, 5);
+    assert.equal(items.length, 6);
     await items[0].focus();
     for (let index = 0; index < items.length; index++) {
       if (index) await page.keyboard.press('Tab');
