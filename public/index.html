@@ -88,6 +88,8 @@
   </script>
   <!-- Subtitle colour + timing preferences (saved locally, applied globally) -->
   <script src="subtitle-prefs.js?v=1.4" defer></script>
+  <link rel="stylesheet" href="zeus-theme.css?v=1">
+  <script src="zeus-theme.js?v=1"></script>
 </head>
 <body>
 
@@ -133,12 +135,11 @@
 
     <nav class="zeus-navpill zeus-glass" aria-label="Main navigation">
       <a href="/" class="zeus-nav-item active">Home</a>
+      <select id="genre-jump" class="zeus-nav-item zeus-genre-select" aria-label="Jump to an on-page genre" hidden><option value="">Genres ▾</option></select>
       <a href="/anime" class="zeus-nav-item">Anime</a>
       <a href="/discover" class="zeus-nav-item">Discover</a>
       <a href="watchlist.html" class="zeus-nav-item">Library</a>
-      <a href="/genre" class="zeus-nav-item">Genre</a>
-      <a href="#section-arabic" class="zeus-nav-item">Arabic</a>
-      <a href="#section-turkish" class="zeus-nav-item">Turkish</a>
+      <a href="/genre" class="zeus-nav-item">All genres</a>
       <a href="search.html" class="zeus-nav-item zeus-nav-search">
         <svg class="zeus-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="11" cy="11" r="7"></circle>
@@ -167,20 +168,21 @@
   </div>
 
   <!-- ==================== HERO (auto-sliding featured) ==================== -->
-  <section class="hero" id="hero" aria-label="Featured movies and TV shows">
+  <section class="hero home-hero" id="hero" aria-label="Featured movies and TV shows">
     <div class="hero-skeleton" id="hero-skeleton"></div>
+    <noscript>
+      <style>.hero-skeleton { display: none; }</style>
+      <div class="hero-content"><div class="container"><div class="hero-text">
+        <h1 class="hero-title">Discover something to watch</h1>
+        <p class="hero-overview">Browse ZEUS by genre. Title information requires JavaScript.</p>
+        <a href="/genre" class="btn btn-glass">Browse genres</a>
+      </div></div></div>
+    </noscript>
     <!-- ZEUS page-load lightning flash (fires once, then fades) -->
     <div class="hero-lightning" aria-hidden="true">
       <svg viewBox="0 0 24 24"><path d="M13 2 4.5 13.5h5.2L8.6 22l8.9-11.8h-5.4L13 2z"/></svg>
     </div>
     <!-- Slides injected by index.js -->
-    <div class="hero-dots" id="hero-dots" role="tablist" aria-label="Featured slides"></div>
-    <button class="hero-arrow prev" id="hero-prev" aria-label="Previous featured slide">
-      <svg viewBox="0 0 24 24"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
-    </button>
-    <button class="hero-arrow next" id="hero-next" aria-label="Next featured slide">
-      <svg viewBox="0 0 24 24"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
-    </button>
     <!-- Trailer sound toggle (appears while a trailer is playing) -->
     <button class="hero-mute-btn" id="hero-mute-btn" type="button" hidden
             aria-label="Unmute trailer" title="Unmute trailer">
@@ -256,15 +258,6 @@
         <div class="movies-row movies-row--wide" id="trending-row"></div>
       </div>
     </section>
-
-    <!-- REMOVED (Genre update): the standalone Arabic Movies, Arabic TV
-         Series, Turkish Movies and Turkish TV Series home sections moved
-         into the Genre area at the bottom (#section-genres) — Arabic Films
-         and Turkish Films now live there ONLY. The loader calls in index.js
-         keep their row ids (#arabic-movies-row / #turkish-movies-row) and the
-         TV calls no-op gracefully (missing-element guard); the nav anchors
-         #section-arabic / #section-turkish still resolve (same ids, new
-         targets inside Genre). No empty containers, no duplicated content. -->
 
     <!-- NEW: Streaming Provider Tabs (Vidora is the only provider) -->
   <section class="content-section provider-section" id="provider-section" data-brand="vidora" aria-labelledby="provider-title">
@@ -355,19 +348,19 @@
       </div>
     </section>
 
-    <!-- NEW: Recently added in 4K -->
+    <!-- NEW: Recently Added -->
     <section class="content-section" aria-labelledby="recent-4k-title">
       <div class="container">
         <div class="section-header">
           <div class="section-heading">
-            <h2 class="section-title" id="recent-4k-title"><span class="title-bar"></span>Recently added in 4K</h2>
-            <p class="section-subtitle">The latest movies and series in Ultra HD</p>
+            <h2 class="section-title" id="recent-4k-title"><span class="title-bar"></span>Recently Added</h2>
+            <p class="section-subtitle">Recently released movies</p>
           </div>
           <div class="section-controls">
-            <button class="scroll-btn prev" data-target="#recent-4k-row" aria-label="Scroll recent 4K left">
+            <button class="scroll-btn prev" data-target="#recent-4k-row" aria-label="Scroll recently added left">
               <svg viewBox="0 0 24 24"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
             </button>
-            <button class="scroll-btn next" data-target="#recent-4k-row" aria-label="Scroll recent 4K right">
+            <button class="scroll-btn next" data-target="#recent-4k-row" aria-label="Scroll recently added right">
               <svg viewBox="0 0 24 24"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
             </button>
           </div>
@@ -416,46 +409,95 @@
         </div>
         <div class="genre-row" id="genre-row"></div>
 
-        <!-- Language subsections INSIDE the Genre area (moved from the
-             standalone home rows): Arabic Films + Turkish Films only — no
-             series here. Same row ids as before, so index.js's existing
-             loadLanguageRow calls fill them unchanged; the wrappers carry
-             #section-arabic / #section-turkish so the nav pill anchors
-             (identical hrefs on all pages) keep jumping to them. -->
-        <div class="genre-subsection" id="section-arabic" aria-labelledby="arabic-films-title">
-          <div class="section-header">
-            <div class="section-heading">
-              <h3 class="section-title" id="arabic-films-title"><span class="title-bar"></span>Arabic Films — أفلام عربية</h3>
-              <p class="section-subtitle">Popular movies in Arabic</p>
+        <div id="genre-sections">
+          <section class="genre-subsection" id="genre-on-page-35" aria-labelledby="genre-title-35" hidden>
+            <div class="section-header">
+              <h3 class="section-title" id="genre-title-35">Comedy</h3>
+              <div class="section-controls">
+                <a class="see-all" href="browse.html?genre=35">See all</a>
+                <button class="scroll-btn prev" type="button" data-target="#genre-films-35" aria-label="Scroll Comedy left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
+                <button class="scroll-btn next" type="button" data-target="#genre-films-35" aria-label="Scroll Comedy right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
+              </div>
             </div>
-            <div class="section-controls">
-              <button class="scroll-btn prev" data-target="#arabic-movies-row" aria-label="Scroll Arabic movies left">
-                <svg viewBox="0 0 24 24"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
-              </button>
-              <button class="scroll-btn next" data-target="#arabic-movies-row" aria-label="Scroll Arabic movies right">
-                <svg viewBox="0 0 24 24"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
-              </button>
+            <div class="movies-row" id="genre-films-35"></div>
+          </section>
+          <section class="genre-subsection" id="genre-on-page-28" aria-labelledby="genre-title-28" hidden>
+            <div class="section-header">
+              <h3 class="section-title" id="genre-title-28">Action</h3>
+              <div class="section-controls">
+                <a class="see-all" href="browse.html?genre=28">See all</a>
+                <button class="scroll-btn prev" type="button" data-target="#genre-films-28" aria-label="Scroll Action left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
+                <button class="scroll-btn next" type="button" data-target="#genre-films-28" aria-label="Scroll Action right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
+              </div>
             </div>
-          </div>
-          <div class="movies-row" id="arabic-movies-row"></div>
-        </div>
-
-        <div class="genre-subsection" id="section-turkish" aria-labelledby="turkish-films-title">
-          <div class="section-header">
-            <div class="section-heading">
-              <h3 class="section-title" id="turkish-films-title"><span class="title-bar"></span>Turkish Films — Filmler (Türkçe)</h3>
-              <p class="section-subtitle">Popular movies in Turkish</p>
+            <div class="movies-row" id="genre-films-28"></div>
+          </section>
+          <section class="genre-subsection" id="genre-on-page-18" aria-labelledby="genre-title-18" hidden>
+            <div class="section-header">
+              <h3 class="section-title" id="genre-title-18">Drama</h3>
+              <div class="section-controls">
+                <a class="see-all" href="browse.html?genre=18">See all</a>
+                <button class="scroll-btn prev" type="button" data-target="#genre-films-18" aria-label="Scroll Drama left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
+                <button class="scroll-btn next" type="button" data-target="#genre-films-18" aria-label="Scroll Drama right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
+              </div>
             </div>
-            <div class="section-controls">
-              <button class="scroll-btn prev" data-target="#turkish-movies-row" aria-label="Scroll Turkish movies left">
-                <svg viewBox="0 0 24 24"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
-              </button>
-              <button class="scroll-btn next" data-target="#turkish-movies-row" aria-label="Scroll Turkish movies right">
-                <svg viewBox="0 0 24 24"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
-              </button>
+            <div class="movies-row" id="genre-films-18"></div>
+          </section>
+          <section class="genre-subsection" id="genre-on-page-27" aria-labelledby="genre-title-27" hidden>
+            <div class="section-header">
+              <h3 class="section-title" id="genre-title-27">Horror</h3>
+              <div class="section-controls">
+                <a class="see-all" href="browse.html?genre=27">See all</a>
+                <button class="scroll-btn prev" type="button" data-target="#genre-films-27" aria-label="Scroll Horror left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
+                <button class="scroll-btn next" type="button" data-target="#genre-films-27" aria-label="Scroll Horror right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
+              </div>
             </div>
-          </div>
-          <div class="movies-row" id="turkish-movies-row"></div>
+            <div class="movies-row" id="genre-films-27"></div>
+          </section>
+          <section class="genre-subsection" id="genre-on-page-10749" aria-labelledby="genre-title-10749" hidden>
+            <div class="section-header">
+              <h3 class="section-title" id="genre-title-10749">Romance</h3>
+              <div class="section-controls">
+                <a class="see-all" href="browse.html?genre=10749">See all</a>
+                <button class="scroll-btn prev" type="button" data-target="#genre-films-10749" aria-label="Scroll Romance left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
+                <button class="scroll-btn next" type="button" data-target="#genre-films-10749" aria-label="Scroll Romance right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
+              </div>
+            </div>
+            <div class="movies-row" id="genre-films-10749"></div>
+          </section>
+          <section class="genre-subsection" id="genre-on-page-12" aria-labelledby="genre-title-12" hidden>
+            <div class="section-header">
+              <h3 class="section-title" id="genre-title-12">Adventure</h3>
+              <div class="section-controls">
+                <a class="see-all" href="browse.html?genre=12">See all</a>
+                <button class="scroll-btn prev" type="button" data-target="#genre-films-12" aria-label="Scroll Adventure left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
+                <button class="scroll-btn next" type="button" data-target="#genre-films-12" aria-label="Scroll Adventure right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
+              </div>
+            </div>
+            <div class="movies-row" id="genre-films-12"></div>
+          </section>
+          <section class="genre-subsection" id="genre-on-page-878" aria-labelledby="genre-title-878" hidden>
+            <div class="section-header">
+              <h3 class="section-title" id="genre-title-878">Science Fiction</h3>
+              <div class="section-controls">
+                <a class="see-all" href="browse.html?genre=878">See all</a>
+                <button class="scroll-btn prev" type="button" data-target="#genre-films-878" aria-label="Scroll Science Fiction left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
+                <button class="scroll-btn next" type="button" data-target="#genre-films-878" aria-label="Scroll Science Fiction right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
+              </div>
+            </div>
+            <div class="movies-row" id="genre-films-878"></div>
+          </section>
+          <section class="genre-subsection" id="genre-on-page-53" aria-labelledby="genre-title-53" hidden>
+            <div class="section-header">
+              <h3 class="section-title" id="genre-title-53">Thriller</h3>
+              <div class="section-controls">
+                <a class="see-all" href="browse.html?genre=53">See all</a>
+                <button class="scroll-btn prev" type="button" data-target="#genre-films-53" aria-label="Scroll Thriller left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
+                <button class="scroll-btn next" type="button" data-target="#genre-films-53" aria-label="Scroll Thriller right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
+              </div>
+            </div>
+            <div class="movies-row" id="genre-films-53"></div>
+          </section>
         </div>
       </div>
     </section>
@@ -568,14 +610,14 @@
 
   <!-- Scripts -->
   <script src="config.js?v=2.9"></script>
-  <script src="api.js?v=2.18"></script>
+  <script src="api.js?v=2.19"></script>
   <script src="watchlist.js?v=2.7"></script>
   <script src="continue-watching.js?v=1.3"></script>
-  <script src="index.js?v=2.11"></script>
+  <script src="index.js?v=2.12"></script>
   <script src="auth.js?v=3.1"></script>
   <script src="library.js?v=3.1"></script>
-  <script src="header-autohide.js?v=1.9"></script>
-  <script src="zeus-modals.js?v=1.1"></script>
+  <script src="header-autohide.js?v=2.0"></script>
+  <script src="zeus-modals.js?v=1.2"></script>
   <!-- Adsterra Social Bar + Popunder (end of body: ads never block first paint) -->
   <script src="https://pl31074978.profitableratecpmnetwork.com/5b/7f/22/5b7f22ede7d8a6ba8985f7ae6f0fee5d.js"></script>
   <script src="https://pl31074980.profitableratecpmnetwork.com/53/a6/6e/53a66e7f76455d567a95800c6705deda.js"></script>

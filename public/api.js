@@ -102,6 +102,17 @@ function writeCachedTMDBResponse(url, data) {
   writeTMDBSessionCache(cache);
 }
 
+// Explicit retry must also evict a successful but empty response.
+function evictCachedTMDBResponse(endpoint, params = {}) {
+  const url = buildTMDBUrl(endpoint, params);
+  tmdbGetCache.delete(url);
+  const cache = readTMDBSessionCache();
+  if (Object.prototype.hasOwnProperty.call(cache, url)) {
+    delete cache[url];
+    writeTMDBSessionCache(cache);
+  }
+}
+
 async function fetchFromTMDB(endpoint, params = {}) {
   const url = buildTMDBUrl(endpoint, params);
   const cached = tmdbGetCache.get(url);
@@ -272,7 +283,7 @@ async function discoverTVByProvider(providerId, page = 1) {
   });
 }
 
-/** Newest movie releases with real traction (>= 50 votes) — "Recently added in 4K". */
+/** Newest movie releases with real traction (>= 50 votes); resolution is not supplied by TMDB. */
 async function getRecentMovies(page = 1) {
   return fetchFromTMDB('/discover/movie', {
     sort_by: 'release_date.desc',
@@ -677,6 +688,14 @@ function getMediaYear(item) {
   return date ? date.split('-')[0] : 'N/A';
 }
 
+/** Use only studio names actually present in TMDB metadata. */
+function getProductionName(item) {
+  if (!item || !Array.isArray(item.production_companies)) return '';
+  const company = item.production_companies.find((entry) =>
+    entry && typeof entry.name === 'string' && entry.name.trim());
+  return company ? company.name.trim() : '';
+}
+
 /** Human readable date ('Jan 5, 2024') or 'N/A'. */
 function formatDate(dateString) {
   if (!dateString) return 'N/A';
@@ -814,7 +833,8 @@ const cardItemData = new WeakMap();
 function createMovieCard(item, { wide = false, rank = null, badge = null, metaNote = null } = {}) {
   const title = getMediaTitle(item);
   const year = getMediaYear(item);
-  const rating = item.vote_average ? item.vote_average.toFixed(1) : '';
+  const rating = Number.isFinite(item.vote_average) && item.vote_average > 0 ? item.vote_average.toFixed(1) : '';
+  const studio = getProductionName(item);
   const href = getMediaHref(item);
 
   // Wide cards lead with the cinematic backdrop; poster cards
@@ -875,6 +895,7 @@ function createMovieCard(item, { wide = false, rank = null, badge = null, metaNo
         <span>${rating}</span>` : ''}
         ${metaNote ? `<span class="dot"></span><span class="meta-note">${escapeHtml(metaNote)}</span>` : ''}
       </p>
+      ${studio ? `<p class="card-caption-meta caption-studio" title="${escapeHtml(studio)}">${escapeHtml(studio)}</p>` : ''}
     </div>
   `;
   silkyImage(card.querySelector('.poster-img'));
@@ -1100,6 +1121,7 @@ function initCardEntrances() {
       const card = entry.target;
       if (!entry.isIntersecting || !card.isConnected ||
           (reducedMotion && reducedMotion.matches) ||
+          (document.documentElement && document.documentElement.hasAttribute('data-reduce-motion')) ||
           card.contains(document.activeElement)) return;
 
       // A small cooldown avoids flickering if a card straddles a viewport edge.
@@ -1130,6 +1152,11 @@ function initCardEntrances() {
   };
   if (reducedMotion && reducedMotion.addEventListener) reducedMotion.addEventListener('change', onMotionChange);
   else if (reducedMotion && reducedMotion.addListener) reducedMotion.addListener(onMotionChange);
+  if (window.addEventListener) window.addEventListener('zeus-theme-change', () => {
+    if (document.documentElement && document.documentElement.hasAttribute('data-reduce-motion')) {
+      onMotionChange({ matches: true });
+    }
+  });
 
   const isCard = (node) => node.nodeType === 1 && node.classList.contains('movie-card');
   const mutations = new MutationObserver((records) => {
@@ -1178,6 +1205,8 @@ const PLAY_FLASH_MS = 420; // flash duration before navigation
 
 function initPlayLightning() {
   document.addEventListener('click', (event) => {
+    if (event.defaultPrevented || document.documentElement.hasAttribute('data-reduce-motion') ||
+        (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
     const link = event.target instanceof Element
       ? event.target.closest('a.btn-primary')
       : null;
@@ -1254,7 +1283,8 @@ function initLogoLightning() {
 /** One small jagged arc near the logo; `shooting` arcs fly
     outward (hover burst), ambient ones just flicker in place. */
 function spawnLogoArc(logo, shooting) {
-  if (!logo || !logo.isConnected) return;
+  if (!logo || !logo.isConnected || document.documentElement.hasAttribute('data-reduce-motion') ||
+      (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
 
   // 60FPS BOARD (PART 2): while a fast scroll fling / scrollbar
   // drag is running (body[data-scroll-fast], set by the rAF
@@ -1334,6 +1364,8 @@ function initRandomPageFlashes() {
 
 /** One brief yellow flash at a random viewport edge. */
 function spawnPageFlash() {
+  if (document.documentElement.hasAttribute('data-reduce-motion') ||
+      (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
   const flash = document.createElement('div');
   flash.className = 'page-flash';
   flash.setAttribute('aria-hidden', 'true');
@@ -1360,62 +1392,91 @@ function spawnPageFlash() {
 }
 
 /* ============================================================
-   6a. AMBIENT BACKDROP — the Apple TV+ cinematic colour glow
-   ------------------------------------------------------------
-   A fixed, full-screen layer (#ambient-bg, present on every
-   page) that lives behind all content (z-index: -2). Its
-   ::before paints the page's "base" image — the hero slide /
-   featured title backdrop — blurred 120px, saturated 180%, at
-   40% opacity, so the whole site floats in the colours of
-   whatever is on screen. Hovering a card temporarily repaints
-   the glow with THAT title's backdrop; leaving the cards
-   restores the page's base image. A drifting light beam
-   (::after) and a vignette overlay (#ambient-vignette) finish
-   the theatre look.
+   6a. ARTWORK-COLOURED AMBIENT LIGHT
+   Two shared blurred layers cross-fade art already shown by a card.
+   No canvas, pixel sampling, per-card layers or external service.
+   At rest the site's accent light remains visible instead.
    ============================================================ */
-
-const AMBIENT_FADE_DELAY_MS = 160; // grace so gliding between cards never flickers
+const AMBIENT_FADE_DELAY_MS = 160;
 
 const ambientBackdrop = {
   el: null,
-  baseUrl: null,     // the page's resting image (hero / detail backdrop)
+  layers: [],
+  activeLayer: -1,
+  activeUrl: '',
+  baseUrl: null, // retained for legacy callers; the resting light is the theme
+  focusedCard: null,
   resetTimer: null,
+  selectedTimer: null,
 
   init() {
     this.el = document.getElementById('ambient-bg');
+    const surface = document.querySelector('.zeus-bg-blur');
+    if (!this.el || !surface) return;
+    for (let i = 0; i < 2; i++) {
+      const layer = document.createElement('span');
+      layer.className = 'zeus-art-wash';
+      layer.setAttribute('aria-hidden', 'true');
+      surface.appendChild(layer);
+      this.layers.push(layer);
+    }
   },
 
-  /** Paint a URL into the glow layer via the --ambient-image var. */
-  paint(url) {
-    if (!this.el || !url) return;
-    this.el.style.setProperty('--ambient-image', `url("${url}")`);
-  },
-
-  /** Set the page's resting ambient image (hero slide, detail
-      backdrop, first browse result...). Call it whenever the
-      featured content changes. */
+  // Catalog/hero seeds never replace the resting theme. A selected
+  // detail title briefly shares its already-loaded backdrop, then the
+  // page returns to the theme unless a card is still focused/hovered.
   setBase(item) {
     const path = item && (item.backdrop_path || item.poster_path);
     this.baseUrl = path ? IMAGE_BASE_URL + BACKDROP_MD_SIZE + path : this.baseUrl;
-    if (this.baseUrl) this.paint(this.baseUrl);
+    const selected = document.getElementById('detail-page');
+    const art = selected && document.getElementById('detail-backdrop');
+    if (!art) return;
+    this.show(item, null, art);
+    clearTimeout(this.selectedTimer);
+    this.selectedTimer = setTimeout(() => {
+      if (!this.focusedCard && !hoverTrailerState.card) this.reset();
+    }, 1600);
   },
 
-  /** Card hover: temporarily repaint the glow with this title. */
-  show(item) {
-    if (!this.el) return;
-    const path = item && (item.backdrop_path || item.poster_path);
-    if (!path) return;
+  show(item, card, existingImage) {
+    if (!this.layers.length || document.documentElement.dataset.ambient === 'off') return false;
+    const img = existingImage || (card && card.querySelector('.poster-img'));
+    // src reflects a newly selected detail backdrop before currentSrc
+    // catches up; cards and detail art already use this same URL.
+    let url = img && (img.src || img.currentSrc);
+    if (!url && item && item.poster_path) url = IMAGE_BASE_URL + POSTER_CARD_SIZE + item.poster_path;
+    if (!url && item && item.backdrop_path) url = IMAGE_BASE_URL + BACKDROP_MD_SIZE + item.backdrop_path;
+    // Only the existing TMDB art is used. Placeholder data URLs and
+    // arbitrary injected strings never become CSS URLs.
+    try {
+      const parsed = new URL(url, window.location.href);
+      if (parsed.origin !== 'https://image.tmdb.org') return false;
+      url = parsed.href;
+    } catch (error) { return false; }
     clearTimeout(this.resetTimer);
-    this.paint(IMAGE_BASE_URL + BACKDROP_MD_SIZE + path);
+    if (url === this.activeUrl) return true;
+    const next = (this.activeLayer + 1) % this.layers.length;
+    this.layers[next].style.backgroundImage = `url("${url.replace(/["\\]/g, '')}")`;
+    this.layers[next].classList.add('is-active');
+    if (this.activeLayer >= 0) this.layers[this.activeLayer].classList.remove('is-active');
+    this.activeLayer = next;
+    this.activeUrl = url;
+    return true;
   },
 
-  /** Cursor left the cards: restore the page's base image. */
   reset() {
-    if (!this.el) return;
     clearTimeout(this.resetTimer);
-    this.resetTimer = setTimeout(() => {
-      if (this.baseUrl) this.paint(this.baseUrl);
-    }, AMBIENT_FADE_DELAY_MS);
+    const restore = () => {
+      if (document.documentElement.dataset.ambient !== 'off' &&
+          this.focusedCard && this.focusedCard.isConnected &&
+          this.show(cardItemData.get(this.focusedCard), this.focusedCard)) return;
+      this.layers.forEach((layer) => layer.classList.remove('is-active'));
+      this.activeUrl = '';
+    };
+    // Turning light off clears the active art even if a card retains focus;
+    // turning it back on can then restore the current focus cleanly.
+    if (document.documentElement.dataset.ambient === 'off') restore();
+    else this.resetTimer = setTimeout(restore, AMBIENT_FADE_DELAY_MS);
   }
 };
 
@@ -1433,9 +1494,8 @@ const ambientBackdrop = {
    the cursor leaves (no wasted video loads) and ONLY ONE
    trailer video is ever alive — hovering a new card destroys
    the previous one immediately. The ambient glow reacts the
-   instant the cursor arrives and reverts to the page's base
-   image on leave. Touch devices get neither (static artwork
-   + always-visible captions).
+   instant the cursor arrives and reverts to the theme on leave.
+   Keyboard focus and touch share the light without starting a trailer.
    ============================================================ */
 
 const CARD_TRAILER_DELAY_MS = 400; // dwell time before the trailer fades in
@@ -1459,6 +1519,49 @@ function initCardHoverTrailers() {
   // and embedded previews — this fires for ANY device that
   // actually moves a real mouse over a card.
   document.addEventListener('pointerover', onCardHoverPointerOver);
+  // Keyboard and touch get the same decorative light, without starting
+  // a trailer or intercepting the card's normal action.
+  document.addEventListener('focusin', (event) => {
+    const card = event.target.closest && event.target.closest('.movie-card');
+    if (!card || !cardItemData.has(card)) return;
+    ambientBackdrop.focusedCard = card;
+    ambientBackdrop.show(cardItemData.get(card), card);
+  });
+  document.addEventListener('focusout', (event) => {
+    const card = event.target.closest && event.target.closest('.movie-card');
+    if (!card || (event.relatedTarget && card.contains(event.relatedTarget))) return;
+    if (ambientBackdrop.focusedCard === card) ambientBackdrop.focusedCard = null;
+    if (hoverTrailerState.card && hoverTrailerState.card.isConnected) {
+      ambientBackdrop.show(cardItemData.get(hoverTrailerState.card), hoverTrailerState.card);
+    } else ambientBackdrop.reset();
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (event.pointerType !== 'touch') return;
+    const card = event.target.closest && event.target.closest('.movie-card');
+    if (card && cardItemData.has(card)) ambientBackdrop.show(cardItemData.get(card), card);
+  }, { passive: true });
+  const finishTouch = (event) => {
+    if (event.pointerType === 'touch') ambientBackdrop.reset();
+  };
+  document.addEventListener('pointerup', finishTouch, { passive: true });
+  document.addEventListener('pointercancel', finishTouch, { passive: true });
+
+  const motion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+  const stopReducedMotionPreview = () => {
+    if ((document.documentElement.hasAttribute('data-reduce-motion') || (motion && motion.matches)) &&
+        hoverTrailerState.card) endCardHover();
+  };
+  if (motion && motion.addEventListener) motion.addEventListener('change', stopReducedMotionPreview);
+  else if (motion && motion.addListener) motion.addListener(stopReducedMotionPreview);
+  window.addEventListener('zeus-theme-change', () => {
+    stopReducedMotionPreview();
+    if (document.documentElement.dataset.ambient === 'off') ambientBackdrop.reset();
+    else if (ambientBackdrop.focusedCard && ambientBackdrop.focusedCard.isConnected) {
+      ambientBackdrop.show(cardItemData.get(ambientBackdrop.focusedCard), ambientBackdrop.focusedCard);
+    } else if (hoverTrailerState.card && hoverTrailerState.card.isConnected) {
+      ambientBackdrop.show(cardItemData.get(hoverTrailerState.card), hoverTrailerState.card);
+    }
+  });
   // Cursor left the window entirely -> tidy up (no pointerover follows).
   document.addEventListener('pointerout', (event) => {
     if (event.pointerType && event.pointerType !== 'mouse') return;
@@ -1505,7 +1608,7 @@ function startCardHover(card) {
   // the full-screen ambient repaint until the gesture has settled,
   // while keeping ordinary hover feedback immediate at rest.
   const deferAmbient = document.body.hasAttribute('data-scroll-fast');
-  if (!deferAmbient) ambientBackdrop.show(cardItemData.get(card));
+  if (!deferAmbient) ambientBackdrop.show(cardItemData.get(card), card);
 
   hoverTrailerState.dwellTimer = setTimeout(() => confirmCardHover(card, deferAmbient), CARD_TRAILER_DELAY_MS);
 }
@@ -1523,7 +1626,9 @@ function confirmCardHover(card, deferAmbient = false) {
     hoverTrailerState.dwellTimer = setTimeout(() => confirmCardHover(card, deferAmbient), CARD_HOVER_GRACE_MS);
     return;
   }
-  if (deferAmbient) ambientBackdrop.show(item);
+  if (deferAmbient) ambientBackdrop.show(item, card);
+  if ((document.documentElement && document.documentElement.hasAttribute('data-reduce-motion')) ||
+      (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
 
   // Baseline "alive" state from the very first moment of the
   // dwell — the card never sits frozen, even offline.
@@ -1544,6 +1649,9 @@ function confirmCardHover(card, deferAmbient = false) {
 // Wait to mount the iframe until scrolling settles, and cancel on leave.
 function playCardTrailerWhenSettled(card, videoKey, item) {
   if (hoverTrailerState.card !== card || !card.isConnected) return;
+  // The lookup may finish after either motion preference changes.
+  if ((document.documentElement && document.documentElement.hasAttribute('data-reduce-motion')) ||
+      (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
   if (document.body.hasAttribute('data-scroll-fast')) {
     hoverTrailerState.dwellTimer = setTimeout(() => playCardTrailerWhenSettled(card, videoKey, item), CARD_HOVER_GRACE_MS);
     return;
@@ -1969,7 +2077,7 @@ const NAV_FADE_MS = 150; // content cross-fade before navigating (0.15s — boar
 
 function initSmoothNavigation() {
   const reducedMotion = window.matchMedia
-    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    && window.matchMedia('(prefers-reduced-motion: reduce)');
 
   document.addEventListener('click', (event) => {
     if (event.defaultPrevented || event.button !== 0) return;
@@ -1992,6 +2100,8 @@ function initSmoothNavigation() {
       return;
     }
     if (url.origin !== window.location.origin) return;
+    // Ordinary Login/Settings links belong to the in-place dialogs.
+    if (!url.search && !url.hash && /\/(?:login|settings)(?:\.html)?\/?$/.test(url.pathname)) return;
     // ZEUS FULL UPDATE (Part 1): the nav pill's clean routes (/, /anime,
     // /genre, /discover) join the .html routes so in-site tab switches
     // keep the same fade + no-loader transition. Everything else is
@@ -2002,7 +2112,7 @@ function initSmoothNavigation() {
     event.preventDefault();
 
     const go = () => { window.location.href = url.href; };
-    if (reducedMotion) {
+    if ((reducedMotion && reducedMotion.matches) || document.documentElement.hasAttribute('data-reduce-motion')) {
       go();
       return;
     }

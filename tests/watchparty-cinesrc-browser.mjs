@@ -233,7 +233,8 @@ try {
   const stoppedNormal = JSON.parse(await host.page.evaluate(() => sessionStorage.getItem('__fixture_navigation_cleanup')));
   assert.deepEqual(stoppedNormal, { player: 'about:blank', probes: 0 }, 'normal player and hidden probes stop before navigation');
   assert.equal(await host.page.locator('#tmdb-id').inputValue(), '533533');
-  assert.equal(await host.page.locator('select').count(), 1, 'only media type is selectable, not a party server');
+  assert.equal(await host.page.locator('#lobby select').count(), 1, 'only media type is selectable in the party lobby, not a party server');
+  assert.equal(await host.page.locator('#media-type').count(), 1);
   assert.equal(await host.page.locator('#party-player').count(), 1);
   await host.page.locator('#display-name').fill('Host');
   await host.page.locator('#rights').check();
@@ -244,6 +245,23 @@ try {
   assert.equal(room.provider, 'cinesrc');
   assert.equal(await host.page.locator('#room-role').textContent(), 'YOU ARE HOST');
   assert.equal(await host.page.evaluate(() => window.__usesSessionStorage), true);
+  await host.page.evaluate(() => {
+    window.__playerBeforeDialog = document.getElementById('party-player');
+    window.__sourceBeforeDialog = window.__playerBeforeDialog.src;
+  });
+  await host.page.locator('.party-action[href="settings.html"]').click();
+  await host.page.locator('#zeus-settings-modal').waitFor({ state: 'visible' });
+  await host.page.locator('#zm-glass').selectOption('solid');
+  await host.page.keyboard.press('Escape');
+  await host.page.locator('#zeus-settings-modal').waitFor({ state: 'hidden' });
+  await host.page.locator('.party-action[href="login.html"]').click();
+  await host.page.locator('#zeus-login-modal').waitFor({ state: 'visible' });
+  await host.page.keyboard.press('Escape');
+  await host.page.locator('#zeus-login-modal').waitFor({ state: 'hidden' });
+  assert.equal(await host.page.evaluate(() => document.getElementById('party-player') === window.__playerBeforeDialog &&
+    document.getElementById('party-player').src === window.__sourceBeforeDialog), true,
+  'account and appearance dialogs leave the active CineSrc iframe in place');
+  assert.equal(room.provider, 'cinesrc');
   const channel = await host.page.evaluate(() => ({ topic: window.__channels[0].topic, config: window.__channels[0].config }));
   assert.equal(channel.topic, 'zeus-party:' + CODE);
   assert.equal(channel.config.config.private, true);

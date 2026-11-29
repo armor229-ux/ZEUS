@@ -9,17 +9,28 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gqjgmniwvqcpsurzmbet.supabase.co wss://gqjgmniwvqcpsurzmbet.supabase.co; frame-src 'self' https://cinesrc.st; object-src 'none'; base-uri 'none'; form-action 'self'">
   <title>Watch Party · ZEUS</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="watchparty-cinesrc.css?v=3">
+  <link rel="stylesheet" href="watchparty-cinesrc.css?v=4">
   <script defer src="vendor/supabase-2.119.2.js"></script>
   <script defer src="watchparty-cinesrc-player.js?v=1"></script>
   <script defer src="watchparty-cinesrc.js?v=1"></script>
+  <link rel="stylesheet" href="settings.css?v=1.1">
+  <link rel="stylesheet" href="zeus-party-dialog.css?v=1">
+  <link rel="stylesheet" href="zeus-theme.css?v=1">
+  <script src="zeus-theme.js?v=1"></script>
+  <script defer src="auth.js?v=3.1"></script>
+  <script defer src="subtitle-prefs.js?v=1.4"></script>
+  <script defer src="zeus-modals.js?v=1.2"></script>
 </head>
-<body>
+<body class="zeus-party-page">
   <a class="sr-only skip-link" href="#main-content">Skip to content</a>
   <header class="topbar">
     <a class="brand" href="index.html" aria-label="ZEUS home"><img class="brand-logo" src="logo.svg" alt="ZEUS" decoding="async"><span class="brand-divider"></span><span class="brand-section">WATCH PARTY</span></a>
     <span class="topbar-note"><span class="dot"></span> A space for watching together</span>
-    <a class="back-link" id="back-to-viewing" href="index.html">Back to ZEUS <span aria-hidden="true">↗</span></a>
+    <nav class="party-actions" aria-label="Account and navigation">
+      <a class="party-action" href="login.html" aria-label="Login"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"/></svg><span>Login</span></a>
+      <a class="party-action" href="settings.html" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Settings</span></a>
+      <a class="back-link" id="back-to-viewing" href="index.html">Back to ZEUS <span aria-hidden="true">↗</span></a>
+    </nav>
   </header>
 
   <main class="page" id="main-content" tabindex="-1">

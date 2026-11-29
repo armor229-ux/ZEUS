@@ -26,7 +26,7 @@
 
   <!-- Styles -->
   <link rel="stylesheet" href="style.css?v=2.40">
-  <link rel="stylesheet" href="settings.css?v=1.0">
+  <link rel="stylesheet" href="settings.css?v=1.1">
 
   <!-- First-visit intro: returning visitors skip the overlay before first paint -->
   <script>
@@ -52,6 +52,8 @@
   <script>try{var __zs=JSON.parse(localStorage.getItem('zeus_settings')||'{}');if(__zs.theme&&__zs.theme!=='dark')document.documentElement.dataset.theme=__zs.theme;if(__zs.accent&&__zs.accent!=='gold')document.documentElement.dataset.accent=__zs.accent;if(__zs.reduceMotion)document.documentElement.dataset.reduceMotion='1';if(__zs.subtitleSize)document.documentElement.style.setProperty('--zeus-sub-size',__zs.subtitleSize/100);var __zc=localStorage.getItem('zeus_sub_color');if(__zc)document.documentElement.style.setProperty('--zeus-sub-color',__zc);}catch(e){}</script>
   <!-- Subtitle colour + timing preferences (saved locally, applied globally) -->
   <script src="subtitle-prefs.js?v=1.4" defer></script>
+  <link rel="stylesheet" href="zeus-theme.css?v=1">
+  <script src="zeus-theme.js?v=1"></script>
 </head>
 <body>
 
@@ -100,9 +102,7 @@
       <a href="/anime" class="zeus-nav-item">Anime</a>
       <a href="/discover" class="zeus-nav-item">Discover</a>
       <a href="watchlist.html" class="zeus-nav-item">Library</a>
-      <a href="/genre" class="zeus-nav-item">Genre</a>
-      <a href="index.html#section-arabic" class="zeus-nav-item">Arabic</a>
-      <a href="index.html#section-turkish" class="zeus-nav-item">Turkish</a>
+      <a href="/genre" class="zeus-nav-item">Genres</a>
       <a href="search.html" class="zeus-nav-item zeus-nav-search">
         <svg class="zeus-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="11" cy="11" r="7"></circle>
@@ -416,6 +416,31 @@
             </div>
 
             <div class="settings-row">
+              <label class="settings-row-name" for="appearance-ambient">Ambient light</label>
+              <select class="zeus-select" id="appearance-ambient" data-setting="ambient">
+                <option value="off">Off</option><option value="subtle">Subtle</option><option value="medium">Medium</option>
+              </select>
+            </div>
+            <div class="settings-row">
+              <label class="settings-row-name" for="appearance-tint">Ambient tint</label>
+              <select class="zeus-select" id="appearance-tint" data-setting="ambientTint">
+                <option value="accent">Match accent</option><option value="violet">Violet</option><option value="blue">Blue</option><option value="rose">Rose</option>
+              </select>
+            </div>
+            <div class="settings-row">
+              <label class="settings-row-name" for="appearance-glass">Glass appearance</label>
+              <select class="zeus-select" id="appearance-glass" data-setting="glass">
+                <option value="soft">Soft</option><option value="clear">Clear</option><option value="solid">Solid</option>
+              </select>
+            </div>
+            <div class="settings-row">
+              <label class="settings-row-name" for="appearance-logo">Logo treatment</label>
+              <select class="zeus-select" id="appearance-logo" data-setting="logo">
+                <option value="original">Original</option><option value="monochrome">Monochrome</option>
+              </select>
+            </div>
+
+            <div class="settings-row">
               <div class="settings-row-label">
                 <span class="settings-row-name">Reduce motion</span>
                 <span class="settings-row-hint">Minimise animations site-wide</span>
@@ -617,11 +642,11 @@
 
   <!-- Scripts -->
   <script src="config.js?v=2.9"></script>
-  <script src="api.js?v=2.18"></script>
+  <script src="api.js?v=2.19"></script>
   <script src="watchlist.js?v=2.7"></script>
   <script src="auth.js?v=3.1"></script>
-  <script src="settings.js?v=1.1"></script>
-  <script src="header-autohide.js?v=1.9"></script>
-  <script src="zeus-modals.js?v=1.1"></script>
+  <script src="settings.js?v=1.2"></script>
+  <script src="header-autohide.js?v=2.0"></script>
+  <script src="zeus-modals.js?v=1.2"></script>
 </body>
 </html>
