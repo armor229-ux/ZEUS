@@ -238,6 +238,27 @@
     bindColors: bindColors, rememberUnsaved: rememberUnsaved, pendingSettings: pendingSettings,
     current: function () { return current ? normalize(current) : normalize({}); } };
   apply(read());
+
+  // Mark the first page in a tab before the body is painted. If storage is
+  // unavailable, fail open: show the logo normally instead of replaying it.
+  (function startBrandIntro() {
+    var root = document.documentElement;
+    var seenKey = 'zeus_brand_intro_seen_v1';
+    try {
+      if (sessionStorage.getItem(seenKey) === '1') return;
+      sessionStorage.setItem(seenKey, '1');
+      if (sessionStorage.getItem(seenKey) !== '1') return;
+    } catch (error) { return; }
+    if (root.hasAttribute('data-reduce-motion') ||
+        (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    root.classList.add('zeus-brand-intro');
+    function cleanup() { root.classList.remove('zeus-brand-intro'); }
+    function scheduleCleanup() { window.setTimeout(cleanup, 650); }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', scheduleCleanup, { once: true });
+    else scheduleCleanup();
+    window.addEventListener('pageshow', function (event) { if (event.persisted) cleanup(); });
+  })();
+
   window.addEventListener('storage', function (event) {
     if (event.key === key || event.key === null) {
       rememberUnsaved(null);

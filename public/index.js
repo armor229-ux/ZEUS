@@ -1,7 +1,7 @@
 /* ============================================================
    ZEUS - index.js
    Homepage logic: a single auto-rotating hero with existing trailer
-   controls, responsive content rows, and on-page genre navigation.
+   controls and responsive content rows.
    ============================================================ */
 
 'use strict';
@@ -29,7 +29,6 @@ let heroTrailerToken = 0;      // guards async work across slide changes
 document.addEventListener('DOMContentLoaded', () => {
   initCommonUI();
   initSectionArrows();
-  initGenreJump();
   loadHero();
   loadHomeRows();
 });
@@ -79,8 +78,8 @@ function loadHomeRows() {
     emptyMessage: 'No TV shows airing right now.'
   });
 
-  /* --- NEW: Popular Genres mood cards (very bottom, above footer) --- */
-  loadGenreMoods();
+  // Keep the existing catalogue results, without separate genre shelves.
+  loadMoreFilms();
 }
 
 /* ============================================================
@@ -278,143 +277,56 @@ async function loadRecent4KRow() {
 }
 
 /* ============================================================
-   NEW SECTION 5 — POPULAR GENRES (mood cards)
-   ------------------------------------------------------------
-   Eight colored gradient cards (NOT posters): a representative
-   movie backdrop under a strong per-genre color gradient, the
-   genre name bottom-left. Clicking opens browse.html?genre={id}.
+   MORE TO WATCH
+   Interleave the same eight existing catalogue sources into one
+   neutral rail. Every formerly displayed title remains eligible;
+   duplicate movie IDs are shown once, and one failed source cannot
+   hide results from the other sources.
    ============================================================ */
-const GENRE_MOODS = [
-  { id: 35,    name: 'Comedy',           cls: 'comedy' },
-  { id: 28,    name: 'Action',           cls: 'action' },
-  { id: 18,    name: 'Drama',            cls: 'drama' },
-  { id: 27,    name: 'Horror',           cls: 'horror' },
-  { id: 10749, name: 'Romance',          cls: 'romance' },
-  { id: 12,    name: 'Adventure',        cls: 'adventure' },
-  { id: 878,   name: 'Science Fiction',  cls: 'scifi' },
-  { id: 53,    name: 'Thriller',         cls: 'thriller' }
-];
+const MORE_FILM_SOURCES = [35, 28, 18, 27, 10749, 12, 878, 53];
 
-function initGenreJump() {
-  const select = $('#genre-jump');
-  if (!select) return;
-  let measureToken = 0;
-  let stopTracking = null;
-
-  function trackJump(section) {
-    if (stopTracking) stopTracking();
-    const nativeEnd = 'onscrollend' in document;
-    const interrupts = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
-    let timer;
-    const cleanup = () => {
-      clearTimeout(timer);
-      document.removeEventListener('scrollend', onEnd);
-      window.removeEventListener('scroll', onScroll);
-      interrupts.forEach((type) => window.removeEventListener(type, cleanup));
-      if (stopTracking === cleanup) stopTracking = null;
-    };
-    const settle = () => {
-      cleanup();
-      if (!section.isConnected || section.hidden || select.value !== section.id) return;
-      const margin = parseFloat(getComputedStyle(section).scrollMarginTop) || 0;
-      if (Math.abs(section.getBoundingClientRect().top - margin) > 2) {
-        // A late catalogue response can resize a rail during the smooth jump.
-        // Correct once, only if the user has not started a different action.
-        section.scrollIntoView({ behavior: 'instant', block: 'start' });
-      }
-    };
-    const onEnd = (event) => { if (event.target === document) settle(); };
-    const onScroll = () => {
-      clearTimeout(timer);
-      timer = setTimeout(settle, 180); // fallback when scrollend is unavailable
-    };
-    stopTracking = cleanup;
-    if (nativeEnd) document.addEventListener('scrollend', onEnd);
-    else window.addEventListener('scroll', onScroll, { passive: true });
-    interrupts.forEach((type) => window.addEventListener(type, cleanup, { passive: true }));
-    timer = setTimeout(cleanup, 8000); // a zero-distance jump emits no scrollend
-  }
-
-  select.addEventListener('change', () => {
-    const section = document.getElementById(select.value);
-    if (!section || section.hidden) {
-      if (stopTracking) stopTracking();
-      return;
-    }
-    const main = section.closest('.home-main');
-    if (main) {
-      // Offscreen rails normally use intrinsic-size estimates. Resolve their
-      // real heights for this jump so they cannot move the destination as the
-      // smooth scroll passes them, then restore the normal scroll optimization.
-      const token = ++measureToken;
-      main.classList.add('zeus-measure-rails');
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        if (token === measureToken) main.classList.remove('zeus-measure-rails');
-      }));
-    }
-    trackJump(section);
-    section.scrollIntoView({ behavior: heroReducedMotion() ? 'auto' : 'smooth', block: 'start' });
-  });
-}
-
-function updateGenreJump() {
-  const select = $('#genre-jump');
-  if (!select) return;
-  const previous = select.value;
-  select.replaceChildren(new Option('Genres ▾', ''));
-  GENRE_MOODS.forEach((genre) => {
-    const section = document.getElementById(`genre-on-page-${genre.id}`);
-    if (section && !section.hidden) select.add(new Option(genre.name, section.id));
-  });
-  if (Array.from(select.options).some((option) => option.value === previous)) select.value = previous;
-  select.hidden = select.options.length <= 1;
-}
-
-async function loadGenreMoods() {
-  const row = $('#genre-row');
+function loadMoreFilms() {
+  const row = $('#more-films-row');
   if (!row) return;
-  showSkeletons(row, 8, 'card-wide');
-  // These are the existing eight mood-art requests. Reuse each result
-  // for its on-page film section; never fetch once per card.
-  const artPaths = await Promise.all(GENRE_MOODS.map(async (genre) => {
+  showSkeletons(row, 8, 'card');
+  const cards = new Map();
+  const seenIds = new Set();
+  let settled = 0;
+  let failures = 0;
+
+  MORE_FILM_SOURCES.forEach(async (id, sourceIndex) => {
     try {
-      const data = await discoverByGenre(genre.id);
+      const data = await discoverByGenre(id);
       const results = (data && data.results) || [];
-      const section = document.getElementById(`genre-on-page-${genre.id}`);
-      const films = document.getElementById(`genre-films-${genre.id}`);
       const items = results.filter((movie) => movie && movie.poster_path &&
-        (!Array.isArray(movie.genre_ids) || movie.genre_ids.includes(genre.id))).slice(0, 8);
-      if (section && films && items.length) {
-        const fragment = document.createDocumentFragment();
-        items.forEach((item) => fragment.appendChild(createMovieCard(item)));
-        films.replaceChildren(fragment);
-        section.hidden = false;
-        films.dispatchEvent(new Event('zeus-row-content'));
-        updateGenreJump();
-      }
-      const hit = results.find((movie) => movie && movie.backdrop_path);
-      return hit ? hit.backdrop_path : null;
+        (!Array.isArray(movie.genre_ids) || movie.genre_ids.includes(id))).slice(0, 8);
+      if (items.length && !cards.size) row.replaceChildren();
+      items.forEach((item, position) => {
+        // A film can appear in several source responses; keep the first
+        // existing card rather than repeating the same movie in one rail.
+        const identity = item.id == null ? null : String(item.id);
+        if (identity && seenIds.has(identity)) return;
+        if (identity) seenIds.add(identity);
+        // Inserting into fixed round-robin slots lets fast sources appear
+        // immediately without replacing cards the user may be interacting with.
+        const order = position * MORE_FILM_SOURCES.length + sourceIndex;
+        const card = createMovieCard(item);
+        let next = order + 1;
+        while (next < MORE_FILM_SOURCES.length * 8 && !cards.has(next)) next += 1;
+        row.insertBefore(card, cards.get(next) || null);
+        cards.set(order, card);
+      });
+      if (items.length) row.dispatchEvent(new Event('zeus-row-content'));
     } catch (error) {
-      return null; // the existing gradient-only mood card remains usable
+      failures += 1;
+    } finally {
+      settled += 1;
+      if (settled === MORE_FILM_SOURCES.length && !cards.size) {
+        if (failures) showErrorState(row, 'More films are unavailable right now.', loadMoreFilms);
+        else showEmptyState(row, 'No more films available right now.');
+      }
     }
-  }));
-
-  const fragment = document.createDocumentFragment();
-  GENRE_MOODS.forEach((genre, index) => fragment.appendChild(createGenreCard(genre, artPaths[index])));
-  row.replaceChildren(fragment);
-}
-
-/** Build one mood card: backdrop art + strong genre gradient. */
-function createGenreCard(genre, backdropPath) {
-  const card = document.createElement('a');
-  card.className = `genre-card genre-card--${genre.cls}`;
-  card.href = `browse.html?genre=${genre.id}`;
-  card.setAttribute('aria-label', `Browse ${genre.name} movies`);
-  if (backdropPath) {
-    card.style.setProperty('--genre-art', `url('${IMAGE_BASE_URL}${BACKDROP_MD_SIZE}${backdropPath}')`);
-  }
-  card.innerHTML = `<span class="genre-name">${escapeHtml(genre.name)}</span>`;
-  return card;
+  });
 }
 
 /* ============================================================
@@ -515,7 +427,6 @@ function renderHeroSlides() {
     const year = getMediaYear(item);
     const rating = Number.isFinite(item.vote_average) && item.vote_average > 0 ? item.vote_average.toFixed(1) : '';
     const studio = getProductionName(item);
-    const genreNames = (item.genre_ids || []).map((id) => GENRE_MAP[id]).filter(Boolean).slice(0, 3);
     const overview = item.overview || 'No description available.';
     return `
       <div class="hero-slide ${index === 0 ? 'active' : ''}" aria-hidden="${index !== 0}" ${index === 0 ? '' : 'inert'}>
@@ -529,7 +440,6 @@ function renderHeroSlides() {
             ${year !== 'N/A' ? `<span>${escapeHtml(year)}</span>` : ''}
             <span class="hero-studio" ${studio ? '' : 'hidden'}>${escapeHtml(studio)}</span>
           </div>
-          ${genreNames.length ? `<div class="hero-genres">${genreNames.map((name) => `<span class="hero-genre-chip">${escapeHtml(name)}</span>`).join('')}</div>` : ''}
           <p class="hero-overview">${escapeHtml(overview)}</p>
           <div class="hero-buttons">
             <a class="btn btn-primary btn-watchnow" href="${getWatchHref(item)}"><svg class="btn-watchnow-bolt" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4.5 13.5h5.2L8.6 22l8.9-11.8h-5.4L13 2z"/></svg>Watch Now</a>

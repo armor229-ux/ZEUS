@@ -1436,9 +1436,6 @@ async function loadWatchInfo() {
         }
         parts.push(`${rating} / 10`);
         parts.push(formatDate(data.release_date || data.first_air_date));
-        if (data.genres && data.genres.length) {
-          parts.push(data.genres.slice(0, 3).map((g) => g.name).join(', '));
-        }
         meta.innerHTML = parts
           .map((part) => `<span>${escapeHtml(String(part))}</span>`)
           .join('<span class="dot"></span>');

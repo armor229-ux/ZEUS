@@ -99,28 +99,26 @@ try {
     assert.equal(await page.locator('noscript').count(), 1);
     assert.equal(await page.locator('noscript .hero-title').isVisible(), true);
     assert.equal(await page.locator('#hero-skeleton').isVisible(), false);
-    assert.equal(await page.locator('#genre-jump').isHidden(), true);
-    assert.equal(await page.locator('nav a[href="/genre"]').count(), 1);
+    assert.equal(await page.locator('#genre-jump, nav a[href="/genre"]').count(), 0);
     await page.goto(base + '/party.html');
     assert.equal(await page.locator('.party-action[href="login.html"]').count(), 1);
     assert.equal(await page.locator('.party-action[href="settings.html"]').count(), 1);
     await context.close();
   }
 
-  // The default, available metadata, bounded preloading, real genre targets,
+  // The default, available metadata, bounded preloading, mixed film cards,
   // smooth indicator, artwork light, accessible dialogs and cross-page persistence.
   {
     const { context, page, originalImages, errors, violations, tmdbRequests } = await setup();
     await page.goto(base + '/');
     await page.waitForSelector('.hero-slide.active .hero-title');
-    await page.waitForFunction(() => document.querySelectorAll('#genre-jump option').length === 3);
-    await page.waitForSelector('#genre-row .genre-card');
+    await page.waitForFunction(() => document.querySelectorAll('#more-films-row .movie-card').length === 8);
     const genreRequests = tmdbRequests.filter(url => url.pathname.endsWith('/discover/movie') && url.searchParams.has('with_genres'));
-    assert.equal(genreRequests.length, 8, 'each genre result is shared by the mood card and the on-page rail');
+    assert.equal(genreRequests.length, 8, 'all existing sources are shared with the mixed film rail');
     assert.equal(new Set(genreRequests.map(url => url.searchParams.get('with_genres'))).size, 8);
     await page.evaluate(() => stopAutoSlide());
-    assert.deepEqual(await page.locator('#genre-jump option').allTextContents(), ['Genres ▾', 'Comedy', 'Action']);
-    assert.deepEqual(await page.locator('#genre-sections .genre-subsection:not([hidden]) .section-header > h3').allTextContents(), ['Comedy', 'Action']);
+    assert.equal(await page.locator('#genre-jump, #genre-row, .genre-subsection, .zeus-navpill a[href="/genre"]').count(), 0);
+    assert.deepEqual(await page.locator('#more-films-row .movie-card').first().locator('.card-genre').allTextContents(), ['Action', 'Comedy']);
     assert.equal(await page.locator('#section-arabic, #section-turkish, #hero-prev, #hero-next, #hero-dots, .hero-media-type').count(), 0);
     assert.equal(await page.locator('.hero-slide.active .hero-title').textContent(), 'Fixture Film 1');
     assert.equal(await page.locator('.hero-slide.active .rating-badge').innerText(), '7.5');
@@ -163,38 +161,16 @@ try {
       return thumb.style.width === item.offsetWidth + 'px' && thumb.style.transform === `translate3d(${item.offsetLeft}px, 0px, 0px)`;
     });
 
-    // Offscreen rails use estimated heights. A jump must still land correctly
-    // after they render, not merely pass through the target during animation.
-    await page.waitForFunction(() => Array.from(document.querySelectorAll('.home-main .movies-row'))
-      .every(row => !row.querySelector('.skeleton-card')));
-    await page.evaluate(() => {
-      window.__genreScrollEnded = false;
-      document.addEventListener('scrollend', event => {
-        if (event.target === document) window.__genreScrollEnded = true;
-      });
-    });
-    await page.locator('#genre-jump').selectOption('genre-on-page-28');
-    await page.waitForFunction(() => window.__genreScrollEnded, null, { timeout: 6000 });
-    await page.waitForTimeout(200);
-    const jump = await page.evaluate(() => {
-      const target = document.querySelector('#genre-on-page-28');
-      return { top: target.getBoundingClientRect().top,
-        header: document.querySelector('.zeus-navpill').getBoundingClientRect().bottom,
-        margin: parseFloat(getComputedStyle(target).scrollMarginTop),
-        measuring: document.querySelector('.home-main').classList.contains('zeus-measure-rails'),
-        visibility: getComputedStyle(document.querySelector('#popular-row')).contentVisibility };
-    });
-    assert.ok(jump.top >= jump.header + 4 && jump.top <= jump.header + 110, 'genre lands below the header: ' + JSON.stringify(jump));
-    assert.ok(Math.abs(jump.top - jump.margin) <= 2, 'genre lands at its requested scroll margin: ' + JSON.stringify(jump));
-    assert.equal(jump.measuring, false, 'temporary measurement is released');
-    assert.equal(jump.visibility, 'auto', 'ordinary offscreen rail optimization is restored');
-    assert.equal(await page.locator('#genre-films-28 .movie-card').count(), 8);
-    const card = page.locator('#genre-films-28 .movie-card').first();
+    // Existing artwork lighting follows a card in the mixed rail; the
+    // offscreen rail optimization remains active during ordinary scrolling.
+    assert.equal(await page.locator('#popular-row').evaluate(row => getComputedStyle(row).contentVisibility), 'auto');
+    assert.equal(await page.locator('#more-films-row .movie-card').count(), 8, 'overlapping source results are not duplicated');
+    const card = page.locator('#more-films-row .movie-card').first();
     await card.locator('.card-link').focus();
     await page.waitForFunction(() => document.querySelector('.zeus-art-wash.is-active'));
     const light = await page.evaluate(() => ({
       active: document.querySelector('.zeus-art-wash.is-active')?.style.backgroundImage,
-      art: document.querySelector('#genre-films-28 .poster-img').currentSrc,
+      art: document.querySelector('#more-films-row .poster-img').currentSrc,
       count: document.querySelectorAll('.zeus-art-wash').length,
       outline: getComputedStyle(document.activeElement).outlineStyle
     }));
@@ -329,18 +305,18 @@ try {
     await context.close();
   }
 
-  // Failed or empty TMDB data leaves a working genre fallback and a
-  // retryable hero. A successful retry must remove the only skeleton.
+  // Failed or empty catalogue data remains honest, and the hero can retry.
+  // A successful retry must remove the only hero skeleton.
   for (const mode of ['error', 'empty']) {
     const fixture = { trending: mode, genres: mode };
     const { context, page, errors, tmdbRequests } = await setup({ tmdb: fixture });
     await page.goto(base + '/');
     await page.locator('#hero-error').waitFor({ state: 'visible' });
-    await page.waitForFunction(() => document.querySelectorAll('#genre-row .genre-card').length === 8);
+    await page.waitForSelector('#more-films-row .state-message');
     assert.equal(await page.locator('#hero-skeleton[hidden]').count(), 1, mode + ': skeleton is hidden');
-    assert.equal(await page.locator('#genre-jump').isHidden(), true, mode + ': no dead genre jumps');
-    assert.equal(await page.locator('#genre-sections .genre-subsection:not([hidden])').count(), 0);
-    assert.equal(await page.locator('.zeus-navpill a[href="/genre"]').count(), 1, mode + ': browse fallback remains');
+    assert.equal(await page.locator('#genre-jump, #genre-row, .genre-subsection, .zeus-navpill a[href="/genre"]').count(), 0);
+    assert.equal(await page.locator('#more-films-row .movie-card').count(), 0, mode + ': no invented films');
+    assert.equal(await page.locator('#more-films-row .btn-retry').count(), mode === 'error' ? 1 : 0);
     assert.equal(tmdbRequests.filter(url => url.pathname.endsWith('/discover/movie') && url.searchParams.has('with_genres')).length, 8);
     fixture.trending = 'ok';
     await page.locator('#hero-retry').click();
@@ -579,10 +555,10 @@ try {
   for (const width of [320, 375, 640, 768]) {
     const { context, page, errors } = await setup({ width });
     await page.goto(base + '/');
-    await page.waitForFunction(() => document.querySelectorAll('#genre-jump option').length === 3);
+    await page.waitForSelector('#more-films-row .movie-card');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, width + ': homepage fits');
     const items = await page.locator('.zeus-navpill .zeus-nav-item:visible').all();
-    assert.equal(items.length, 7);
+    assert.equal(items.length, 5);
     await items[0].focus();
     for (let index = 0; index < items.length; index++) {
       if (index) await page.keyboard.press('Tab');
@@ -608,8 +584,6 @@ try {
         return hit === element || element.contains(hit);
       }), true, width + ': focused navigation item is not covered');
     }
-    await page.locator('#genre-jump').selectOption('genre-on-page-35');
-    await page.waitForFunction(() => document.querySelector('#genre-on-page-35').getBoundingClientRect().top < innerHeight);
     await page.locator('.zeus-header-actions a[href="settings.html"]').click();
     await page.locator('#zeus-settings-modal').waitFor({ state: 'visible' });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, width + ': settings fits');
@@ -646,7 +620,7 @@ try {
     await context.close();
   }
 
-  console.log('PASS: mocked responsive theme, dialogs, hero, genres, artwork lighting, keyboard and reduced-motion checks.');
+  console.log('PASS: mocked responsive theme, dialogs, hero, mixed cards, artwork lighting, keyboard and reduced-motion checks.');
 } finally {
   if (browser) await browser.close();
   if (server) await new Promise(resolve => server.close(resolve));

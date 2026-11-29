@@ -118,11 +118,8 @@ html .auth-card {
 .zeus-navpill .zeus-navpill-thumb { background: var(--zeus-accent); box-shadow: inset 0 1px rgba(255,255,255,.25); transition: transform .16s ease, width .16s ease, opacity .12s ease; }
 .zeus-navpill .zeus-nav-search:not(.active) { color: var(--zeus-accent); }
 .zeus-navpill .zeus-nav-search.active { color: var(--zeus-on-accent); }
-.zeus-genre-select { appearance: none; -webkit-appearance: none; cursor: pointer; background: transparent; border: 0; color: var(--zeus-text); font: inherit; text-align: center; }
-.zeus-genre-select option { background: var(--zeus-surface); color: var(--zeus-text); }
 .zeus-action-btn:focus-visible,
 .zeus-nav-item:focus-visible,
-.zeus-genre-select:focus-visible,
 .zeus-modal :focus-visible { outline: 2px solid var(--zeus-accent); outline-offset: 3px; }
 
 /* Neutral primary controls; only Play receives a quiet dimensional finish. */
@@ -151,8 +148,6 @@ html .btn-watchnow .btn-watchnow-bolt, html .btn-watchnow:hover .btn-watchnow-bo
 .zeus-modal-settings .settings-grid { grid-template-columns: 1fr; }
 .zeus-modal-settings [aria-labelledby="zm-set-look-title"] { order: -1; }
 
-.genre-subsection { scroll-margin-top: calc(var(--zeus-safe-top, 0px) + 96px); }
-.genre-subsection .section-header { margin-bottom: 4px; }
 .caption-studio, .hero-studio { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hero-studio { display: block; min-height: 1.3em; max-width: 100%; color: rgba(255,255,255,.85); font-size: 13px; }
 .home-hero .hero-backdrop { transform: none; }
@@ -186,7 +181,16 @@ body.zeus-party-page .panel, body.zeus-party-page .screen-bottom { background: v
 @media (max-width: 640px) {
   .zeus-navpill { top: calc(var(--zeus-safe-top, 0px) + 60px) !important; left: 50% !important; width: max-content; max-width: calc(100vw - 20px) !important; }
   .zeus-navpill .zeus-nav-item { min-height: 40px; padding-inline: 11px; }
-  .genre-subsection { scroll-margin-top: calc(var(--zeus-safe-top, 0px) + 136px); }
+}
+@media (max-width: 480px) {
+  .zeus-navpill .zeus-nav-item { padding-inline: 8px; font-size: 12px; }
+  .zeus-navpill .zeus-nav-search { gap: 4px; }
+  .zeus-navpill .zeus-search-icon { width: 14px; height: 14px; }
+}
+@media (max-width: 340px) {
+  .zeus-navpill .zeus-nav-item { padding-inline: 4px; font-size: 11.5px; }
+  .zeus-navpill .zeus-nav-search { gap: 3px; }
+  .zeus-navpill .zeus-search-icon { width: 13px; height: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .zeus-navpill .zeus-navpill-thumb, .zeus-art-wash, .home-hero .hero-slide { transition: none; }
@@ -228,11 +232,11 @@ html[data-theme="amoled"] body.zeus-party-page { --bg: #000; }
    its exact bolt path recolours only that symbol; the ZEUS name is untouched.
    The recoloured SVG itself is the no-mask/no-JS fallback. */
 .nav-logo { position: relative; display: inline-flex; align-items: center; animation: none; filter: none; }
-.zeus-logo-btn .zeus-logo-img { filter: none; }
+.zeus-logo-btn .zeus-logo-img { filter: drop-shadow(0 1px 1px rgba(0,0,0,.45)); }
 .zeus-login-brand-mark { position: relative; display: block; width: 44px; height: 44px; }
 .zeus-login-brand-mark .zeus-login-brand-logo { width: 100%; height: 100%; filter: none; }
 @supports ((mask-image: linear-gradient(#000, #000)) or (-webkit-mask-image: linear-gradient(#000, #000))) {
-  .nav-logo > img[src*="logo.svg"] { clip-path: inset(0 0 0 19%); filter: none; }
+  .nav-logo > img[src*="logo.svg"] { clip-path: inset(0 0 0 19%); filter: drop-shadow(0 1px 1px rgba(0,0,0,.45)); }
   .nav-logo::before, .zeus-login-brand-mark::before {
     content: "";
     position: absolute;
@@ -245,7 +249,7 @@ html[data-theme="amoled"] body.zeus-party-page { --bg: #000; }
     mask-repeat: no-repeat;
     -webkit-mask-size: 100% 100%;
     mask-size: 100% 100%;
-    filter: drop-shadow(0 1px 1px rgba(0,0,0,.35));
+    filter: drop-shadow(0 1px 0 rgba(255,255,255,.12)) drop-shadow(0 2px 2px rgba(0,0,0,.45));
   }
   .nav-logo::before {
     -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 84'%3E%3Cpath d='M40 4 14 46h17.5L24 80l34-46H39.5L48.5 4z' fill='%23000'/%3E%3C/svg%3E");
@@ -341,9 +345,6 @@ body.zeus-party-page .zeus-modal a { color: var(--zeus-secondary); }
 .home-main .content-section { padding: 16px 0; }
 .home-main .section-header { margin-bottom: 16px; }
 .home-main .movies-row { padding-top: 20px; padding-bottom: 34px; }
-/* Measure actual offscreen rail heights briefly before an on-page genre jump;
-   content-visibility:auto remains enabled during ordinary scrolling. */
-.home-main.zeus-measure-rails .movies-row { content-visibility: visible; }
 /* The new shelves show their real titles and metadata without requiring hover;
    all other existing film-card treatments remain unchanged. */
 .film-shelf .card-caption-title, .film-shelf .card-caption-meta { opacity: 1; transform: none; }
@@ -371,3 +372,104 @@ body.zeus-party-page .zeus-modal a { color: var(--zeus-secondary); }
   10%, 30% { opacity: .75; filter: drop-shadow(0 0 6px rgba(var(--zeus-accent-rgb), .18)); }
   20% { opacity: .3; }
 }
+
+/* Compact genre labels belong to the card, not to separate catalogue rails.
+   Their quiet coloured surfaces stay readable on both poster and wide cards. */
+.card-genres {
+  position: absolute;
+  z-index: 4;
+  right: 8px;
+  bottom: 8px;
+  left: 8px;
+  display: flex;
+  gap: 4px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.card-genre {
+  display: inline-block;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  padding: 3px 6px;
+  overflow: hidden;
+  border: 1px solid rgba(201, 185, 255, .20);
+  border-radius: 5px;
+  background: #292038;
+  color: #e4dbff;
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card-genre--1 { background: #31202a; border-color: rgba(255, 188, 210, .2); color: #ffdae5; }
+.card-genre--2 { background: #18312d; border-color: rgba(169, 232, 211, .2); color: #c6f3e2; }
+.card-genre--3 { background: #342a1c; border-color: rgba(245, 214, 160, .2); color: #f9e1b5; }
+.card-genre--4 { background: #1d2938; border-color: rgba(177, 214, 255, .2); color: #d1e6ff; }
+
+/* Existing controls retain native select behaviour. The closed surface and
+   account menu use the same restrained glass tokens as the navbar; OS-owned
+   option popups use a solid surface for dependable contrast. */
+html .zeus-select, html .season-select, body.zeus-party-page .field select,
+html .nav-account-menu {
+  background-color: var(--zeus-glass);
+  border-color: var(--zeus-glass-border);
+  color: var(--zeus-text);
+  -webkit-backdrop-filter: blur(var(--zeus-glass-blur)) saturate(1.2);
+  backdrop-filter: blur(var(--zeus-glass-blur)) saturate(1.2);
+}
+html .nav-account-menu { box-shadow: 0 14px 34px rgba(0,0,0,.28), inset 0 1px rgba(255,255,255,.07); }
+html .zeus-select option, html .season-select option, body.zeus-party-page .field select option {
+  background: var(--zeus-surface);
+  color: var(--zeus-text);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html .zeus-select, html .season-select, body.zeus-party-page .field select,
+  html .nav-account-menu { background-color: var(--zeus-glass-solid); }
+}
+
+/* One session-only entrance, confined to the existing logo artwork. The
+   original SVG supplies both the bolt shape and the white wordmark. */
+@keyframes zeusBrandMarkIn {
+  from { opacity: 0; transform: translateY(2px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes zeusBrandWordIn {
+  from { opacity: 0; transform: translateY(1px); }
+  to { opacity: 1; transform: none; }
+}
+.zeus-brand-intro .zeus-logo-btn .nav-logo > img[src*="logo.svg"],
+.zeus-brand-intro .brand-logo-wrap > img[src*="logo.svg"] {
+  animation: zeusBrandWordIn 230ms ease-out 140ms both;
+}
+@supports ((mask-image: linear-gradient(#000, #000)) or (-webkit-mask-image: linear-gradient(#000, #000))) {
+  .zeus-brand-intro .zeus-logo-btn .nav-logo::before,
+  .zeus-brand-intro .brand-logo-wrap::before {
+    animation: zeusBrandMarkIn 240ms ease-out both;
+  }
+}
+
+/* Cross-document snapshots animate only when both pages opt in. No click
+   handler, history override, body hiding, navigation timer or loading delay. */
+@view-transition { navigation: auto; }
+::view-transition { pointer-events: none; }
+::view-transition-group(root) { animation-duration: 160ms; }
+::view-transition-old(root) { animation: zeusCrossOut 140ms ease-out both; }
+::view-transition-new(root) { animation: zeusCrossIn 160ms ease-out both; }
+@keyframes zeusCrossOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes zeusCrossIn { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .zeus-brand-intro .zeus-logo-btn .nav-logo > img[src*="logo.svg"],
+  .zeus-brand-intro .brand-logo-wrap > img[src*="logo.svg"],
+  .zeus-brand-intro .zeus-logo-btn .nav-logo::before,
+  .zeus-brand-intro .brand-logo-wrap::before,
+  ::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; }
+}
+html[data-reduce-motion="1"] .zeus-logo-btn .nav-logo > img[src*="logo.svg"],
+html[data-reduce-motion="1"] .brand-logo-wrap > img[src*="logo.svg"],
+html[data-reduce-motion="1"] .zeus-logo-btn .nav-logo::before,
+html[data-reduce-motion="1"] .brand-logo-wrap::before,
+html[data-reduce-motion="1"]::view-transition-group(root),
+html[data-reduce-motion="1"]::view-transition-old(root),
+html[data-reduce-motion="1"]::view-transition-new(root) { animation: none !important; }

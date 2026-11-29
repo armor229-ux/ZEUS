@@ -48,12 +48,8 @@
         even for identical values). CSS 39 fades the golden
         layers in/out off this attribute.
 
-   PAGE CROSS-FADE (v1.7, BOARD P3) — §4 below fades the page out
-   over 150ms (body.page-exit, CSS §49) on qualified same-origin
-   link clicks, then navigates; the enter half is a one-shot body
-   keyframe in CSS §49. bfcache-safe, reduced-motion-safe, and
-   cannot trap a click (navigation fires from a timer even if the
-   transition is skipped).
+   Cross-page transitions are CSS-only; normal browser navigation,
+   history, and scroll restoration are never intercepted here.
    ============================================================ */
 (function () {
   /* intentionally empty — the ZEUS header is always visible */
@@ -108,9 +104,6 @@
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     var item = event.target.closest && event.target.closest('.zeus-nav-item');
     if (item && item.tagName !== 'SELECT') activate(item);
-  });
-  pill.addEventListener('change', function (event) {
-    if (event.target.matches('.zeus-genre-select')) activate(event.target);
   });
   // A narrow pill scrolls internally. Keep the entire keyboard-focused
   // target (including its outline) visible without scrolling the page.
@@ -377,73 +370,4 @@
     if (document.fonts.ready && document.fonts.ready.then) document.fonts.ready.then(scheduleUpdate);
   }
   updateSafeTop();
-})();
-
-/* ============================================================
-   4. PAGE CROSS-FADE — exit half (v1.7, BOARD P3)
-   ------------------------------------------------------------
-   Enter half = the one-shot body keyframe in CSS §49 (runs
-   automatically on every real load). This module adds the exit
-   half: a qualified same-origin link click fades the page out
-   (body.page-exit → CSS §49 transition, 150ms cubic-bezier)
-   and navigation fires at the 150ms mark — the board's
-   opacity cross-fade between tabs, with no white flash (the
-   root canvas keeps --bg while body fades).
-
-   Safety rails:
-   • left-clicks only, no modifier keys — middle/ctrl/shift
-     clicks, target=_blank, downloads and special protocols
-     fall through to the browser untouched;
-   • in-page anchors (#…) and true reloads never fade;
-   • pageshow ALWAYS strips body.page-exit — a back/forward
-     cache restore can never land on an invisible page;
-   • system and local reduced-motion preferences are checked at
-     click time so users navigate instantly;
-   • navigation fires from a plain 150ms timer, so even if the
-     CSS transition is skipped the click can never be trapped.
-   ============================================================ */
-(function () {
-  'use strict';
-
-  var reduced = null;
-  try {
-    reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-  } catch (e) { /* older engines — fade applies */ }
-
-  /* bfcache / restore safety: never arrive on a faded-out page.
-     Runs for persisted back/forward restores and fresh loads. */
-  window.addEventListener('pageshow', function () {
-    document.body.classList.remove('page-exit');
-  });
-
-  document.addEventListener('click', function (e) {
-    if (e.defaultPrevented || document.documentElement.hasAttribute('data-reduce-motion') ||
-        (reduced && reduced.matches)) return;
-    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
-    if (!a || a.classList.contains('btn-primary')) return; // play links own their transition
-    var href = a.getAttribute('href') || '';
-    if (!href || href.charAt(0) === '#') return;
-    if (a.target && a.target !== '_self') return;
-    if (a.hasAttribute('download')) return;
-    if (/^(mailto:|tel:|javascript:)/i.test(href)) return;
-
-    var url;
-    try { url = new URL(href, window.location.href); } catch (err) { return; }
-    if (url.origin !== window.location.origin) return;
-    // Let the in-place Login/Settings dialogs handle ordinary links;
-    // query-bearing callback URLs remain normal navigations.
-    if (!url.search && !url.hash && /\/(?:login|settings)(?:\.html)?\/?$/.test(url.pathname)) return;
-    if (url.href === window.location.href) return; /* true reload */
-    /* in-page anchor on the same page — let the browser scroll */
-    if (url.pathname === window.location.pathname &&
-        url.hash && url.hash !== window.location.hash) return;
-
-    e.preventDefault();
-    document.body.classList.add('page-exit');
-    window.setTimeout(function () {
-      try { window.location.assign(url.href); }
-      catch (err) { window.location.href = url.href; }
-    }, 150);
-  });
 })();
