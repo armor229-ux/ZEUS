@@ -42,8 +42,8 @@ function loadHomeRows() {
   /* --- NEW: TOP 10 Today (below the hero, above everything else) --- */
   loadTop10Row();
 
-  /* --- NEW: Streaming provider tabs (default: Netflix) --- */
-  initProviderTabs();
+  // Three compact movie shelves reuse existing in-flight catalog requests.
+  loadFilmShelves();
 
   // Trending leads with an editorial widescreen (16:9 backdrop) row;
   // the remaining rows stay classic 2:3 poster rails.
@@ -116,144 +116,39 @@ async function loadTop10Row() {
 }
 
 /* ============================================================
-   NEW SECTION 2 — STREAMING PROVIDER TABS (brand-coloured)
-  ------------------------------------------------------------
-  Vidora is the ONLY streaming provider on this site — the
-  single provider tab above the row. It is styled with Vidora's
-  brand colour; clicking it loads the most popular movies AND
-  TV shows (mixed, 20+ titles, US region) into the row below and
-  updates the section header ("Only on Vidora"). Hovering or
-  clicking the tab bathes the whole section in a smooth gradient
-  of Vidora's colours and makes the brand name glow.
-  ============================================================ */
-
-/* Brand colour data per provider id (mirrored by CSS in the
-   [data-brand="..."] rules on the section element). Vidora is the
-   only streaming provider on this site. */
-const PROVIDER_BRANDS = {
-  'vidora': 'vidora'
-};
-
-const PROVIDER_TABS_SECTION = () => $('#provider-section');
-
-/** Paint the section background + brand glow for a provider id. */
-function setProviderBrand(providerId) {
-  const section = PROVIDER_TABS_SECTION();
-  if (!section) return;
-  const brand = PROVIDER_BRANDS[String(providerId)] || 'vidora';
-  section.dataset.brand = brand;
-}
-
-/** Instantly rewrite the section header — "Only on NETFLIX",
-    "Only on DISNEY+", ... The brand name is uppercased and
-    painted in the brand's exact colour by the [data-brand]
-    CSS. Used for hover previews AND for real tab clicks. */
-function setProviderHeading(providerName) {
-  const title = $('#provider-title');
-  if (title) {
-    title.innerHTML = `<span class="title-bar"></span>Only on <span class="brand-name">${escapeHtml(providerName)}</span>`;
-  }
-}
-
-function initProviderTabs() {
-  const tabs = $$('.provider-tab');
-  if (!tabs.length) return;
-
-  let activeTab = tabs.find((tab) => tab.classList.contains('active')) || tabs[0];
-
-  tabs.forEach((tab) => {
-    tab.addEventListener('click', () => {
-      if (tab.classList.contains('active')) return;
-      activeTab = tab;
-      tabs.forEach((other) => {
-        const isActive = other === tab;
-        other.classList.toggle('active', isActive);
-        other.setAttribute('aria-selected', String(isActive));
+   FILM SHELVES
+   These are editorial labels, not claims about exclusivity or rank.
+   Each source is already used on this page, so TMDB's existing
+   in-flight/session cache reuses the same requests and artwork.
+   ============================================================ */
+function loadFilmShelves() {
+  const shelves = [
+    { row: '#tonight-picks-row', fetcher: getPopularMovies, offset: 8 },
+    { row: '#worth-watch-row', fetcher: getTopRatedMovies, offset: 6 },
+    { row: '#keep-exploring-row', fetcher: () => discoverByGenre(12), offset: 0 }
+  ];
+  shelves.forEach(({ row, fetcher, offset }) => {
+    const fetchFilms = async () => {
+      const data = await fetcher();
+      const seen = new Set();
+      const films = ((data && data.results) || []).filter((item) => {
+        if (!item || !item.id || !item.poster_path || seen.has(item.id)) return false;
+        seen.add(item.id);
+        return true;
       });
-      setProviderBrand(tab.dataset.provider);
-      loadProviderContent(tab.dataset.provider, tab.dataset.name);
-    });
-
-    // Hovering a tab previews that brand instantly: the ambient
-    // wash glides over, the tab scales + glows, and the header
-    // text swaps to the hovered brand ("Only on DISNEY+", ...).
-    tab.addEventListener('mouseenter', () => {
-      setProviderBrand(tab.dataset.provider);
-      setProviderHeading(tab.dataset.name);
+      const chosen = films.slice(offset, offset + 8);
+      // If the catalogue page is short, fill from its beginning without
+      // repeating a title inside the shelf or inventing any film data.
+      if (chosen.length < 8) chosen.push(...films.slice(0, Math.min(offset, 8 - chosen.length)));
+      return { results: chosen.map((item) => ({ ...item, media_type: 'movie' })) };
+    };
+    loadSection($(row), fetchFilms, {
+      requirePoster: true,
+      horizontal: true,
+      limit: 8,
+      emptyMessage: 'No films available here right now.'
     });
   });
-
-  const strip = $('#provider-tabs');
-  if (strip) {
-    // Leaving the tab strip restores the ACTIVE brand + header.
-    strip.addEventListener('mouseleave', () => {
-      setProviderBrand(activeTab ? activeTab.dataset.provider : 'vidora');
-      setProviderHeading(activeTab ? activeTab.dataset.name : 'Vidora');
-    });
-  }
-
-  // Default active tab: Vidora (the only provider)
-  setProviderBrand('vidora');
-  loadProviderContent('vidora', 'Vidora');
-}
-
-function loadProviderContent(providerId, providerName) {
-  setProviderHeading(providerName);
-  loadProviderMixedRail(providerId);
-}
-
-/** Fetch a provider's movies AND TV shows, merge them into one
-    mixed rail (interleaved, de-duplicated, 24 titles) and render
-    it with the standard card component. Vidora is the only
-    provider — its documented integration is the embed player, so
-    its tab loads the generic popular movies & TV catalog. */
-async function loadProviderMixedRail(providerId) {
-  const row = $('#provider-row');
-  if (!row) return;
-  showSkeletons(row, 8, 'card');
-  try {
-    const isVidora = providerId === 'vidora';
-    const [moviesRes, tvRes] = await Promise.allSettled([
-      isVidora ? getPopularMovies() : discoverByProvider(providerId),
-      isVidora ? getPopularTV() : discoverTVByProvider(providerId)
-    ]);
-
-    const movies = moviesRes.status === 'fulfilled' ? (moviesRes.value.results || []) : [];
-    const shows = tvRes.status === 'fulfilled' ? (tvRes.value.results || []) : [];
-
-    // Tag the media type explicitly — discover endpoints return
-    // bare results, and movie/tv id namespaces can collide.
-    movies.forEach((m) => { m.media_type = 'movie'; });
-    shows.forEach((s) => { s.media_type = 'tv'; });
-
-    // Interleave movie/TV/movie/TV so both media are represented
-    // along the whole rail, then drop numeric id collisions.
-    const seen = new Set();
-    const mixed = [];
-    const maxLen = Math.max(movies.length, shows.length);
-    for (let i = 0; i < maxLen; i++) {
-      [movies[i], shows[i]].forEach((item) => {
-        if (!item || !item.poster_path) return;
-        const key = `${item.media_type}-${item.id}`;
-        if (seen.has(key)) return;
-        seen.add(key);
-        mixed.push(item);
-      });
-    }
-
-    const items = mixed.slice(0, 24); // 20+ titles per provider
-    if (!items.length) {
-      showEmptyState(row, 'No titles available for this service right now.');
-      return;
-    }
-
-    row.innerHTML = '';
-    const fragment = document.createDocumentFragment();
-    items.forEach((item) => fragment.appendChild(createMovieCard(item)));
-    row.appendChild(fragment);
-  } catch (error) {
-    showErrorState(row, error.message, () => loadProviderMixedRail(providerId));
-  }
 }
 
 /* ============================================================
@@ -403,9 +298,61 @@ const GENRE_MOODS = [
 function initGenreJump() {
   const select = $('#genre-jump');
   if (!select) return;
+  let measureToken = 0;
+  let stopTracking = null;
+
+  function trackJump(section) {
+    if (stopTracking) stopTracking();
+    const nativeEnd = 'onscrollend' in document;
+    const interrupts = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+    let timer;
+    const cleanup = () => {
+      clearTimeout(timer);
+      document.removeEventListener('scrollend', onEnd);
+      window.removeEventListener('scroll', onScroll);
+      interrupts.forEach((type) => window.removeEventListener(type, cleanup));
+      if (stopTracking === cleanup) stopTracking = null;
+    };
+    const settle = () => {
+      cleanup();
+      if (!section.isConnected || section.hidden || select.value !== section.id) return;
+      const margin = parseFloat(getComputedStyle(section).scrollMarginTop) || 0;
+      if (Math.abs(section.getBoundingClientRect().top - margin) > 2) {
+        // A late catalogue response can resize a rail during the smooth jump.
+        // Correct once, only if the user has not started a different action.
+        section.scrollIntoView({ behavior: 'instant', block: 'start' });
+      }
+    };
+    const onEnd = (event) => { if (event.target === document) settle(); };
+    const onScroll = () => {
+      clearTimeout(timer);
+      timer = setTimeout(settle, 180); // fallback when scrollend is unavailable
+    };
+    stopTracking = cleanup;
+    if (nativeEnd) document.addEventListener('scrollend', onEnd);
+    else window.addEventListener('scroll', onScroll, { passive: true });
+    interrupts.forEach((type) => window.addEventListener(type, cleanup, { passive: true }));
+    timer = setTimeout(cleanup, 8000); // a zero-distance jump emits no scrollend
+  }
+
   select.addEventListener('change', () => {
     const section = document.getElementById(select.value);
-    if (!section || section.hidden) return;
+    if (!section || section.hidden) {
+      if (stopTracking) stopTracking();
+      return;
+    }
+    const main = section.closest('.home-main');
+    if (main) {
+      // Offscreen rails normally use intrinsic-size estimates. Resolve their
+      // real heights for this jump so they cannot move the destination as the
+      // smooth scroll passes them, then restore the normal scroll optimization.
+      const token = ++measureToken;
+      main.classList.add('zeus-measure-rails');
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (token === measureToken) main.classList.remove('zeus-measure-rails');
+      }));
+    }
+    trackJump(section);
     section.scrollIntoView({ behavior: heroReducedMotion() ? 'auto' : 'smooth', block: 'start' });
   });
 }

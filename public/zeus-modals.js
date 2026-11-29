@@ -85,7 +85,7 @@
 
     /* centered brand block — top middle of the card (v1.1) */
     +   '<div class="zeus-login-brand">'
-    +     '<img src="favicon.svg" alt="" class="zeus-login-brand-logo" decoding="async">'
+    +     '<span class="zeus-login-brand-mark"><img src="favicon.svg?v=2" alt="" class="zeus-login-brand-logo" decoding="async"></span>'
     +     '<div class="zeus-login-brand-name">ZEUS</div>'
     +   '</div>'
 
@@ -302,7 +302,7 @@
     +         '</div>'
     +         '<div class="settings-row">'
     +           '<label class="settings-row-name" for="zm-tint">Ambient tint</label>'
-    +           '<select class="zeus-select" id="zm-tint" data-setting="ambientTint"><option value="accent">Match accent</option><option value="violet">Violet</option><option value="blue">Blue</option><option value="rose">Rose</option></select>'
+    +           '<select class="zeus-select" id="zm-tint" data-setting="ambientTint"><option value="accent">Match accent</option><option value="violet">Violet</option><option value="blue">Blue</option><option value="rose">Rose</option><option value="custom">Custom</option></select>'
     +         '</div>'
     +         '<div class="settings-row">'
     +           '<label class="settings-row-name" for="zm-glass">Glass appearance</label>'
@@ -310,7 +310,24 @@
     +         '</div>'
     +         '<div class="settings-row">'
     +           '<label class="settings-row-name" for="zm-logo">Logo treatment</label>'
-    +           '<select class="zeus-select" id="zm-logo" data-setting="logo"><option value="original">Original</option><option value="monochrome">Monochrome</option></select>'
+    +           '<select class="zeus-select" id="zm-logo" data-setting="logo"><option value="original">Colour</option><option value="monochrome">Monochrome</option></select>'
+    +         '</div>'
+    +         '<div class="settings-row settings-row--column zeus-palette-row">'
+    +         '<div class="settings-row-label"><span class="settings-row-name">Theme colours</span>'
+    +         '<span class="settings-row-hint" id="zm-color-help">Changes apply immediately. Some colours adjust for contrast; the ZEUS wordmark stays white.</span></div>'
+    +         '<div class="zeus-color-grid" role="group" aria-label="Theme colours" aria-describedby="zm-color-help">'
+    +         '<label class="zeus-color-control" for="zm-color-primary"><span>Primary accent<small data-color-value="primary">#BEAAFF</small></span><input id="zm-color-primary" type="color" value="#beaaff" data-theme-color="primary"></label>'
+    +         '<label class="zeus-color-control" for="zm-color-secondary"><span>Secondary accent<small data-color-value="secondary">#BFB0EB</small></span><input id="zm-color-secondary" type="color" value="#bfb0eb" data-theme-color="secondary"></label>'
+    +         '<label class="zeus-color-control" for="zm-color-ambient"><span>Ambient tint<small data-color-value="ambient">#BEAAFF</small></span><input id="zm-color-ambient" type="color" value="#beaaff" data-theme-color="ambient"></label>'
+    +         '<label class="zeus-color-control" for="zm-color-surface"><span>Surface / glass<small data-color-value="surface">#1A1923</small></span><input id="zm-color-surface" type="color" value="#1a1923" data-theme-color="surface"></label>'
+    +         '<label class="zeus-color-control" for="zm-color-text"><span>Text<small data-color-value="text">#F5F5F7</small></span><input id="zm-color-text" type="color" value="#f5f5f7" data-theme-color="text"></label>'
+    +         '<label class="zeus-color-control" for="zm-color-muted"><span>Muted text<small data-color-value="muted">#BDB9C8</small></span><input id="zm-color-muted" type="color" value="#bdb9c8" data-theme-color="muted"></label>'
+    +         '<label class="zeus-color-control" for="zm-color-border"><span>Borders<small data-color-value="border">#E8E2F4</small></span><input id="zm-color-border" type="color" value="#e8e2f4" data-theme-color="border"></label>'
+    +         '<label class="zeus-color-control" for="zm-color-button"><span>Buttons<small data-color-value="button">#D2C2F1</small></span><input id="zm-color-button" type="color" value="#d2c2f1" data-theme-color="button"></label>'
+    +         '<label class="zeus-color-control" for="zm-color-logo"><span>Logo mark<small data-color-value="logo">#B59AF4</small></span><input id="zm-color-logo" type="color" value="#b59af4" data-theme-color="logo"></label>'
+    +         '</div>'
+    +         '<button class="zeus-color-reset" type="button" data-theme-reset>Reset appearance</button>'
+    +         '<p class="zeus-color-status" role="status" aria-live="polite" data-theme-status></p>'
     +         '</div>'
     +         '<div class="settings-row">'
     +           '<div class="settings-row-label"><span class="settings-row-name">Reduce motion</span>'
@@ -782,6 +799,7 @@
     ambientTint: 'accent',
     glass: 'soft',
     logo: 'original',
+    colors: null,
     reduceMotion: false,
     notifyNewEpisodes: true,
     notifyWatchlist: true,
@@ -791,6 +809,8 @@
   };
 
   function loadSettings() {
+    var pending = window.ZeusTheme && window.ZeusTheme.pendingSettings();
+    if (pending) return Object.assign({}, DEFAULTS, pending);
     try {
       var raw = localStorage.getItem(SETTINGS_KEY);
       var parsed = raw ? JSON.parse(raw) : {};
@@ -801,15 +821,17 @@
       if (window.ZeusTheme) Object.assign(merged, window.ZeusTheme.normalize(merged));
       return merged;
     } catch (err) {
-      return Object.assign({}, DEFAULTS);
+      return Object.assign({}, DEFAULTS, window.ZeusTheme ? window.ZeusTheme.current() : {});
     }
   }
 
   function saveSettings(settings) {
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      if (window.ZeusTheme) window.ZeusTheme.rememberUnsaved(null);
       return true;
     } catch (err) {
+      if (window.ZeusTheme) window.ZeusTheme.rememberUnsaved(settings);
       if (typeof showToast === 'function') showToast('Could not save — storage is full or blocked.', 'error');
       return false;
     }
@@ -866,6 +888,7 @@
     if (range) range.value = st[range.dataset.setting];
     var label = S.querySelector('#zm-sub-size-label');
     if (label) label.textContent = st.subtitleSize + '%';
+    if (window.ZeusTheme) window.ZeusTheme.syncColors(S, st);
 
     /* subtitle colour / timing / preferred language (own keys) */
     var subs = window.ZEUS && window.ZEUS.subtitles;
@@ -912,6 +935,7 @@
     if (range) range.value = st[range.dataset.setting];
     var sizeLabel = page.querySelector('#sub-size-label');
     if (sizeLabel) sizeLabel.textContent = st.subtitleSize + '%';
+    if (window.ZeusTheme) window.ZeusTheme.syncColors(page, st);
   }
 
   // An open dialog reflects preferences changed in another tab too.
@@ -977,6 +1001,14 @@
 
   function bindSettings() {
     var S = settingsCard;
+    if (window.ZeusTheme) {
+      window.ZeusTheme.bindColors(S, {
+        load: loadSettings,
+        save: saveSettings,
+        apply: applySettings,
+        sync: function (st) { window.ZeusTheme.syncAppearance(S, st); syncPageControls(); }
+      });
+    }
 
     /* checkboxes */
     S.querySelectorAll('[data-setting]').forEach(function (input) {
@@ -998,8 +1030,10 @@
           if (!radio.checked) return;
           var st = loadSettings();
           st[key] = radio.value;
+          if (key === 'accent' && window.ZeusTheme) window.ZeusTheme.selectAccent(st, radio.value);
           saveSettings(st);
           applySettings(st);
+          if (window.ZeusTheme) window.ZeusTheme.syncAppearance(S, st);
           syncPageControls();
         });
       });
@@ -1012,6 +1046,7 @@
         st[sel.dataset.setting] = sel.value;
         saveSettings(st);
         applySettings(st);
+        if (window.ZeusTheme) window.ZeusTheme.syncAppearance(S, st);
         syncPageControls();
       });
     });
