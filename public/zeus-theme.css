@@ -1,0 +1,188 @@
+/* ZEUS appearance tokens: one palette for the main site and Watch Party. */
+:root {
+  --zeus-accent: #beaaff;
+  --zeus-accent-core: #ded4ff;
+  --zeus-accent-rgb: 174, 148, 255;
+  --accent-primary: var(--zeus-accent);
+  --accent-core: var(--zeus-accent-core);
+  --accent-glow: rgba(var(--zeus-accent-rgb), .24);
+  --zeus-ambient-rgb: var(--zeus-accent-rgb);
+  --zeus-ambient-strength: .12;
+  --zeus-secondary-strength: .05;
+  --zeus-art-strength: .11;
+  --zeus-glass: rgba(24, 23, 33, .78);
+  --zeus-glass-solid: #1a1923;
+  --zeus-glass-border: rgba(236, 230, 255, .14);
+  --zeus-glass-blur: 18px;
+  --glass-bg: var(--zeus-glass);
+  --glass-bg-strong: var(--zeus-glass-solid);
+  --glass-brd: var(--zeus-glass-border);
+  --glass-blur: var(--zeus-glass-blur);
+}
+html[data-accent="gold"] { --zeus-accent: #f2d782; --zeus-accent-core: #fff0bd; --zeus-accent-rgb: 226, 191, 96; }
+html[data-accent="crimson"] { --zeus-accent: #ff9da8; --zeus-accent-core: #ffd0d5; --zeus-accent-rgb: 232, 100, 120; }
+html[data-accent="emerald"] { --zeus-accent: #83e1c0; --zeus-accent-core: #c0f8e3; --zeus-accent-rgb: 93, 210, 170; }
+html[data-ambient-tint="violet"] { --zeus-ambient-rgb: 174, 148, 255; }
+html[data-ambient-tint="blue"] { --zeus-ambient-rgb: 112, 165, 235; }
+html[data-ambient-tint="rose"] { --zeus-ambient-rgb: 229, 128, 176; }
+html[data-ambient="off"] { --zeus-ambient-strength: 0; --zeus-secondary-strength: 0; --zeus-art-strength: 0; }
+html[data-ambient="medium"] { --zeus-ambient-strength: .18; --zeus-secondary-strength: .08; --zeus-art-strength: .16; }
+html[data-glass="clear"] { --zeus-glass: rgba(32, 31, 43, .66); --zeus-glass-blur: 22px; }
+html[data-glass="solid"] { --zeus-glass: #1a1923; --zeus-glass-blur: 0px; }
+
+/* Preserve the site's dark background, replacing the old strong gold scroll
+   wash with a quiet accent light. No image is shown at rest. */
+html body .zeus-bg-blur,
+html body[data-scrolled="1"] .zeus-bg-blur,
+html[data-theme="dim"] body .zeus-bg-blur,
+html[data-theme="dim"] body[data-scrolled="1"] .zeus-bg-blur {
+  background:
+    radial-gradient(ellipse 75% 64% at 20% 8%, rgba(var(--zeus-ambient-rgb), var(--zeus-ambient-strength)), transparent 70%),
+    radial-gradient(ellipse 72% 70% at 84% 40%, rgba(92, 94, 162, var(--zeus-secondary-strength)), transparent 72%),
+    linear-gradient(180deg, rgb(0.9, 0.9, 5.15) 0%, rgb(3.99, 3.99, 11.08) 48%, rgb(0, 0, 1.66) 100%);
+  background-size: auto;
+  filter: none;
+  opacity: 1;
+  transform: none;
+  animation: none;
+  overflow: hidden;
+}
+html[data-theme="dim"] body .zeus-bg-blur,
+html[data-theme="dim"] body[data-scrolled="1"] .zeus-bg-blur { opacity: .75; }
+html[data-theme="amoled"] body .zeus-bg-blur { opacity: .35; }
+html body .zeus-bg-blur::before,
+html body[data-scrolled="1"] .zeus-bg-blur::before,
+html body::before,
+html body[data-scrolled="1"]::before,
+#ambient-bg::before,
+#ambient-bg::after { display: none; }
+
+/* Two shared, low-opacity composited washes cross-fade the currently active
+   title's existing art. They are never inserted per card or sampled on canvas. */
+.zeus-art-wash {
+  position: absolute;
+  inset: -12%;
+  background-position: center;
+  background-size: cover;
+  filter: blur(75px) saturate(.8);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .45s ease;
+}
+.zeus-art-wash.is-active { opacity: var(--zeus-art-strength); }
+
+/* One frosted treatment, with a solid, readable fallback. */
+html .zeus-topbar .zeus-glass,
+html .zeus-modal.zeus-glass,
+html .settings-card.zeus-glass,
+html .auth-card.zeus-glass {
+  background: var(--zeus-glass);
+  border: 1px solid var(--zeus-glass-border);
+  -webkit-backdrop-filter: blur(var(--zeus-glass-blur)) saturate(1.2);
+  backdrop-filter: blur(var(--zeus-glass-blur)) saturate(1.2);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .28), inset 0 1px rgba(255, 255, 255, .07);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html .zeus-topbar .zeus-glass,
+  html .zeus-modal.zeus-glass,
+  html .settings-card.zeus-glass,
+  html .auth-card.zeus-glass { background: var(--zeus-glass-solid); }
+}
+html[data-logo="monochrome"] img[src$="logo.svg"] { filter: grayscale(1); }
+
+/* Larger targets remain compact. The thumb moves immediately on click. */
+.zeus-navpill { scroll-behavior: auto; }
+.zeus-navpill .zeus-nav-item { min-height: 40px; padding-inline: 13px; font-size: 13px; }
+.zeus-navpill .zeus-nav-item.active { color: #191423; background: var(--zeus-accent); box-shadow: none; }
+.zeus-navpill--glide .zeus-nav-item.active { background: transparent; }
+.zeus-navpill .zeus-navpill-thumb { background: var(--zeus-accent); box-shadow: inset 0 1px rgba(255,255,255,.25); transition: transform .16s ease, width .16s ease, opacity .12s ease; }
+.zeus-navpill .zeus-nav-search:not(.active) { color: var(--zeus-accent); }
+.zeus-navpill .zeus-nav-search.active { color: #191423; }
+.zeus-genre-select { appearance: none; -webkit-appearance: none; cursor: pointer; background: transparent; border: 0; color: #e2dff0; font: inherit; text-align: center; }
+.zeus-genre-select option { background: #1a1923; color: #fff; }
+.zeus-action-btn:focus-visible,
+.zeus-nav-item:focus-visible,
+.zeus-genre-select:focus-visible,
+.zeus-modal :focus-visible { outline: 2px solid var(--zeus-accent); outline-offset: 3px; }
+
+/* Keep the primary actions neutral rather than making every action purple. */
+.btn-watchnow, .zeus-login-submit { background: #efedf6; color: #17141e; box-shadow: none; }
+.btn-watchnow:hover, .zeus-login-submit:hover { background: #fff; color: #17141e; box-shadow: 0 6px 18px rgba(0,0,0,.24); }
+.btn-watchnow .btn-watchnow-bolt { filter: none; }
+.zeus-input:focus, .auth-input:focus { border-color: var(--zeus-accent); box-shadow: 0 0 0 3px rgba(var(--zeus-accent-rgb), .18); }
+.zeus-remember input { accent-color: var(--zeus-accent); }
+.zeus-modal.zeus-modal-settings { width: min(680px, 100%); }
+.zeus-modal-settings .settings-grid { grid-template-columns: 1fr; }
+.zeus-modal-settings [aria-labelledby="zm-set-look-title"] { order: -1; }
+
+.genre-subsection { scroll-margin-top: calc(var(--zeus-safe-top, 0px) + 96px); }
+.genre-subsection .section-header { margin-bottom: 4px; }
+.caption-studio, .hero-studio { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hero-studio { display: block; min-height: 1.3em; max-width: 100%; color: rgba(255,255,255,.85); font-size: 13px; }
+.home-hero .hero-backdrop { transform: none; }
+.home-hero .hero-slide.active .hero-backdrop,
+.home-hero .hero-slide.active .hero-backdrop.trailer-fallback { animation: none; }
+.home-hero .hero-slide { transition: opacity .5s ease, visibility .5s; }
+
+/* Party uses the same tokens without touching its player or room logic. */
+body.zeus-party-page {
+  background: radial-gradient(ellipse 75% 65% at 12% 0%, rgba(var(--zeus-ambient-rgb), var(--zeus-ambient-strength)), transparent 70%),
+              radial-gradient(ellipse 75% 70% at 90% 28%, rgba(77,82,112, var(--zeus-secondary-strength)), transparent 70%), var(--bg);
+  background-attachment: fixed;
+}
+html body.zeus-party-page::before { display: none; }
+body.zeus-party-page .panel, body.zeus-party-page .screen-bottom { background: var(--zeus-glass); border-color: var(--zeus-glass-border); -webkit-backdrop-filter: blur(var(--zeus-glass-blur)); backdrop-filter: blur(var(--zeus-glass-blur)); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  body.zeus-party-page .panel, body.zeus-party-page .screen-bottom { background: var(--zeus-glass-solid); }
+}
+
+@media (max-width: 640px) {
+  .zeus-navpill { top: calc(var(--zeus-safe-top, 0px) + 60px) !important; left: 50% !important; width: max-content; max-width: calc(100vw - 20px) !important; }
+  .zeus-navpill .zeus-nav-item { min-height: 40px; padding-inline: 11px; }
+  .genre-subsection { scroll-margin-top: calc(var(--zeus-safe-top, 0px) + 136px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zeus-navpill .zeus-navpill-thumb, .zeus-art-wash, .home-hero .hero-slide { transition: none; }
+}
+html[data-reduce-motion="1"] .zeus-navpill .zeus-navpill-thumb,
+html[data-reduce-motion="1"] .zeus-art-wash,
+html[data-reduce-motion="1"] .home-hero .hero-slide { transition: none; }
+/* This sheet loads before first paint, including on pages that inject
+   settings.css later, so the saved local preference is effective immediately. */
+html[data-reduce-motion="1"] *,
+html[data-reduce-motion="1"] *::before,
+html[data-reduce-motion="1"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+html[data-reduce-motion="1"] { scroll-behavior: auto; }
+
+/* Accent is a highlight, not the default paint for every action. */
+html .zeus-switch input:checked + .zeus-switch-track { background: rgba(var(--zeus-accent-rgb), .28); border-color: rgba(var(--zeus-accent-rgb), .55); }
+html .zeus-range::-webkit-slider-thumb { box-shadow: 0 0 10px rgba(var(--zeus-accent-rgb), .3); }
+html .zeus-range::-moz-range-thumb { box-shadow: 0 0 10px rgba(var(--zeus-accent-rgb), .3); }
+.zeus-login-brand-name, .zeus-forgot-link, .zeus-signup-link, .zeus-back-link { color: var(--zeus-accent); text-shadow: none; }
+.zeus-login-local svg { fill: var(--zeus-accent); }
+.movie-card::before { box-shadow: 0 0 0 2px rgba(var(--zeus-accent-rgb), .45), 0 0 26px rgba(var(--zeus-accent-rgb), .22); }
+.auth-account-avatar { background: rgba(var(--zeus-accent-rgb), .1); border-color: rgba(var(--zeus-accent-rgb), .3); }
+html[data-theme="dim"] body.zeus-party-page { --bg: #060609; }
+html[data-theme="amoled"] body.zeus-party-page { --bg: #000; }
+
+/* Preserve the original wordmark by default, without animating or
+   applying a colour filter to its parent. The optional grayscale
+   treatment is reversible and never changes the SVG asset. */
+.nav-logo { animation: none; filter: none; }
+.zeus-logo-btn .zeus-logo-img { filter: none; }
+html[data-logo="monochrome"] .zeus-logo-btn .zeus-logo-img { filter: grayscale(1); }
+.zeus-navpill .zeus-nav-search { text-shadow: none; }
+.zeus-navpill .zeus-nav-search .zeus-search-icon { color: inherit; filter: none; }
+.section-title::before { background: var(--zeus-accent); }
+.cw-progress-fill { background: var(--zeus-accent); box-shadow: 0 0 8px rgba(var(--zeus-accent-rgb), .3); }
+
+/* Preserve the existing low-cost fast-scroll and player safeguards. */
+html body[data-scroll-fast="1"] .zeus-glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html body[data-scroll-fast="1"] .zeus-topbar .zeus-glass { background: var(--zeus-glass-solid); }

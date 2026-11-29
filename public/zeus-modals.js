@@ -64,7 +64,7 @@
   if (!document.querySelector('link[href*="settings.css"]')) {
     var sheet = document.createElement('link');
     sheet.rel = 'stylesheet';
-    sheet.href = 'settings.css?v=1.0';
+    sheet.href = 'settings.css?v=1.1';
     document.head.appendChild(sheet);
   }
 
@@ -297,6 +297,22 @@
     +           '</div>'
     +         '</div>'
     +         '<div class="settings-row">'
+    +           '<label class="settings-row-name" for="zm-ambient">Ambient light</label>'
+    +           '<select class="zeus-select" id="zm-ambient" data-setting="ambient"><option value="off">Off</option><option value="subtle">Subtle</option><option value="medium">Medium</option></select>'
+    +         '</div>'
+    +         '<div class="settings-row">'
+    +           '<label class="settings-row-name" for="zm-tint">Ambient tint</label>'
+    +           '<select class="zeus-select" id="zm-tint" data-setting="ambientTint"><option value="accent">Match accent</option><option value="violet">Violet</option><option value="blue">Blue</option><option value="rose">Rose</option></select>'
+    +         '</div>'
+    +         '<div class="settings-row">'
+    +           '<label class="settings-row-name" for="zm-glass">Glass appearance</label>'
+    +           '<select class="zeus-select" id="zm-glass" data-setting="glass"><option value="soft">Soft</option><option value="clear">Clear</option><option value="solid">Solid</option></select>'
+    +         '</div>'
+    +         '<div class="settings-row">'
+    +           '<label class="settings-row-name" for="zm-logo">Logo treatment</label>'
+    +           '<select class="zeus-select" id="zm-logo" data-setting="logo"><option value="original">Original</option><option value="monochrome">Monochrome</option></select>'
+    +         '</div>'
+    +         '<div class="settings-row">'
     +           '<div class="settings-row-label"><span class="settings-row-name">Reduce motion</span>'
     +           '<span class="settings-row-hint">Minimise animations site-wide</span></div>'
     +           '<label class="zeus-switch"><input type="checkbox" data-setting="reduceMotion"><span class="zeus-switch-track" aria-hidden="true"></span></label>'
@@ -413,13 +429,13 @@
     bindSettings();
   }
 
-  function openBackdrop(b) {
+  function openBackdrop(b, opener) {
     /* if another modal is open, hide it instantly (no animation) */
     [loginBackdrop, settingsBackdrop].forEach(function (o) {
       if (o !== b && o && !o.hidden) hideNow(o);
     });
     if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
-    lastFocus = document.activeElement;
+    lastFocus = opener || document.activeElement;
     b.hidden = false;
     b.classList.remove('zeus-modal-closing');
     b.classList.add('zeus-modal-open');
@@ -446,17 +462,18 @@
         try { lastFocus.focus(); } catch (e) { /* detached */ }
       }
       lastFocus = null;
-    }, CLOSE_MS);
+    }, document.documentElement.hasAttribute('data-reduce-motion') ||
+       (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 0 : CLOSE_MS);
   }
 
-  function openLogin() {
+  function openLogin(opener) {
     build();
     renderLoginState();
     /* fresh credentials note on every open (shown only by the
        one-click flow; never persists across opens) */
     var credEl = loginCard.querySelector('.zeus-login-credentials');
     if (credEl) { credEl.hidden = true; credEl.textContent = ''; }
-    openBackdrop(loginBackdrop);
+    openBackdrop(loginBackdrop, opener);
     var email = loginCard.querySelector('#zeus-login-signin input[type="email"]');
     if (!loginCard.querySelector('.zeus-login-signedin').hidden) {
       loginCard.querySelector('.zeus-modal-close').focus();
@@ -465,10 +482,10 @@
     }
   }
 
-  function openSettings() {
+  function openSettings(opener) {
     build();
     syncSettingsControls();
-    openBackdrop(settingsBackdrop);
+    openBackdrop(settingsBackdrop, opener);
     settingsCard.querySelector('.zeus-modal-close').focus();
   }
 
@@ -495,7 +512,7 @@
       e.preventDefault(); last.focus();
     } else if (!e.shiftKey && document.activeElement === last) {
       e.preventDefault(); first.focus();
-    } else if (document.activeElement === document.body) {
+    } else if (!open.contains(document.activeElement)) {
       e.preventDefault(); first.focus();
     }
   });
@@ -506,7 +523,7 @@
     if (e.defaultPrevented || e.button !== 0) return;
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     var a = e.target.closest ? e.target.closest('a[href]') : null;
-    if (!a) return;
+    if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
 
     var href = a.getAttribute('href') || '';
     if (!href || href.charAt(0) === '#') return;   /* in-modal anchors handled locally */
@@ -516,12 +533,14 @@
     catch (err) { return; }
     if (url.origin !== window.location.origin) return;
 
-    if (/\/login\.html$/.test(url.pathname)) {
+    // Keep callback/query-bearing links as real navigations.
+    if (url.search || url.hash) return;
+    if (/\/login(?:\.html)?\/?$/.test(url.pathname)) {
       e.preventDefault();
-      openLogin();
-    } else if (/\/settings\.html$/.test(url.pathname)) {
+      openLogin(a);
+    } else if (/\/settings(?:\.html)?\/?$/.test(url.pathname)) {
       e.preventDefault();
-      openSettings();
+      openSettings(a);
     }
   });
 
@@ -758,7 +777,11 @@
     audioLanguage: 'original',
     originalAudio: true,
     theme: 'dark',
-    accent: 'gold',
+    accent: 'violet',
+    ambient: 'subtle',
+    ambientTint: 'accent',
+    glass: 'soft',
+    logo: 'original',
     reduceMotion: false,
     notifyNewEpisodes: true,
     notifyWatchlist: true,
@@ -775,6 +798,7 @@
       Object.keys(DEFAULTS).forEach(function (key) {
         merged[key] = (parsed && parsed[key] !== undefined) ? parsed[key] : DEFAULTS[key];
       });
+      if (window.ZeusTheme) Object.assign(merged, window.ZeusTheme.normalize(merged));
       return merged;
     } catch (err) {
       return Object.assign({}, DEFAULTS);
@@ -796,14 +820,7 @@
   function applySettings(settings) {
     var root = document.documentElement;
 
-    if (settings.theme && settings.theme !== 'dark') root.setAttribute('data-theme', settings.theme);
-    else root.removeAttribute('data-theme');
-
-    if (settings.accent && settings.accent !== 'gold') root.setAttribute('data-accent', settings.accent);
-    else root.removeAttribute('data-accent');
-
-    if (settings.reduceMotion) root.setAttribute('data-reduce-motion', '1');
-    else root.removeAttribute('data-reduce-motion');
+    if (window.ZeusTheme) window.ZeusTheme.apply(settings);
 
     root.style.setProperty('--zeus-sub-size', String(settings.subtitleSize / 100));
 
@@ -891,9 +908,18 @@
     page.querySelectorAll('select[data-setting]').forEach(function (sel) {
       sel.value = st[sel.dataset.setting];
     });
+    var range = page.querySelector('.zeus-range[data-setting]');
+    if (range) range.value = st[range.dataset.setting];
     var sizeLabel = page.querySelector('#sub-size-label');
     if (sizeLabel) sizeLabel.textContent = st.subtitleSize + '%';
   }
+
+  // An open dialog reflects preferences changed in another tab too.
+  window.addEventListener('storage', function (event) {
+    if ((event.key === SETTINGS_KEY || event.key === null) && settingsBackdrop && !settingsBackdrop.hidden) {
+      syncSettingsControls();
+    }
+  });
 
   function renderDeviceList() {
     var list = settingsCard.querySelector('#zm-device-list');

@@ -49,7 +49,11 @@
     audioLanguage: 'original',
     originalAudio: true,
     theme: 'dark',
-    accent: 'gold',
+    accent: 'violet',
+    ambient: 'subtle',
+    ambientTint: 'accent',
+    glass: 'soft',
+    logo: 'original',
     reduceMotion: false,
     notifyNewEpisodes: true,
     notifyWatchlist: true,
@@ -74,6 +78,7 @@
       Object.keys(DEFAULTS).forEach((key) => {
         merged[key] = (parsed && parsed[key] !== undefined) ? parsed[key] : DEFAULTS[key];
       });
+      if (window.ZeusTheme) Object.assign(merged, window.ZeusTheme.normalize(merged));
       return merged;
     } catch (err) {
       return Object.assign({}, DEFAULTS);
@@ -95,26 +100,7 @@
   function applySettings(settings) {
     const root = document.documentElement;
 
-    /* theme */
-    if (settings.theme && settings.theme !== 'dark') {
-      root.setAttribute('data-theme', settings.theme);
-    } else {
-      root.removeAttribute('data-theme');
-    }
-
-    /* accent colour */
-    if (settings.accent && settings.accent !== 'gold') {
-      root.setAttribute('data-accent', settings.accent);
-    } else {
-      root.removeAttribute('data-accent');
-    }
-
-    /* reduce motion */
-    if (settings.reduceMotion) {
-      root.setAttribute('data-reduce-motion', '1');
-    } else {
-      root.removeAttribute('data-reduce-motion');
-    }
+    if (window.ZeusTheme) window.ZeusTheme.apply(settings);
 
     /* subtitle size (live preview) */
     root.style.setProperty('--zeus-sub-size', String(settings.subtitleSize / 100));
@@ -130,12 +116,29 @@
 
   /* ---------------- control binding ---------------- */
 
+  function syncControls(settings) {
+    const page = document.querySelector('main.settings-page');
+    if (!page) return;
+    page.querySelectorAll('input[type="checkbox"][data-setting]').forEach((input) => {
+      input.checked = !!settings[input.dataset.setting];
+    });
+    page.querySelectorAll('.zeus-segment[data-setting], .zeus-swatches[data-setting]').forEach((group) => {
+      group.querySelectorAll('input[type="radio"]').forEach((radio) => {
+        radio.checked = radio.value === String(settings[group.dataset.setting]);
+      });
+    });
+    page.querySelectorAll('select[data-setting], .zeus-range[data-setting]').forEach((input) => {
+      input.value = settings[input.dataset.setting];
+    });
+  }
+
   function bindControls(settings) {
     /* checkboxes */
     document.querySelectorAll('[data-setting]').forEach((input) => {
       if (input.type !== 'checkbox') return;
       input.checked = !!settings[input.dataset.setting];
       input.addEventListener('change', () => {
+        Object.assign(settings, loadSettings());
         settings[input.dataset.setting] = input.checked;
         saveSettings(settings);
         applySettings(settings);
@@ -150,6 +153,7 @@
         radio.checked = radio.value === String(settings[key]);
         radio.addEventListener('change', () => {
           if (!radio.checked) return;
+          Object.assign(settings, loadSettings());
           settings[key] = radio.value;
           saveSettings(settings);
           applySettings(settings);
@@ -161,6 +165,7 @@
     document.querySelectorAll('select[data-setting]').forEach((select) => {
       select.value = settings[select.dataset.setting];
       select.addEventListener('change', () => {
+        Object.assign(settings, loadSettings());
         settings[select.dataset.setting] = select.value;
         saveSettings(settings);
         applySettings(settings);
@@ -172,10 +177,12 @@
     if (range) {
       range.value = settings[range.dataset.setting];
       range.addEventListener('input', () => {
+        Object.assign(settings, loadSettings());
         settings[range.dataset.setting] = Number(range.value);
         applySettings(settings); /* instant preview, not saved yet */
       });
       range.addEventListener('change', () => {
+        Object.assign(settings, loadSettings());
         settings[range.dataset.setting] = Number(range.value);
         saveSettings(settings);
       });
@@ -403,6 +410,12 @@
     const settings = loadSettings();
     applySettings(settings);
     bindControls(settings);
+    window.addEventListener('storage', (event) => {
+      if (event.key !== SETTINGS_KEY && event.key !== null) return;
+      Object.assign(settings, loadSettings());
+      syncControls(settings);
+      applySettings(settings);
+    });
     bindSubtitlePrefs();
     bindSubtitlePref();
     renderAccountCard();

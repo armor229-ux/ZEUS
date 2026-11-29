@@ -544,23 +544,11 @@ html[data-theme="amoled"] .zeus-bg-blur {
   opacity: 0.18;
 }
 
-/* Accent colours (gold = site default, no attribute needed) */
-html[data-accent="crimson"] {
-  --accent-primary: #FF4B4B;
-  --accent-core: #FF6B6B;
-  --accent-glow: rgba(255, 75, 75, 0.6);
-}
-
-html[data-accent="emerald"] {
-  --accent-primary: #34D399;
-  --accent-core: #6EE7B7;
-  --accent-glow: rgba(52, 211, 153, 0.6);
-}
-
-html[data-accent="violet"] {
-  --accent-primary: #A78BFA;
-  --accent-core: #C4B5FD;
-  --accent-glow: rgba(167, 139, 250, 0.6);
+/* The shared theme sheet provides all accent tokens on every route. */
+html[data-accent] {
+  --accent-primary: var(--zeus-accent);
+  --accent-core: var(--zeus-accent-core);
+  --accent-glow: rgba(var(--zeus-accent-rgb), .24);
 }
 
 /* Manual reduce-motion switch (in addition to the OS-level

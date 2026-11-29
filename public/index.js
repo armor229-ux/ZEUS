@@ -1,11 +1,7 @@
 /* ============================================================
    ZEUS - index.js
-   Homepage logic: hero slider (auto-sliding, dots, arrows,
-   pause-on-hover) with a cinematic auto-playing muted direct-MP4
-   <video> trailer layer + mute toggle (Ken Burns backdrop
-   fallback when no stream is available), four content rows with
-   skeletons, error handling and smooth horizontal scroll
-   with arrow buttons.
+   Homepage logic: a single auto-rotating hero with existing trailer
+   controls, responsive content rows, and on-page genre navigation.
    ============================================================ */
 
 'use strict';
@@ -14,7 +10,11 @@
    STATE
    ============================================================ */
 let heroSlides = [];
-let heroGenreMap = {};
+const HERO_BACKDROP_SIZE = 'original'; // TMDB's source artwork, without an upscaling service
+let heroPreload = null;
+let heroHovered = false;
+let heroFocused = false;
+let heroLifecycleBound = false;
 let currentSlide = 0;
 let heroTimer = null;
 
@@ -29,6 +29,7 @@ let heroTrailerToken = 0;      // guards async work across slide changes
 document.addEventListener('DOMContentLoaded', () => {
   initCommonUI();
   initSectionArrows();
+  initGenreJump();
   loadHero();
   loadHomeRows();
 });
@@ -54,12 +55,6 @@ function loadHomeRows() {
     emptyMessage: 'No trending titles available right now.'
   });
 
-  /* --- NEW: Arabic & Turkish sections (movies + TV, AR/TR badges) --- */
-  loadLanguageRow('#arabic-movies-row', 'ar', 'movie', 'No Arabic movies available right now.');
-  loadLanguageRow('#arabic-tv-row', 'ar', 'tv', 'No Arabic TV shows available right now.');
-  loadLanguageRow('#turkish-movies-row', 'tr', 'movie', 'No Turkish movies available right now.');
-  loadLanguageRow('#turkish-tv-row', 'tr', 'tv', 'No Turkish TV shows available right now.');
-
   loadSection($('#popular-row'), getPopularMovies, {
     requirePoster: true,
     horizontal: true,
@@ -75,7 +70,7 @@ function loadHomeRows() {
     emptyMessage: 'No top rated movies available right now.'
   });
 
-  /* --- NEW: Recently added in 4K (16:9 backdrop cards + 4K pill) --- */
+  /* Recently released titles (quality is not supplied by TMDB). */
   loadRecent4KRow();
 
   loadSection($('#latest-tv-row'), getOnTheAirTV, {
@@ -117,45 +112,6 @@ async function loadTop10Row() {
     row.appendChild(fragment);
   } catch (error) {
     showErrorState(row, error.message, loadTop10Row);
-  }
-}
-
-/* ============================================================
-   NEW SECTION 1b — ARABIC & TURKISH RAILS (movies + TV)
-   ------------------------------------------------------------
-   Four classic 2:3 poster rows fed by /discover/movie and
-   /discover/tv with with_original_language=ar|tr, sorted by
-   popularity. Every card wears a tiny frosted "AR"/"TR"
-   language badge (injected by createMovieCard) and behaves
-   like any other card: hover trailers, watchlist hearts,
-   detail-page links.
-   ============================================================ */
-async function loadLanguageRow(rowSelector, language, type, emptyMessage) {
-  const row = $(rowSelector);
-  if (!row) return;
-  showSkeletons(row, 8, 'card');
-  try {
-    const fetcher = type === 'tv' ? discoverTVByLanguage : discoverMoviesByLanguage;
-    const data = await fetcher(language);
-    const items = ((data && data.results) || [])
-      .filter((item) => item.poster_path)
-      .slice(0, CONFIG.cardsPerRow);
-
-    if (!items.length) {
-      showEmptyState(row, emptyMessage);
-      return;
-    }
-
-    // Tag the media type explicitly — discover endpoints return
-    // bare results, and movie/tv id namespaces can collide.
-    items.forEach((item) => { item.media_type = type; });
-
-    row.innerHTML = '';
-    const fragment = document.createDocumentFragment();
-    items.forEach((item) => fragment.appendChild(createMovieCard(item)));
-    row.appendChild(fragment);
-  } catch (error) {
-    showErrorState(row, error.message, () => loadLanguageRow(rowSelector, language, type, emptyMessage));
   }
 }
 
@@ -350,7 +306,8 @@ async function loadTvUpcomingRow() {
         return {
           ...show,
           next_episode_to_air: detail.next_episode_to_air || null,
-          last_episode_to_air: detail.last_episode_to_air || null
+          last_episode_to_air: detail.last_episode_to_air || null,
+          production_companies: detail.production_companies || show.production_companies
         };
       } catch (error) {
         return show; // episode info is optional decoration
@@ -394,12 +351,9 @@ function describeTvEpisode(show) {
 }
 
 /* ============================================================
-   NEW SECTION 4 — RECENTLY ADDED IN 4K
-   ------------------------------------------------------------
-   Wide 16:9 backdrop cards from
-   /discover/movie?sort_by=release_date.desc&vote_count.gte=50,
-   filtered to already-released titles, each wearing a small
-   red "4K" pill.
+   RECENTLY ADDED
+   Wide 16:9 backdrop cards for already-released titles. TMDB's
+   list does not verify streaming resolution, so no quality badge.
    ============================================================ */
 async function loadRecent4KRow() {
   const row = $('#recent-4k-row');
@@ -420,10 +374,7 @@ async function loadRecent4KRow() {
     row.innerHTML = '';
     const fragment = document.createDocumentFragment();
     items.forEach((movie) => {
-      fragment.appendChild(createMovieCard(movie, {
-        wide: true,
-        badge: { text: '4K', modifier: 'card-flag--pill' }
-      }));
+      fragment.appendChild(createMovieCard(movie, { wide: true }));
     });
     row.appendChild(fragment);
   } catch (error) {
@@ -449,32 +400,61 @@ const GENRE_MOODS = [
   { id: 53,    name: 'Thriller',         cls: 'thriller' }
 ];
 
+function initGenreJump() {
+  const select = $('#genre-jump');
+  if (!select) return;
+  select.addEventListener('change', () => {
+    const section = document.getElementById(select.value);
+    if (!section || section.hidden) return;
+    section.scrollIntoView({ behavior: heroReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+  });
+}
+
+function updateGenreJump() {
+  const select = $('#genre-jump');
+  if (!select) return;
+  const previous = select.value;
+  select.replaceChildren(new Option('Genres ▾', ''));
+  GENRE_MOODS.forEach((genre) => {
+    const section = document.getElementById(`genre-on-page-${genre.id}`);
+    if (section && !section.hidden) select.add(new Option(genre.name, section.id));
+  });
+  if (Array.from(select.options).some((option) => option.value === previous)) select.value = previous;
+  select.hidden = select.options.length <= 1;
+}
+
 async function loadGenreMoods() {
   const row = $('#genre-row');
   if (!row) return;
   showSkeletons(row, 8, 'card-wide');
-  try {
-    const artPaths = await Promise.all(
-      GENRE_MOODS.map(async (genre) => {
-        try {
-          const data = await discoverByGenre(genre.id);
-          const hit = ((data && data.results) || []).find((movie) => movie.backdrop_path);
-          return hit ? hit.backdrop_path : null;
-        } catch (error) {
-          return null; // gradient-only card still renders
-        }
-      })
-    );
+  // These are the existing eight mood-art requests. Reuse each result
+  // for its on-page film section; never fetch once per card.
+  const artPaths = await Promise.all(GENRE_MOODS.map(async (genre) => {
+    try {
+      const data = await discoverByGenre(genre.id);
+      const results = (data && data.results) || [];
+      const section = document.getElementById(`genre-on-page-${genre.id}`);
+      const films = document.getElementById(`genre-films-${genre.id}`);
+      const items = results.filter((movie) => movie && movie.poster_path &&
+        (!Array.isArray(movie.genre_ids) || movie.genre_ids.includes(genre.id))).slice(0, 8);
+      if (section && films && items.length) {
+        const fragment = document.createDocumentFragment();
+        items.forEach((item) => fragment.appendChild(createMovieCard(item)));
+        films.replaceChildren(fragment);
+        section.hidden = false;
+        films.dispatchEvent(new Event('zeus-row-content'));
+        updateGenreJump();
+      }
+      const hit = results.find((movie) => movie && movie.backdrop_path);
+      return hit ? hit.backdrop_path : null;
+    } catch (error) {
+      return null; // the existing gradient-only mood card remains usable
+    }
+  }));
 
-    row.innerHTML = '';
-    const fragment = document.createDocumentFragment();
-    GENRE_MOODS.forEach((genre, index) => {
-      fragment.appendChild(createGenreCard(genre, artPaths[index]));
-    });
-    row.appendChild(fragment);
-  } catch (error) {
-    showErrorState(row, error.message, loadGenreMoods);
-  }
+  const fragment = document.createDocumentFragment();
+  GENRE_MOODS.forEach((genre, index) => fragment.appendChild(createGenreCard(genre, artPaths[index])));
+  row.replaceChildren(fragment);
 }
 
 /** Build one mood card: backdrop art + strong genre gradient. */
@@ -495,17 +475,6 @@ function createGenreCard(genre, backdropPath) {
    ============================================================ */
 async function loadHero() {
   try {
-    // Genres are non-critical — failure just hides the chips.
-    try {
-      const genreData = await getGenres();
-      heroGenreMap = {};
-      (genreData.genres || []).forEach((g) => {
-        heroGenreMap[g.id] = g.name;
-      });
-    } catch (genreError) {
-      heroGenreMap = {};
-    }
-
     const data = await getTrending();
     const results = (data.results || [])
       .filter((item) => item.media_type !== 'person' && item.backdrop_path)
@@ -528,7 +497,7 @@ function showHeroError(message) {
   const hero = $('#hero');
   if (!hero) return;
   // Hide (don't remove) controls so a later successful re-render can restore them
-  ['#hero-skeleton', '#hero-dots', '#hero-prev', '#hero-next'].forEach((sel) => {
+  ['#hero-skeleton'].forEach((sel) => {
     const el = $(sel);
     if (el) el.setAttribute('hidden', '');
   });
@@ -542,7 +511,6 @@ function showHeroError(message) {
   errorBox.innerHTML = `
     <div class="container">
       <div class="hero-text">
-        <span class="hero-media-type">ZEUS</span>
         <h1 class="hero-title">Watch Movies &amp; TV Shows Online Free</h1>
         <p class="hero-overview">Failed to load featured titles. ${escapeHtml(message)}</p>
         <div class="hero-buttons">
@@ -560,217 +528,203 @@ function showHeroError(message) {
   if (retry) {
     retry.addEventListener('click', async () => {
       errorBox.remove();
-      const skeleton = document.createElement('div');
-      skeleton.className = 'hero-skeleton';
-      skeleton.id = 'hero-skeleton';
-      skeleton.removeAttribute('hidden');
-      hero.prepend(skeleton);
+      // Reuse the hidden skeleton rather than creating duplicate IDs; a
+      // successful retry removes it before displaying the featured slide.
+      let skeleton = $('#hero-skeleton');
+      if (!skeleton) {
+        skeleton = document.createElement('div');
+        skeleton.className = 'hero-skeleton';
+        skeleton.id = 'hero-skeleton';
+        hero.prepend(skeleton);
+      }
+      skeleton.hidden = false;
+      evictCachedTMDBResponse('/trending/all/week', { page: 1 });
       await loadHero();
     });
   }
 }
 
+function heroReducedMotion() {
+  return document.documentElement.hasAttribute('data-reduce-motion') ||
+    (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
+function heroArtwork(item) {
+  return imageUrl(item.backdrop_path, HERO_BACKDROP_SIZE, FALLBACK_STILL);
+}
+
 function renderHeroSlides() {
   const hero = $('#hero');
   if (!hero) return;
-
-  // Remove skeleton + any stale error UI, restore controls
   const skeleton = $('#hero-skeleton');
   if (skeleton) skeleton.remove();
   const staleError = $('#hero-error');
   if (staleError) staleError.remove();
-  // Clear any previously rendered slides (defensive against re-entry)
   $$('.hero-slide', hero).forEach((slide) => slide.remove());
-  ['#hero-dots', '#hero-prev', '#hero-next'].forEach((sel) => {
-    const el = $(sel);
-    if (el) el.removeAttribute('hidden');
-  });
+  currentSlide = 0;
 
-  // Build slides
   const slidesHtml = heroSlides.map((item, index) => {
-    const type = getMediaType(item);
     const title = getMediaTitle(item);
     const year = getMediaYear(item);
-    const rating = item.vote_average ? item.vote_average.toFixed(1) : 'N/A';
-    const backdrop = imageUrl(item.backdrop_path, BACKDROP_SIZE, FALLBACK_STILL);
-    const genreNames = (item.genre_ids || [])
-      .map((id) => heroGenreMap[id] || GENRE_MAP[id])
-      .filter(Boolean)
-      .slice(0, 3);
+    const rating = Number.isFinite(item.vote_average) && item.vote_average > 0 ? item.vote_average.toFixed(1) : '';
+    const studio = getProductionName(item);
+    const genreNames = (item.genre_ids || []).map((id) => GENRE_MAP[id]).filter(Boolean).slice(0, 3);
     const overview = item.overview || 'No description available.';
-
     return `
-      <div class="hero-slide ${index === 0 ? 'active' : ''}" role="tabpanel" aria-hidden="${index !== 0}">
-        <div class="hero-backdrop" style="background-image:url('${backdrop}')"></div>
+      <div class="hero-slide ${index === 0 ? 'active' : ''}" aria-hidden="${index !== 0}" ${index === 0 ? '' : 'inert'}>
+        <div class="hero-backdrop"></div>
         <div class="hero-trailer" aria-hidden="true"></div>
         <div class="hero-overlay"></div>
-        <div class="hero-content">
-          <div class="container">
-            <div class="hero-text">
-              <span class="hero-media-type">${type === 'tv' ? 'TV Series' : 'Movie'}</span>
-              <h1 class="hero-title">${escapeHtml(title)}</h1>
-              <div class="hero-meta">
-                <span class="rating-badge">
-                  <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
-                    <path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/>
-                  </svg>
-                  <span>${rating}</span>
-                </span>
-                <span class="dot"></span>
-                <span>${year}</span>
-                ${genreNames.length ? '<span class="dot"></span>' : ''}
-              </div>
-              ${genreNames.length ? `
-              <div class="hero-genres">
-                ${genreNames.map((name) => `<span class="hero-genre-chip">${escapeHtml(name)}</span>`).join('')}
-              </div>` : ''}
-              <p class="hero-overview">${escapeHtml(overview)}</p>
-              <div class="hero-buttons">
-                <a class="btn btn-primary btn-watchnow" href="${getWatchHref(item)}">
-                  <svg class="btn-watchnow-bolt" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4.5 13.5h5.2L8.6 22l8.9-11.8h-5.4L13 2z"/></svg>
-                  Watch Now
-                </a>
-                <a class="btn btn-glass" href="${getMediaHref(item)}">
-                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 7h2v2h2v2h-2v2h-2v-2H9V9h2V7zm7 3c0 4-3.1 7.4-7 8.9-3.9-1.5-7-4.9-7-8.9V6l7-3 7 3v4z"/></svg>
-                  More Info
-                </a>
-              </div>
-            </div>
+        <div class="hero-content"><div class="container"><div class="hero-text">
+          <h1 class="hero-title">${escapeHtml(title)}</h1>
+          <div class="hero-meta">
+            ${rating ? `<span class="rating-badge"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg><span>${rating}</span></span>` : ''}
+            ${year !== 'N/A' ? `<span>${escapeHtml(year)}</span>` : ''}
+            <span class="hero-studio" ${studio ? '' : 'hidden'}>${escapeHtml(studio)}</span>
           </div>
-        </div>
-      </div>
-    `;
+          ${genreNames.length ? `<div class="hero-genres">${genreNames.map((name) => `<span class="hero-genre-chip">${escapeHtml(name)}</span>`).join('')}</div>` : ''}
+          <p class="hero-overview">${escapeHtml(overview)}</p>
+          <div class="hero-buttons">
+            <a class="btn btn-primary btn-watchnow" href="${getWatchHref(item)}"><svg class="btn-watchnow-bolt" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4.5 13.5h5.2L8.6 22l8.9-11.8h-5.4L13 2z"/></svg>Watch Now</a>
+            <a class="btn btn-glass" href="${getMediaHref(item)}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 7h2v2h2v2h-2v2h-2v-2H9V9h2V7zm7 3c0 4-3.1 7.4-7 8.9-3.9-1.5-7-4.9-7-8.9V6l7-3 7 3v4z"/></svg>More Info</a>
+          </div>
+        </div></div></div>
+      </div>`;
   }).join('');
-
   hero.insertAdjacentHTML('afterbegin', slidesHtml);
-
-  /* BOARD Part 2: the top visible hero image is the page's largest
-     single asset and a CSS background-image cannot carry the
-     fetchpriority attribute — a preload link boosts the FIRST
-     (active) slide's backdrop to high priority. One hint, one image. */
-  try {
-    if (heroSlides[0] && heroSlides[0].backdrop_path) {
-      const heroPreload = document.createElement('link');
-      heroPreload.rel = 'preload';
-      heroPreload.as = 'image';
-      heroPreload.fetchPriority = 'high';
-      heroPreload.href = imageUrl(heroSlides[0].backdrop_path, BACKDROP_SIZE, FALLBACK_STILL);
-      document.head.appendChild(heroPreload);
-    }
-  } catch (heroPreloadError) { /* older engines: default priority is fine */ }
-
-  // Build dots
-  const dotsContainer = $('#hero-dots');
-  if (dotsContainer) {
-    dotsContainer.innerHTML = heroSlides
-      .map((_, i) => `<button class="hero-dot ${i === 0 ? 'active' : ''}" data-index="${i}" role="tab" aria-label="Go to slide ${i + 1}"></button>`)
-      .join('');
-    dotsContainer.addEventListener('click', (event) => {
-      const dot = event.target.closest('.hero-dot');
-      if (dot) goToSlide(Number(dot.dataset.index), true);
-    });
-  }
-
-  // Arrows
-  const prev = $('#hero-prev');
-  const next = $('#hero-next');
-  if (prev) prev.addEventListener('click', () => goToSlide(currentSlide - 1, true));
-  if (next) next.addEventListener('click', () => goToSlide(currentSlide + 1, true));
-
-  // Trailer sound toggle
-  const muteBtn = $('#hero-mute-btn');
-  if (muteBtn) muteBtn.addEventListener('click', toggleHeroTrailerMute);
-
-  // Pause auto-slide on hover
-  hero.addEventListener('mouseenter', stopAutoSlide);
-  hero.addEventListener('mouseleave', startAutoSlide);
-
-  // Pause when tab is hidden
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) stopAutoSlide();
-    else startAutoSlide();
-  });
-
-  // Warm the trailer-key cache for every slide (staggered, cheap
-  // JSON calls) so later transitions fade straight into video.
-  heroSlides.forEach((item, i) => {
-    setTimeout(() => getTrailerKey(item.id, getMediaType(item)), 300 + i * 250);
-  });
-
-  // Kick off the first slide's cinematic trailer
+  setHeroArtwork(0);
+  preloadNextHeroArtwork();
+  loadHeroStudio(heroSlides[0], $$('.hero-slide', hero)[0]);
+  bindHeroLifecycle(hero);
   syncHeroTrailer();
 }
 
-function goToSlide(index, manual = false) {
+function setHeroArtwork(index) {
+  const slide = $$('.hero-slide')[index];
+  const backdrop = slide && slide.querySelector('.hero-backdrop');
+  if (backdrop) backdrop.style.backgroundImage = `url("${heroArtwork(heroSlides[index])}")`;
+}
+
+function preloadNextHeroArtwork() {
+  if (heroSlides.length < 2 || heroReducedMotion() || document.hidden) return;
+  const next = heroSlides[(currentSlide + 1) % heroSlides.length];
+  heroPreload = new Image();
+  heroPreload.fetchPriority = 'low';
+  heroPreload.src = heroArtwork(next);
+}
+
+// The list endpoint often omits studios. Enrich only the active hero,
+// asynchronously, using TMDB's existing details endpoint; never delay
+// display and never issue a request per card.
+function loadHeroStudio(item, slide) {
+  if (!item || !slide || getProductionName(item)) return;
+  const type = getMediaType(item) === 'tv' ? 'tv' : 'movie';
+  fetchFromTMDB(`/${type}/${item.id}`).then((detail) => {
+    const studio = getProductionName(detail);
+    const field = slide.querySelector('.hero-studio');
+    if (!studio || !field || !slide.isConnected) return;
+    field.textContent = studio;
+    field.hidden = false;
+  }).catch(() => {});
+}
+
+function bindHeroLifecycle(hero) {
+  if (heroLifecycleBound) return;
+  heroLifecycleBound = true;
+  const mute = $('#hero-mute-btn');
+  if (mute) mute.addEventListener('click', toggleHeroTrailerMute);
+  heroHovered = hero.matches(':hover');
+  heroFocused = hero.contains(document.activeElement);
+  hero.addEventListener('mouseenter', () => { heroHovered = true; stopAutoSlide(); });
+  hero.addEventListener('mouseleave', () => { heroHovered = false; startAutoSlide(); });
+  hero.addEventListener('focusin', () => { heroFocused = true; stopAutoSlide(); });
+  hero.addEventListener('focusout', (event) => {
+    if (event.relatedTarget && hero.contains(event.relatedTarget)) return;
+    heroFocused = false;
+    startAutoSlide();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      stopAutoSlide();
+      heroTrailerToken++;
+      stopHeroTrailer();
+    } else {
+      preloadNextHeroArtwork();
+      syncHeroTrailer();
+      startAutoSlide();
+    }
+  });
+  let wasReduced = heroReducedMotion();
+  const motionChange = () => {
+    const reduced = heroReducedMotion();
+    if (reduced === wasReduced) return;
+    wasReduced = reduced;
+    if (reduced) {
+      stopAutoSlide();
+      heroTrailerToken++;
+      stopHeroTrailer();
+    } else {
+      preloadNextHeroArtwork();
+      syncHeroTrailer();
+      startAutoSlide();
+    }
+  };
+  const media = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (media && media.addEventListener) media.addEventListener('change', motionChange);
+  else if (media && media.addListener) media.addListener(motionChange);
+  window.addEventListener('zeus-theme-change', motionChange);
+}
+
+function goToSlide(index) {
   if (!heroSlides.length) return;
   const slides = $$('.hero-slide');
-  const dots = $$('.hero-dot');
   if (!slides.length) return;
-
+  const previous = currentSlide;
   currentSlide = (index + heroSlides.length) % heroSlides.length;
-
+  setHeroArtwork(currentSlide);
   slides.forEach((slide, i) => {
-    slide.classList.toggle('active', i === currentSlide);
-    slide.setAttribute('aria-hidden', String(i !== currentSlide));
+    const active = i === currentSlide;
+    slide.classList.toggle('active', active);
+    slide.setAttribute('aria-hidden', String(!active));
+    slide.toggleAttribute('inert', !active);
   });
-  dots.forEach((dot, i) => dot.classList.toggle('active', i === currentSlide));
-
+  // Let the outgoing slide fade, then release its decoded background.
+  if (previous !== currentSlide) setTimeout(() => {
+    if (previous === currentSlide) return;
+    const backdrop = slides[previous] && slides[previous].querySelector('.hero-backdrop');
+    if (backdrop) backdrop.style.backgroundImage = '';
+  }, heroReducedMotion() ? 0 : 500);
+  preloadNextHeroArtwork();
+  loadHeroStudio(heroSlides[currentSlide], slides[currentSlide]);
   syncHeroTrailer();
-
-  if (manual) startAutoSlide(); // reset the timer
 }
 
 function startAutoSlide() {
   stopAutoSlide();
-  if (!heroSlides.length) return;
+  if (heroSlides.length < 2 || document.hidden || heroHovered || heroFocused || heroReducedMotion()) return;
   heroTimer = setInterval(() => goToSlide(currentSlide + 1), CONFIG.heroAutoPlayInterval);
 }
 
 function stopAutoSlide() {
-  if (heroTimer) {
-    clearInterval(heroTimer);
-    heroTimer = null;
-  }
+  if (heroTimer) { clearInterval(heroTimer); heroTimer = null; }
 }
 
 /* ============================================================
-   HERO TRAILER (Netflix-style auto-playing muted trailer)
-   Every slide keeps an empty .hero-trailer layer between its
-   backdrop image and the gradient overlay. While a slide is
-   active we: show the backdrop for 2s, fetch the title's
-   trailer key (cached), fade a single shared chrome-free
-   <video> (direct MP4 sources — VidSrc trailer endpoint, then
-   Invidious stream proxies) into that slide's layer, and swap
-   it out again when the slide changes. When every source
-   fails the backdrop itself gets the Ken Burns pan/zoom, so
-   the hero never falls flat.
+   HERO TRAILER — use the existing preview chain without an
+   artificial wait; never start decorative motion when reduced.
    ============================================================ */
-const HERO_TRAILER_DELAY_MS = 2000; // backdrop-first delay before the video fades in
-
 function syncHeroTrailer() {
   const token = ++heroTrailerToken;
   stopHeroTrailer();
-
   const item = heroSlides[currentSlide];
-  if (!item || document.hidden) return;
-
-  // Ambient lighting: the whole site glows with the active
-  // slide's colours (Apple TV+ vibrancy).
-  ambientBackdrop.setBase(item);
-
-  const type = getMediaType(item);
-  const delay = new Promise((resolve) => setTimeout(resolve, HERO_TRAILER_DELAY_MS));
-  const keyPromise = getTrailerKey(item.id, type);
-
-  Promise.all([delay, keyPromise]).then(([ , key]) => {
-    // Slide changed (or trailer stopped) while we were waiting
-    if (token !== heroTrailerToken) return;
-    if (heroSlides[currentSlide] !== item || document.hidden) return;
-    startHeroTrailer(item, key);
+  if (!item || document.hidden || heroReducedMotion()) return;
+  getTrailerKey(item.id, getMediaType(item)).then((key) => {
+    if (token !== heroTrailerToken || heroSlides[currentSlide] !== item || document.hidden || heroReducedMotion()) return;
+    startHeroTrailer(item, key, token);
   });
 }
 
-function startHeroTrailer(item, videoKey) {
+function startHeroTrailer(item, videoKey, token) {
   const slide = $$('.hero-slide')[currentSlide];
   const layer = slide ? slide.querySelector('.hero-trailer') : null;
   if (!layer) return;
@@ -798,23 +752,21 @@ function startHeroTrailer(item, videoKey) {
       rememberTrailerSource(item.id, mediaType, src);
     },
     onPlaying() {
-      // Slide changed while the stream was connecting
-      if (heroSlides[currentSlide] !== item) {
-        stopHeroTrailer();
-        return;
-      }
-      // The moving picture replaces the Ken Burns pan.
+      // A late event from a previous slide must not stop or reveal
+      // the current slide's player after a hide or preference change.
+      if (token !== heroTrailerToken || heroSlides[currentSlide] !== item || document.hidden || heroReducedMotion()) return;
       removeHeroKenBurns(slide);
       heroTrailerMuted = true;
       updateHeroMuteButton();
-      requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.add('playing')));
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (token === heroTrailerToken && !document.hidden && !heroReducedMotion()) layer.classList.add('playing');
+      }));
       const muteBtn = $('#hero-mute-btn');
       if (muteBtn) muteBtn.hidden = false;
     },
     onFailed() {
-      // Every direct source failed -> Ken Burns backdrop fallback
-      // (already running — just make sure it is on).
-      if (heroSlides[currentSlide] !== item) return;
+      // Keep the still artwork if every direct source fails.
+      if (token !== heroTrailerToken || heroSlides[currentSlide] !== item) return;
       applyHeroKenBurns(slide);
     }
   });
@@ -884,7 +836,7 @@ function initSectionArrows() {
     button.addEventListener('click', () => {
       const amount = row.clientWidth * CONFIG.scrollAmountRatio;
       const direction = button.classList.contains('next') ? 1 : -1;
-      row.scrollBy({ left: amount * direction, behavior: 'smooth' });
+      row.scrollBy({ left: amount * direction, behavior: heroReducedMotion() ? 'auto' : 'smooth' });
     });
 
     // Enable/disable arrows at row edges.
@@ -928,6 +880,7 @@ function initSectionArrows() {
     // Initial state + after content loads (metrics re-cached on
     // these DISCRETE events, never inside the scroll handler)
     updateArrows();
+    row.addEventListener('zeus-row-content', updateArrows);
     const afterLoad = () => updateArrows();
     setTimeout(afterLoad, 1500);
     setTimeout(afterLoad, 3500);
