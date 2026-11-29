@@ -84,7 +84,7 @@
   </script>
   <!-- Subtitle colour + timing preferences (saved locally, applied globally) -->
   <script src="subtitle-prefs.js?v=1.4" defer></script>
-  <link rel="stylesheet" href="zeus-theme.css?v=3">
+  <link rel="stylesheet" href="zeus-theme.css?v=4">
   <script src="zeus-theme.js?v=3"></script>
 </head>
 <body>
@@ -131,15 +131,16 @@
 
     <nav class="zeus-navpill zeus-glass" aria-label="Main navigation">
       <a href="/" class="zeus-nav-item active">Home</a>
+      <a href="#section-genres" class="zeus-nav-item">Genres</a>
       <a href="/anime" class="zeus-nav-item">Anime</a>
       <a href="/discover" class="zeus-nav-item">Discover</a>
       <a href="watchlist.html" class="zeus-nav-item">Library</a>
-      <a href="search.html" class="zeus-nav-item zeus-nav-search">
+      <a href="search.html" class="zeus-nav-item zeus-nav-search" aria-label="Search">
         <svg class="zeus-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="11" cy="11" r="7"></circle>
           <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
         </svg>
-        Search
+        <span class="zeus-nav-search-label">Search</span>
       </a>
     </nav>
 
@@ -165,7 +166,11 @@
   <section class="hero home-hero" id="hero" aria-label="Featured movies and TV shows">
     <div class="hero-skeleton" id="hero-skeleton"></div>
     <noscript>
-      <style>.hero-skeleton { display: none; }</style>
+      <style>
+        .hero-skeleton { display: none; }
+        /* Native fragment links need real rail heights without script. */
+        .home-main .movies-row { content-visibility: visible; }
+      </style>
       <div class="hero-content"><div class="container"><div class="hero-text">
         <h1 class="hero-title">Discover something to watch</h1>
         <p class="hero-overview">Title information requires JavaScript.</p>
@@ -418,6 +423,46 @@
       </div>
     </section>
 
+    <!-- Colorful genre cards link to the existing filtered catalogue. -->
+    <section class="content-section genres-section" id="section-genres" aria-labelledby="genres-title" tabindex="-1">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-heading">
+            <h2 class="section-title" id="genres-title"><span class="title-bar"></span>Genres</h2>
+            <p class="section-subtitle">Find something by mood.</p>
+          </div>
+          <div class="section-controls">
+            <button class="scroll-btn prev" type="button" data-target="#genre-row" aria-controls="genre-row" aria-label="Scroll genres left">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+            </button>
+            <button class="scroll-btn next" type="button" data-target="#genre-row" aria-controls="genre-row" aria-label="Scroll genres right">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="genre-row" id="genre-row" role="group" aria-label="Browse movies by genre">
+          <a class="genre-card genre-card--comedy" data-genre-id="35" href="/discover?genre=35" aria-label="Browse Comedy movies"><span class="genre-name">Comedy</span></a>
+          <a class="genre-card genre-card--action" data-genre-id="28" href="/discover?genre=28" aria-label="Browse Action movies"><span class="genre-name">Action</span></a>
+          <a class="genre-card genre-card--drama" data-genre-id="18" href="/discover?genre=18" aria-label="Browse Drama movies"><span class="genre-name">Drama</span></a>
+          <a class="genre-card genre-card--horror" data-genre-id="27" href="/discover?genre=27" aria-label="Browse Horror movies"><span class="genre-name">Horror</span></a>
+          <a class="genre-card genre-card--romance" data-genre-id="10749" href="/discover?genre=10749" aria-label="Browse Romance movies"><span class="genre-name">Romance</span></a>
+          <a class="genre-card genre-card--adventure" data-genre-id="12" href="/discover?genre=12" aria-label="Browse Adventure movies"><span class="genre-name">Adventure</span></a>
+          <a class="genre-card genre-card--scifi" data-genre-id="878" href="/discover?genre=878" aria-label="Browse Science Fiction movies"><span class="genre-name">Science Fiction</span></a>
+          <a class="genre-card genre-card--thriller" data-genre-id="53" href="/discover?genre=53" aria-label="Browse Thriller movies"><span class="genre-name">Thriller</span></a>
+          <a class="genre-card genre-card--comedy" data-genre-id="16" href="/discover?genre=16" aria-label="Browse Animation movies"><span class="genre-name">Animation</span></a>
+          <a class="genre-card genre-card--action" data-genre-id="80" href="/discover?genre=80" aria-label="Browse Crime movies"><span class="genre-name">Crime</span></a>
+          <a class="genre-card genre-card--drama" data-genre-id="99" href="/discover?genre=99" aria-label="Browse Documentary movies"><span class="genre-name">Documentary</span></a>
+          <a class="genre-card genre-card--horror" data-genre-id="10751" href="/discover?genre=10751" aria-label="Browse Family movies"><span class="genre-name">Family</span></a>
+          <a class="genre-card genre-card--romance" data-genre-id="14" href="/discover?genre=14" aria-label="Browse Fantasy movies"><span class="genre-name">Fantasy</span></a>
+          <a class="genre-card genre-card--adventure" data-genre-id="36" href="/discover?genre=36" aria-label="Browse History movies"><span class="genre-name">History</span></a>
+          <a class="genre-card genre-card--scifi" data-genre-id="10402" href="/discover?genre=10402" aria-label="Browse Music movies"><span class="genre-name">Music</span></a>
+          <a class="genre-card genre-card--thriller" data-genre-id="9648" href="/discover?genre=9648" aria-label="Browse Mystery movies"><span class="genre-name">Mystery</span></a>
+          <a class="genre-card genre-card--comedy" data-genre-id="10752" href="/discover?genre=10752" aria-label="Browse War movies"><span class="genre-name">War</span></a>
+          <a class="genre-card genre-card--action" data-genre-id="37" href="/discover?genre=37" aria-label="Browse Western movies"><span class="genre-name">Western</span></a>
+        </div>
+      </div>
+    </section>
+
     <!-- Existing film results are mixed into one unlabelled-by-genre shelf. -->
     <section class="content-section film-shelf" aria-labelledby="more-films-title">
       <div class="container">
@@ -539,10 +584,11 @@
   <script src="api.js?v=2.20"></script>
   <script src="watchlist.js?v=2.7"></script>
   <script src="continue-watching.js?v=1.3"></script>
-  <script src="index.js?v=2.14"></script>
+  <script src="genre-cards.js?v=1"></script>
+  <script src="index.js?v=2.15"></script>
   <script src="auth.js?v=3.1"></script>
   <script src="library.js?v=3.1"></script>
-  <script src="header-autohide.js?v=2.1"></script>
+  <script src="header-autohide.js?v=2.2"></script>
   <script src="zeus-modals.js?v=1.3"></script>
   <!-- Adsterra Social Bar + Popunder (end of body: ads never block first paint) -->
   <script src="https://pl31074978.profitableratecpmnetwork.com/5b/7f/22/5b7f22ede7d8a6ba8985f7ae6f0fee5d.js"></script>

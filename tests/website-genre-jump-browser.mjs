@@ -1,5 +1,5 @@
-// Former genre-jump suite: regression coverage for its removal, retained
-// catalogue results, logo-only entrance and native navigation. All external
+// Regression coverage for genre cards, retained catalogue results,
+// logo-only entrance and native navigation. All external
 // catalogues, artwork and players are fixtures; this does not test live media.
 // ZEUS_PLAYWRIGHT_MODULE=/path/to/playwright-core/index.mjs \
 // ZEUS_CHROMIUM_PATH=/path/to/chromium node tests/website-genre-jump-browser.mjs
@@ -135,14 +135,15 @@ try {
 
   // Fast sources become interactive even if one is late. When it arrives,
   // every original result is retained in stable, round-robin slots without
-  // replacing a focused card. The old genre UI is not merely hidden.
+  // replacing a focused card. Genre cards remain, without the old dropdown or shelves.
   {
     const { context, page, requests, external, errors, release } = await setup({ slowGenre: 27 });
     await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => document.querySelectorAll('#more-films-row .movie-card').length === 56);
     assert.deepEqual(await page.locator('.zeus-navpill .zeus-nav-item').allTextContents().then(items => items.map(item => item.trim())),
-      ['Home', 'Anime', 'Discover', 'Library', 'Search']);
-    assert.equal(await page.locator('#genre-jump, #genre-row, .genre-card, .genre-subsection, a[href="/genre"]').count(), 0);
+      ['Home', 'Genres', 'Anime', 'Discover', 'Library', 'Search']);
+    assert.equal(await page.locator('#genre-row .genre-card').count(), 18);
+    assert.equal(await page.locator('#genre-jump, .genre-subsection, a[href="/genre"]').count(), 0);
     const selected = page.locator('#more-films-row .movie-card').nth(5);
     const handle = await selected.elementHandle();
     await selected.locator('.card-link').focus();
@@ -235,8 +236,8 @@ try {
     await context.close();
   }
 
-  // Direct legacy URLs still resolve and the numeric filter still reaches TMDB,
-  // but neither the page heading nor its layout lists genres separately.
+  // Direct legacy URLs still resolve; the numeric filter reaches TMDB and
+  // /genre retains both category cards and the existing mixed movie grid.
   {
     const { context, page, requests, errors } = await setup();
     await page.goto(base + '/discover?genre=27');
@@ -246,8 +247,9 @@ try {
     assert.equal(await page.locator('#browse-grid .movie-card').first().locator('.card-genre').first().textContent(), 'Horror');
     await page.goto(base + '/genre');
     await page.waitForSelector('#genre-page-grid .movie-card');
-    assert.equal(await page.locator('h1').innerText(), 'Movies');
-    assert.equal(await page.locator('.genre-card, .genre-subsection, a[href="/genre"]').count(), 0);
+    assert.equal(await page.locator('h1').innerText(), 'Genres');
+    assert.equal(await page.locator('#genre-cards-grid .genre-card').count(), 18);
+    assert.equal(await page.locator('.genre-subsection, a[href="/genre"]').count(), 0);
     assert.ok(requests.some(url => url.pathname.endsWith('/movie/popular')));
     await page.goto(base + '/movie?id=1');
     await page.waitForSelector('.detail-title');
@@ -447,17 +449,18 @@ try {
     await context.close();
   }
 
-  // A narrow touch viewport retains reachable navigation and visibly attached
-  // badges without horizontal document overflow or a separate genre control.
+  // A narrow touch viewport retains reachable navigation, genre cards and
+  // visibly attached badges without horizontal document overflow.
   for (const width of [320, 375]) {
     const { context, page, errors } = await setup({ width, touch: true });
     await page.goto(base + '/');
     await page.waitForSelector('#more-films-row .movie-card');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-    assert.equal(await page.locator('.zeus-navpill .zeus-nav-item').count(), 5);
+    assert.equal(await page.locator('.zeus-navpill .zeus-nav-item').count(), 6);
     assert.equal(await page.locator('.zeus-navpill').evaluate(node => node.scrollWidth <= node.clientWidth + 1), true,
       width + ': every navigation item fits without clipping');
-    assert.equal(await page.locator('#genre-jump, .genre-card, .genre-subsection').count(), 0);
+    assert.equal(await page.locator('#genre-row .genre-card').count(), 18);
+    assert.equal(await page.locator('#genre-jump, .genre-subsection').count(), 0);
     const badge = page.locator('#more-films-row .card-genre').first();
     await badge.scrollIntoViewIfNeeded();
     assert.equal(await badge.isVisible(), true);

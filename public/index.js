@@ -28,10 +28,102 @@ let heroTrailerToken = 0;      // guards async work across slide changes
    ============================================================ */
 document.addEventListener('DOMContentLoaded', () => {
   initCommonUI();
+  try {
+    if (typeof renderGenreCards === 'function') renderGenreCards($('#genre-row'), { featuredFirst: true });
+  } catch (error) { /* static genre links remain usable */ }
   initSectionArrows();
+  initGenreCardFocus();
   loadHero();
   loadHomeRows();
+  initGenreSectionNavigation();
 });
+
+/* The browser may leave a partly visible focused tile clipped by a horizontal
+   snap rail. Reveal that tile within the rail without moving the page. */
+function initGenreCardFocus() {
+  const row = $('#genre-row');
+  if (!row) return;
+  row.addEventListener('focusin', (event) => {
+    const card = event.target.closest('.genre-card');
+    if (!card || !row.contains(card)) return;
+    const rail = row.getBoundingClientRect();
+    const box = card.getBoundingClientRect();
+    const padding = 12; // match the rail's scroll padding and focus outline
+    if (box.left < rail.left + padding || box.right > rail.right - padding) {
+      row.scrollBy({ left: box.left - rail.left - padding, behavior: 'auto' });
+    }
+  });
+}
+
+/* Keep fragment navigation native while resolving the real heights of the
+   offscreen rails for this one jump. Stop tracking as soon as the user takes
+   over; back/forward, modified clicks and other links are never intercepted. */
+function initGenreSectionNavigation() {
+  const section = $('#section-genres');
+  const link = $('.zeus-navpill a[href="#section-genres"]');
+  const main = section && section.closest('.home-main');
+  if (!section || !link || !main) return;
+  let stopTracking = null;
+
+  function trackJump(alignInitial) {
+    if (stopTracking) stopTracking();
+    main.classList.add('zeus-measure-rails');
+    // A single measurement before the browser's default fragment scroll keeps
+    // content-visibility estimates from shifting the destination mid-flight.
+    section.getBoundingClientRect();
+    let timer;
+    let settleTimer;
+    const hasScrollEnd = 'onscrollend' in document;
+    const interrupts = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+    const cleanup = () => {
+      clearTimeout(timer);
+      clearTimeout(settleTimer);
+      document.removeEventListener('scrollend', onScrollEnd);
+      window.removeEventListener('scroll', onScroll);
+      interrupts.forEach((type) => window.removeEventListener(type, interrupt));
+      main.classList.remove('zeus-measure-rails');
+      if (stopTracking === cleanup) stopTracking = null;
+    };
+    const interrupt = () => {
+      // Some browsers keep a native smooth fragment scroll running after a
+      // wheel/touch/key gesture. Stop it, then let that gesture proceed.
+      window.scrollTo({ top: window.scrollY, left: window.scrollX, behavior: 'instant' });
+      cleanup();
+    };
+    const finish = () => {
+      if (section.isConnected && location.hash === '#section-genres') {
+        const margin = parseFloat(getComputedStyle(section).scrollMarginTop) || 0;
+        if (Math.abs(section.getBoundingClientRect().top - margin) > 2) {
+          section.scrollIntoView({ behavior: 'instant', block: 'start' });
+        }
+      }
+      cleanup();
+    };
+    const settle = () => {
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(finish, 160);
+    };
+    const onScrollEnd = (event) => { if (event.target === document) settle(); };
+    const onScroll = () => settle();
+    stopTracking = cleanup;
+    if (hasScrollEnd) document.addEventListener('scrollend', onScrollEnd);
+    else window.addEventListener('scroll', onScroll, { passive: true });
+    interrupts.forEach((type) => window.addEventListener(type, interrupt, { passive: true }));
+    timer = setTimeout(finish, 3000); // also handles a zero-distance jump
+    if (alignInitial) {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (stopTracking === cleanup) section.scrollIntoView({ behavior: heroReducedMotion() ? 'instant' : 'smooth', block: 'start' });
+      }));
+    }
+  }
+
+  link.addEventListener('click', (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    trackJump(false);
+  });
+  const navigation = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+  if (location.hash === '#section-genres' && (!navigation || navigation.type !== 'back_forward')) trackJump(true);
+}
 
 /* ============================================================
    HOMEPAGE CONTENT ROWS
@@ -298,6 +390,9 @@ function loadMoreFilms() {
     try {
       const data = await discoverByGenre(id);
       const results = (data && data.results) || [];
+      try {
+        if (typeof decorateGenreCards === 'function') decorateGenreCards($('#genre-row'), results, id);
+      } catch (error) { /* artwork must never block films */ }
       const items = results.filter((movie) => movie && movie.poster_path &&
         (!Array.isArray(movie.genre_ids) || movie.genre_ids.includes(id))).slice(0, 8);
       if (items.length && !cards.size) row.replaceChildren();

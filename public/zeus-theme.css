@@ -178,20 +178,60 @@ body.zeus-party-page .panel, body.zeus-party-page .screen-bottom { background: v
   body.zeus-party-page .panel, body.zeus-party-page .screen-bottom { background: var(--zeus-glass-solid); }
 }
 
-@media (max-width: 640px) {
+/* The restored Genres link needs a little more room. At tablet widths,
+   put the pill below the logo/actions rather than clipping its links. */
+@media (max-width: 900px) {
   .zeus-navpill { top: calc(var(--zeus-safe-top, 0px) + 60px) !important; left: 50% !important; width: max-content; max-width: calc(100vw - 20px) !important; }
   .zeus-navpill .zeus-nav-item { min-height: 40px; padding-inline: 11px; }
+  /* Give page headings and the player clearance below the second row,
+     preserving any larger existing page-specific top padding. */
+  .browse-page { padding-top: max(calc(var(--nav-height) + var(--banner-height) + 56px), calc(var(--zeus-safe-top, 0px) + 128px)); }
+  .search-page { padding-top: max(calc(var(--nav-height) + var(--banner-height) + 64px), calc(var(--zeus-safe-top, 0px) + 128px)); }
+  .legal-page { padding-top: max(calc(var(--nav-height) + var(--banner-height) + 72px), calc(var(--zeus-safe-top, 0px) + 128px)); }
+  .watch-page { padding-top: max(calc(var(--nav-height) + var(--banner-height) + 40px), calc(var(--zeus-safe-top, 0px) + 128px)); }
+  .settings-page { padding-top: max(calc(var(--nav-height) + var(--banner-height) + 48px), calc(var(--zeus-safe-top, 0px) + 128px)); }
+}
+@media (max-width: 768px) {
+  .settings-page { padding-top: max(calc(var(--nav-height) + var(--banner-height) + 96px), calc(var(--zeus-safe-top, 0px) + 128px)); }
 }
 @media (max-width: 480px) {
   .zeus-navpill .zeus-nav-item { padding-inline: 8px; font-size: 12px; }
   .zeus-navpill .zeus-nav-search { gap: 4px; }
   .zeus-navpill .zeus-search-icon { width: 14px; height: 14px; }
 }
-@media (max-width: 340px) {
-  .zeus-navpill .zeus-nav-item { padding-inline: 4px; font-size: 11.5px; }
+@media (max-width: 400px) {
+  .zeus-navpill { gap: 1px; padding-inline: 5px; }
+  .zeus-navpill .zeus-nav-item { padding-inline: 4px; font-size: 11px; letter-spacing: -.1px; }
   .zeus-navpill .zeus-nav-search { gap: 3px; }
   .zeus-navpill .zeus-search-icon { width: 13px; height: 13px; }
 }
+/* Fragment navigation stays native; the offset accounts for the measured
+   banner and the fixed pill, including its second row on smaller screens. */
+#section-genres { scroll-margin-top: calc(var(--zeus-safe-top, 0px) + 76px); }
+@media (max-width: 900px) {
+  #section-genres { scroll-margin-top: calc(var(--zeus-safe-top, 0px) + 124px); }
+}
+@media (max-width: 340px) {
+  .zeus-navpill { max-width: calc(100vw - 8px) !important; }
+  .zeus-navpill .zeus-nav-search { min-width: 40px; }
+  .zeus-nav-search-label { display: none; }
+}
+@media (max-width: 310px) {
+  .zeus-navpill { gap: 0; padding-inline: 4px; }
+  .zeus-navpill .zeus-nav-item { padding-inline: 2px; font-size: 10px; }
+  .zeus-navpill .zeus-nav-search { min-width: 36px; }
+}
+.genre-row { padding-inline: 12px; scroll-padding-inline: 12px; }
+/* A skipped offscreen grid tile must not force the phone column wider
+   than the viewport through its intrinsic-size placeholder. */
+.genre-page-grid .genre-card { min-width: 0; }
+/* Keyboard focus should reveal the next tile immediately; arrow buttons
+   still animate unless reduced motion is enabled. */
+.genre-row:focus-within,
+html[data-reduce-motion="1"] .genre-row { scroll-behavior: auto; }
+.genre-card:focus-visible { outline: 2px solid var(--zeus-accent); outline-offset: 3px; }
+/* Temporarily resolve skipped rail heights only while jumping to Genres. */
+.home-main.zeus-measure-rails .movies-row { content-visibility: visible; }
 @media (prefers-reduced-motion: reduce) {
   .zeus-navpill .zeus-navpill-thumb, .zeus-art-wash, .home-hero .hero-slide { transition: none; }
 }
