@@ -145,10 +145,6 @@ function renderTVDetails(show) {
         </span>
       </div>
 
-      <div class="genre-chips">
-        ${(show.genres || []).map((g) => `<span class="genre-chip">${escapeHtml(g.name)}</span>`).join('')}
-      </div>
-
       <h2 class="detail-overview-label"><span class="title-bar"></span>Overview</h2>
       <p class="detail-overview">${escapeHtml(show.overview || 'No overview available for this show yet.')}</p>
 

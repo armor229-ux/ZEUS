@@ -588,8 +588,8 @@ test('native scrollend holds the fast guard during a drag and releases it only f
 function bannerEnvironment({ resizeObserver = true } = {}) {
   const source = read('header-autohide.js');
   const start = source.indexOf('   3b. BANNER SAFE TOP');
-  const end = source.indexOf('   4. PAGE CROSS-FADE', start);
-  const bannerSource = source.slice(source.lastIndexOf('/*', start), source.lastIndexOf('/*', end));
+  assert.ok(start >= 0, 'the banner module must exist');
+  const bannerSource = source.slice(source.lastIndexOf('/*', start));
   const rafs = [];
   const mutations = [];
   const resizes = [];

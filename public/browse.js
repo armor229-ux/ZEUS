@@ -1,7 +1,7 @@
 /* ============================================================
    ZEUS - browse.js
    Browse page: powers the Movies / TV Shows / Top IMDB /
-   Trending nav links and genre dropdown pages (?type= or
+   Trending nav links and existing filtered URLs (?type= or
    ?genre=), with a responsive grid, skeletons, error retry
    and Load More pagination.
    ============================================================ */
@@ -39,7 +39,6 @@ const BROWSE_MODES = {
 /* ---------------- State ---------------- */
 let browseMode = BROWSE_MODES.movie;
 let browseGenreId = null;
-let browseGenreName = '';
 let currentPage = 1;
 let totalPages = 1;
 let isLoading = false;
@@ -70,8 +69,6 @@ function resolveModeFromUrl() {
 
   if (genreParam && /^\d+$/.test(genreParam)) {
     browseGenreId = Number(genreParam);
-    const knownGenre = GENRE_LIST.find((g) => g.id === browseGenreId);
-    browseGenreName = knownGenre ? knownGenre.name : `Genre ${browseGenreId}`;
     return;
   }
 
@@ -83,9 +80,9 @@ function applyHeader() {
   const subtitle = $('#browse-subtitle');
 
   if (browseGenreId) {
-    if (titleText) titleText.textContent = `${browseGenreName} Movies`;
-    if (subtitle) subtitle.textContent = `The most popular ${browseGenreName.toLowerCase()} movies — stream online free in HD.`;
-    document.title = `${browseGenreName} Movies - Watch Online Free | ZEUS`;
+    if (titleText) titleText.textContent = 'Movies';
+    if (subtitle) subtitle.textContent = 'Explore films from the catalogue.';
+    document.title = 'Movies - Watch Online Free | ZEUS';
     setActiveNav('movie'); // genre pages highlight "Movies"
   } else {
     if (titleText) titleText.textContent = browseMode.title;
@@ -139,7 +136,7 @@ async function loadFirstPage() {
     totalPages = data.total_pages || 1;
 
     if (!items.length) {
-      showEmptyState(browseGrid, 'No titles found here. Try another category or genre.');
+      showEmptyState(browseGrid, 'No titles found here right now.');
       return;
     }
 

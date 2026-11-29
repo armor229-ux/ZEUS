@@ -829,6 +829,11 @@ function getUrlParam(name) {
  */
 /* element -> TMDB item, read by the desktop hover-trailer system */
 const cardItemData = new WeakMap();
+const TV_GENRE_NAMES = {
+  10759: 'Action & Adventure', 10762: 'Kids', 10763: 'News',
+  10764: 'Reality', 10765: 'Sci-Fi & Fantasy', 10766: 'Soap',
+  10767: 'Talk', 10768: 'War & Politics'
+};
 
 function createMovieCard(item, { wide = false, rank = null, badge = null, metaNote = null } = {}) {
   const title = getMediaTitle(item);
@@ -856,6 +861,28 @@ function createMovieCard(item, { wide = false, rank = null, badge = null, metaNo
     ? `<span class="card-flag${badge.modifier ? ' ' + badge.modifier : ''}">${escapeHtml(badge.text)}</span>`
     : '';
 
+  // TMDB list results use genre_ids; some detail-shaped results use genres.
+  // Unknown IDs are omitted rather than guessing a label.
+  const sourceGenres = Array.isArray(item.genre_ids) && item.genre_ids.length
+    ? item.genre_ids.map((value) => {
+        const id = Number(value);
+        return { id, name: Number.isInteger(id) ? (GENRE_MAP[id] || TV_GENRE_NAMES[id]) : null };
+      })
+    : (Array.isArray(item.genres) ? item.genres : []);
+  const seenGenres = new Set();
+  const genreBadges = sourceGenres.filter((genre) => {
+    if (!genre || typeof genre.name !== 'string' || !genre.name.trim() || seenGenres.has(genre.name)) return false;
+    seenGenres.add(genre.name);
+    return true;
+  }).slice(0, 2);
+  const genresHtml = genreBadges.length
+    ? `<div class="card-genres" aria-label="Genres">${genreBadges.map((genre, index) => {
+        const number = Number(genre.id);
+        const color = Number.isFinite(number) ? Math.abs(number) % 5 : index;
+        return `<span class="card-genre card-genre--${color}">${escapeHtml(genre.name)}</span>`;
+      }).join('')}</div>`
+    : '';
+
   // AR / TR language badge — tiny frosted pill on the top-right of
   // the artwork (Arabic & Turkish rails). Placed after the watchlist
   // button in the DOM so the ~ sibling selector can slide it below
@@ -878,6 +905,7 @@ function createMovieCard(item, { wide = false, rank = null, badge = null, metaNo
              fetchpriority="low"
              data-fallback="${wide ? 'still' : 'poster'}"
              onerror="handleImageError(this)">
+        ${genresHtml}
       </div>
     </a>
     ${rankHtml}
@@ -1176,70 +1204,17 @@ function initCardEntrances() {
 function initCommonUI() {
   initPageLoader();
   try { initCardEntrances(); } catch (motionError) { /* decoration must never block the page */ }
-  initSmoothNavigation();
   initVisibilityPerf();
   initNavbar();
   initHamburgerMenu();
-  initGenreDropdown();
   initBackToTop();
   initFooterYear();
   initDisclaimerBanner();
   initCardHoverTrailers();
-  initPlayLightning();
   initLogoLightning();
   initRandomPageFlashes();
   initIdlePagePrefetch();
   if (typeof initWatchlistUI === 'function') initWatchlistUI();
-}
-
-/* ============================================================
-   6c. PLAY-BUTTON LIGHTNING FLASH
-   ------------------------------------------------------------
-   Clicking a primary "Play"-style CTA fires a brief electric
-   lightning flash across the screen before the page transitions
-   to the player — the ZEUS signature. Normal card/link clicks
-   are never intercepted; modified clicks (new tab, etc.) pass
-   straight through untouched.
-   ============================================================ */
-const PLAY_FLASH_MS = 420; // flash duration before navigation
-
-function initPlayLightning() {
-  document.addEventListener('click', (event) => {
-    if (event.defaultPrevented || document.documentElement.hasAttribute('data-reduce-motion') ||
-        (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
-    const link = event.target instanceof Element
-      ? event.target.closest('a.btn-primary')
-      : null;
-    if (!link) return;
-
-    const href = link.getAttribute('href');
-    if (!href || href.startsWith('#')) return;
-    // Never hijack modified clicks (new tab / window)
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target === '_blank') return;
-
-    event.preventDefault();
-    flashLightning();
-
-    // Let the flash land, then navigate. If something goes wrong
-    // the safety timeout below still moves the page along.
-    setTimeout(() => { window.location.href = href; }, PLAY_FLASH_MS);
-    setTimeout(() => { window.location.href = href; }, PLAY_FLASH_MS + 1500);
-  });
-}
-
-/** Full-screen yellow lightning flash overlay (one shot). */
-function flashLightning() {
-  if (document.querySelector('.lightning-overlay')) return;
-  const overlay = document.createElement('div');
-  overlay.className = 'lightning-overlay';
-  overlay.setAttribute('aria-hidden', 'true');
-  overlay.innerHTML = `
-    <svg class="lightning-bolt" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M13 2 4.5 13.5h5.2L8.6 22l8.9-11.8h-5.4L13 2z"/>
-    </svg>
-  `;
-  document.body.appendChild(overlay);
-  setTimeout(() => overlay.remove(), 700);
 }
 
 /* ============================================================
@@ -2063,71 +2038,6 @@ function injectSkyBolt(loader) {
   loader.appendChild(ground);
 }
 
-/* ============================================================
-   6b. SMOOTH MENU TRANSITIONS (no black reload flash)
-   ------------------------------------------------------------
-   Internal links (nav menu, genre dropdown, Top IMDB, Watchlist,
-   footer, cards) fade the page content out — the navbar and the
-   dark surface stay on screen — then navigate. The destination
-   skips the intro once it has been seen. Modified clicks
-   (new tab / window), external URLs, anchors and the lightning-
-   flash Play CTAs are never intercepted.
-   ============================================================ */
-const NAV_FADE_MS = 150; // content cross-fade before navigating (0.15s — board spec)
-
-function initSmoothNavigation() {
-  const reducedMotion = window.matchMedia
-    && window.matchMedia('(prefers-reduced-motion: reduce)');
-
-  document.addEventListener('click', (event) => {
-    if (event.defaultPrevented || event.button !== 0) return;
-    // Never hijack modified clicks (new tab / window / download)
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-
-    const link = event.target instanceof Element ? event.target.closest('a') : null;
-    if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
-    // Play CTAs run their own lightning-flash transition
-    if (link.classList.contains('btn-primary')) return;
-
-    const href = link.getAttribute('href') || '';
-    if (!href || href.startsWith('#') || href.startsWith('javascript:')
-      || href.startsWith('mailto:') || href.startsWith('tel:')) return;
-
-    let url;
-    try {
-      url = new URL(link.href, window.location.href);
-    } catch (urlError) {
-      return;
-    }
-    if (url.origin !== window.location.origin) return;
-    // Ordinary Login/Settings links belong to the in-place dialogs.
-    if (!url.search && !url.hash && /\/(?:login|settings)(?:\.html)?\/?$/.test(url.pathname)) return;
-    // ZEUS FULL UPDATE (Part 1): the nav pill's clean routes (/, /anime,
-    // /genre, /discover) join the .html routes so in-site tab switches
-    // keep the same fade + no-loader transition. Everything else is
-    // untouched.
-    const isCleanRoute = /^(\/(anime|genre|discover)?)\/?$/.test(url.pathname);
-    if (!isCleanRoute && !/\.html?$/i.test(url.pathname)) return;
-
-    event.preventDefault();
-
-    const go = () => { window.location.href = url.href; };
-    if ((reducedMotion && reducedMotion.matches) || document.documentElement.hasAttribute('data-reduce-motion')) {
-      go();
-      return;
-    }
-
-    document.body.classList.add('nav-leaving');
-    setTimeout(go, NAV_FADE_MS);
-    setTimeout(go, NAV_FADE_MS + 1500); // safety net if navigation stalls
-  });
-
-  // Back/forward cache: drop the leaving state if the page is restored
-  window.addEventListener('pageshow', (event) => {
-    if (event.persisted) document.body.classList.remove('nav-leaving');
-  });
-}
-
 /** Navbar background + shadow after scrolling past 30px.
  *  rAF-throttled: one classList write per frame MAX, never on
  *  every scroll event — zero main-thread scroll cost. */
@@ -2189,39 +2099,6 @@ function initHamburgerMenu() {
   // Close on Escape
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') closeMenu();
-  });
-}
-
-/**
- * Genre dropdown: CSS handles hover on desktop; this adds
- * click-toggle support (mobile menu + keyboard/touch users).
- */
-function initGenreDropdown() {
-  const dropdown = $('.nav-dropdown');
-  if (!dropdown) return;
-  const toggle = dropdown.querySelector('.dropdown-toggle');
-  const menu = dropdown.querySelector('.dropdown-menu');
-  if (!toggle || !menu) return;
-
-  toggle.addEventListener('click', (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const isOpen = dropdown.classList.toggle('open');
-    toggle.setAttribute('aria-expanded', String(isOpen));
-  });
-
-  document.addEventListener('click', (event) => {
-    if (!dropdown.contains(event.target)) {
-      dropdown.classList.remove('open');
-      toggle.setAttribute('aria-expanded', 'false');
-    }
-  });
-
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
-      dropdown.classList.remove('open');
-      toggle.setAttribute('aria-expanded', 'false');
-    }
   });
 }
 
@@ -2336,7 +2213,7 @@ function initVisibilityPerf() {
    8. IDLE PAGE PREFETCH — instant nav-pill navigation
    ------------------------------------------------------------
    Warms the primary nav destinations (/, /anime, /discover,
-   /genre, watchlist.html, search.html) with <link rel="prefetch">
+   watchlist.html, search.html) with <link rel="prefetch">
    once the page is idle, so nav-pill clicks are served straight
    from the browser cache — no network round-trip, no white
    flash, no layout jank between pages. Skipped on the player
@@ -2346,7 +2223,7 @@ function initVisibilityPerf() {
    TMDB memo (section 1) keeps repeated API calls instant.
    ============================================================ */
 
-const PREFETCH_PAGES = ['/', '/anime', '/discover', '/genre', 'watchlist.html', 'search.html'];
+const PREFETCH_PAGES = ['/', '/anime', '/discover', 'watchlist.html', 'search.html'];
 
 function initIdlePagePrefetch() {
   // Never contend with the player's network budget

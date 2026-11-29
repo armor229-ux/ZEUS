@@ -6,11 +6,6 @@
    Ambient content-driven colour glow · brand-authentic tabs
    ============================================================ */
 
-/* Apple TV+ typography — Inter (SF Pro fallback ladder below) —
-   plus the authentic brand fonts for the provider tabs:
-   Bebas Neue (Netflix), Poppins (Prime / Hulu), Roboto (Paramount). */
-@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800;900&family=Poppins:wght@700;900&family=Roboto:wght@700;900&display=swap');
-
 /* ============================================================
    1. DESIGN TOKENS
    ============================================================ */
@@ -49,7 +44,7 @@
 
   /* Typography */
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
-               "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
+               "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
   /* Geometry */
   --radius-sm: 8px;
@@ -555,26 +550,6 @@ body.no-scroll {
   100% { transform: translate3d(var(--p-dx, 60px), var(--p-dy, -130px), 0) scale(1.2); opacity: 0; }
 }
 
-/* ============================================================
-   4b. SMOOTH MENU TRANSITIONS (in-site navigation)
-   ------------------------------------------------------------
-   Clicking any internal link fades the page content into the
-   site's black surface (the navbar stays on screen), the next
-   page skips its black loading screen, and the new content
-   fades back in — no hard reload flash, no black screen.
-   ============================================================ */
-@keyframes zeusPageIn {
-  from { opacity: 0.96; }
-  to   { opacity: 1; }
-}
-
-.hero,
-main,
-footer,
-.ad-banner-wrapper {
-  animation: zeusPageIn 220ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
-}
-
 /* A stale loader script must not make content invisible. */
 body.cine-hold .hero,
 body.cine-hold main,
@@ -582,26 +557,6 @@ body.cine-hold footer,
 body.cine-hold .ad-banner-wrapper {
   animation: none;
   opacity: 1;
-}
-
-/* Leaving: only the content melts into the dark surface —
-   navbar, disclaimer strip and ambient glow stay put.
-   0.15s cross-fade (perf board spec): fast enough to feel
-   instant, slow enough to read as a deliberate dissolve. */
-body.nav-leaving .hero,
-body.nav-leaving main,
-body.nav-leaving footer,
-body.nav-leaving .ad-banner-wrapper,
-body.nav-leaving .back-to-top {
-  animation: none;
-  opacity: 0;
-  transition: opacity 0.15s ease;
-}
-
-/* Mobile drawer, when open, fades away with the content */
-body.nav-leaving .nav-menu.open {
-  opacity: 0;
-  transition: opacity 0.15s ease, transform 0.4s var(--ease-out);
 }
 
 /* A previous visit (or unavailable storage) skips both entrances
@@ -2322,7 +2277,7 @@ body.banner-visible {
   --tab-active-color: #E50914;
   --tab-active-border: #E50914;
   --tab-glow: rgba(229, 9, 20, 0.45);
-  font-family: 'Bebas Neue', 'Arial Narrow', Arial, sans-serif;
+  font-family: var(--font-sans);
   font-size: 19px;
   font-weight: 700;
   letter-spacing: -0.02em;   /* Netflix-tight */
@@ -2337,7 +2292,7 @@ body.banner-visible {
   --tab-active-color: #fff;
   --tab-active-border: #00A8E1;
   --tab-glow: rgba(0, 168, 225, 0.35);
-  font-family: 'Poppins', 'Amazon Ember', Arial, sans-serif;
+  font-family: var(--font-sans);
   font-size: 13.5px;
   font-weight: 700;
   letter-spacing: -0.2px;
@@ -2368,7 +2323,7 @@ body.banner-visible {
   --tab-active-color: #fff;
   --tab-active-border: #B57BFF;
   --tab-glow: rgba(138, 43, 226, 0.5);
-  font-family: 'Poppins', 'Amazon Ember', Arial, sans-serif;
+  font-family: var(--font-sans);
   font-size: 19px;
   font-weight: 900;
   letter-spacing: -0.6px;
@@ -2383,7 +2338,7 @@ body.banner-visible {
   --tab-active-color: #fff;
   --tab-active-border: #9FC7FF;
   --tab-glow: rgba(14, 71, 161, 0.6);
-  font-family: 'Waltograph', 'Segoe Script', 'Brush Script MT', Georgia, serif;
+  font-family: var(--font-sans);
   font-size: 19px;
   font-weight: 700;
   font-style: italic;
@@ -2391,7 +2346,7 @@ body.banner-visible {
   padding-top: 2px;
 }
 .provider-tab--disney .pw-plus {
-  font-family: 'Poppins', Arial, sans-serif;
+  font-family: var(--font-sans);
   font-style: normal;
   font-weight: 400;
   font-size: 14px;
@@ -2412,8 +2367,7 @@ body.banner-visible {
   --tab-active-color: #fff;
   --tab-active-border: rgba(255, 255, 255, 0.6);
   --tab-glow: rgba(255, 255, 255, 0.22);
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display',
-               'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif;
+  font-family: var(--font-sans);
   font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.2px;
@@ -2433,7 +2387,7 @@ body.banner-visible {
   --tab-active-color: #fff;
   --tab-active-border: #6FA8FF;
   --tab-glow: rgba(0, 100, 255, 0.45);
-  font-family: 'Roboto', Arial, sans-serif;
+  font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 900;
   letter-spacing: 0.8px;
@@ -2451,7 +2405,7 @@ body.banner-visible {
   --tab-active-color: #000;
   --tab-active-border: rgba(0, 0, 0, 0.35);
   --tab-glow: rgba(28, 231, 131, 0.4);
-  font-family: 'Poppins', Arial, sans-serif;
+  font-family: var(--font-sans);
   font-size: 17px;
   font-weight: 900;
   letter-spacing: -0.4px;
@@ -2466,7 +2420,7 @@ body.banner-visible {
   --tab-active-color: #fff;
   --tab-active-border: #C3D8F3;
   --tab-glow: rgba(143, 166, 211, 0.5);
-  font-family: 'Poppins', Arial, sans-serif;
+  font-family: var(--font-sans);
   font-size: 16px;
   font-weight: 700;
   letter-spacing: 0.1px;
@@ -2544,21 +2498,21 @@ body.banner-visible {
   animation: brandGlow 2.6s ease-in-out infinite;
 }
 .provider-section[data-brand="netflix"] .brand-name {
-  font-family: 'Bebas Neue', 'Arial Narrow', Arial, sans-serif;
+  font-family: var(--font-sans);
   font-size: 1.25em;
   letter-spacing: 0.02em;
   font-weight: 700;
 }
 .provider-section[data-brand="prime"] .brand-name,
 .provider-section[data-brand="hulu"] .brand-name {
-  font-family: 'Poppins', Arial, sans-serif;
+  font-family: var(--font-sans);
 }
 .provider-section[data-brand="disney"] .brand-name {
-  font-family: 'Waltograph', 'Segoe Script', 'Brush Script MT', Georgia, serif;
+  font-family: var(--font-sans);
   font-style: italic;
 }
 .provider-section[data-brand="paramount"] .brand-name {
-  font-family: 'Roboto', Arial, sans-serif;
+  font-family: var(--font-sans);
   font-weight: 900;
   letter-spacing: 0.5px;
 }
@@ -3889,7 +3843,7 @@ footer {
 
 .footer-grid {
   display: grid;
-  grid-template-columns: 1.6fr 1fr 1fr 1fr;
+  grid-template-columns: 1.6fr 1fr 1fr;
   gap: 48px;
 }
 
@@ -8775,48 +8729,3 @@ body[data-scroll-fast="1"] .movie-card::before {
 html {
   overscroll-behavior-y: none;
 }
-
-/* ============================================================
-   49. PAGE CROSS-FADE — 0.15s opacity transitions (BOARD P3)
-   ------------------------------------------------------------
-   The board's tab-switch transition, now wired end to end:
-
-   ENTER — one-shot 150ms cubic-bezier keyframe on <body>, run
-     on every real page load (a back/forward-cache restore
-     replays the finished state instantly — no re-fade).
-   EXIT — body.page-exit (set by header-autohide.js §4 on a
-     qualified same-origin link click) transitions opacity to 0;
-     navigation fires at the 150ms mark.
-
-   Why there is no white flash: <body> carries no background of
-   its own here — its --bg propagates to the root canvas, which
-   KEEPS that color while body itself fades. The frame fades
-   content only, over an identical backdrop; layout, metrics and
-   the hero are untouched (opacity creates neither containing
-   blocks nor layout — fixed header/modals stay viewport-anchored).
-
-   Both halves are disabled under prefers-reduced-motion, and the
-   pageshow handler in header-autohide.js §4 strips page-exit on
-   bfcache restores so BACK can never land on an invisible page.
-   ============================================================ */
-@keyframes zeusPageIn {
-  from { opacity: 0.96; }
-  to   { opacity: 1; }
-}
-body {
-  animation: zeusPageIn 150ms cubic-bezier(0.4, 0, 0.2, 1) both;
-}
-body.page-exit {
-  opacity: 0;
-  transition: opacity 150ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-@media (prefers-reduced-motion: reduce) {
-  body {
-    animation: none;
-  }
-  body.page-exit {
-    opacity: 1;
-    transition: none;
-  }
-}
-

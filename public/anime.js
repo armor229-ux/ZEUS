@@ -225,7 +225,6 @@ function renderAnimeHeroSlides() {
     const year = getMediaYear(item);
     const rating = item.vote_average ? item.vote_average.toFixed(1) : 'N/A';
     const backdrop = imageUrl(item.backdrop_path, BACKDROP_SIZE, FALLBACK_STILL);
-    const genreNames = getGenreNames(item.genre_ids);
     const overview = item.overview || 'No description available.';
 
     return `
@@ -247,12 +246,7 @@ function renderAnimeHeroSlides() {
                 </span>
                 <span class="dot"></span>
                 <span>${year}</span>
-                ${genreNames.length ? '<span class="dot"></span>' : ''}
               </div>
-              ${genreNames.length ? `
-              <div class="hero-genres">
-                ${genreNames.map((name) => `<span class="hero-genre-chip">${escapeHtml(name)}</span>`).join('')}
-              </div>` : ''}
               <p class="hero-overview">${escapeHtml(overview)}</p>
               <div class="hero-buttons">
                 <a class="btn btn-primary btn-watchnow" href="${getWatchHref(item)}">

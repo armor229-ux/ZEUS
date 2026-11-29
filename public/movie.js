@@ -131,10 +131,6 @@ function renderMovieDetails(movie) {
         </span>
       </div>
 
-      <div class="genre-chips">
-        ${(movie.genres || []).map((g) => `<span class="genre-chip">${escapeHtml(g.name)}</span>`).join('')}
-      </div>
-
       <h2 class="detail-overview-label"><span class="title-bar"></span>Overview</h2>
       <p class="detail-overview">${escapeHtml(movie.overview || 'No overview available for this movie yet.')}</p>
 
