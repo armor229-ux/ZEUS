@@ -2,18 +2,38 @@
 :root {
   --zeus-accent: #beaaff;
   --zeus-accent-core: #ded4ff;
-  --zeus-accent-rgb: 174, 148, 255;
+  --zeus-accent-rgb: 190, 170, 255;
+  --zeus-on-accent: #17141e;
+  --zeus-secondary: #bfb0eb;
+  --zeus-secondary-rgb: 191, 176, 235;
+  --zeus-surface: #1a1923;
+  --zeus-surface-rgb: 26, 25, 35;
+  --zeus-text: #f5f5f7;
+  --zeus-muted: #bdb9c8;
+  --zeus-border-rgb: 232, 226, 244;
+  --zeus-button: #d2c2f1;
+  --zeus-on-button: #17141e;
+  --zeus-logo-mark: #b59af4;
   --accent-primary: var(--zeus-accent);
+  --accent-secondary: var(--zeus-secondary);
   --accent-core: var(--zeus-accent-core);
   --accent-glow: rgba(var(--zeus-accent-rgb), .24);
+  --text-primary: var(--zeus-text);
+  --text-secondary: var(--zeus-muted);
+  --text-tertiary: var(--zeus-muted);
+  --bg-surface: var(--zeus-surface);
+  --bg-elevated: var(--zeus-surface);
+  --border-subtle: rgba(var(--zeus-border-rgb), .10);
+  --border-glass: rgba(var(--zeus-border-rgb), .20);
+  --border-strong: rgba(var(--zeus-border-rgb), .32);
   --zeus-ambient-rgb: var(--zeus-accent-rgb);
   --zeus-ambient-strength: .12;
   --zeus-secondary-strength: .05;
   --zeus-art-strength: .11;
-  --zeus-glass: rgba(24, 23, 33, .78);
-  --zeus-glass-solid: #1a1923;
-  --zeus-glass-border: rgba(236, 230, 255, .14);
-  --zeus-glass-blur: 18px;
+  --zeus-glass: rgba(var(--zeus-surface-rgb), .86);
+  --zeus-glass-solid: var(--zeus-surface);
+  --zeus-glass-border: rgba(var(--zeus-border-rgb), .18);
+  --zeus-glass-blur: 16px;
   --glass-bg: var(--zeus-glass);
   --glass-bg-strong: var(--zeus-glass-solid);
   --glass-brd: var(--zeus-glass-border);
@@ -27,8 +47,8 @@ html[data-ambient-tint="blue"] { --zeus-ambient-rgb: 112, 165, 235; }
 html[data-ambient-tint="rose"] { --zeus-ambient-rgb: 229, 128, 176; }
 html[data-ambient="off"] { --zeus-ambient-strength: 0; --zeus-secondary-strength: 0; --zeus-art-strength: 0; }
 html[data-ambient="medium"] { --zeus-ambient-strength: .18; --zeus-secondary-strength: .08; --zeus-art-strength: .16; }
-html[data-glass="clear"] { --zeus-glass: rgba(32, 31, 43, .66); --zeus-glass-blur: 22px; }
-html[data-glass="solid"] { --zeus-glass: #1a1923; --zeus-glass-blur: 0px; }
+html[data-glass="clear"] { --zeus-glass: rgba(var(--zeus-surface-rgb), .82); --zeus-glass-blur: 20px; }
+html[data-glass="solid"] { --zeus-glass: var(--zeus-surface); --zeus-glass-blur: 0px; }
 
 /* Preserve the site's dark background, replacing the old strong gold scroll
    wash with a quiet accent light. No image is shown at rest. */
@@ -38,7 +58,7 @@ html[data-theme="dim"] body .zeus-bg-blur,
 html[data-theme="dim"] body[data-scrolled="1"] .zeus-bg-blur {
   background:
     radial-gradient(ellipse 75% 64% at 20% 8%, rgba(var(--zeus-ambient-rgb), var(--zeus-ambient-strength)), transparent 70%),
-    radial-gradient(ellipse 72% 70% at 84% 40%, rgba(92, 94, 162, var(--zeus-secondary-strength)), transparent 72%),
+    radial-gradient(ellipse 72% 70% at 84% 40%, rgba(var(--zeus-secondary-rgb), var(--zeus-secondary-strength)), transparent 72%),
     linear-gradient(180deg, rgb(0.9, 0.9, 5.15) 0%, rgb(3.99, 3.99, 11.08) 48%, rgb(0, 0, 1.66) 100%);
   background-size: auto;
   filter: none;
@@ -75,7 +95,7 @@ html body[data-scrolled="1"]::before,
 html .zeus-topbar .zeus-glass,
 html .zeus-modal.zeus-glass,
 html .settings-card.zeus-glass,
-html .auth-card.zeus-glass {
+html .auth-card {
   background: var(--zeus-glass);
   border: 1px solid var(--zeus-glass-border);
   -webkit-backdrop-filter: blur(var(--zeus-glass-blur)) saturate(1.2);
@@ -86,29 +106,45 @@ html .auth-card.zeus-glass {
   html .zeus-topbar .zeus-glass,
   html .zeus-modal.zeus-glass,
   html .settings-card.zeus-glass,
-  html .auth-card.zeus-glass { background: var(--zeus-glass-solid); }
+  html .auth-card { background: var(--zeus-glass-solid); }
 }
-html[data-logo="monochrome"] img[src$="logo.svg"] { filter: grayscale(1); }
 
 /* Larger targets remain compact. The thumb moves immediately on click. */
 .zeus-navpill { scroll-behavior: auto; }
 .zeus-navpill .zeus-nav-item { min-height: 40px; padding-inline: 13px; font-size: 13px; }
-.zeus-navpill .zeus-nav-item.active { color: #191423; background: var(--zeus-accent); box-shadow: none; }
+.zeus-navpill .zeus-nav-item:not(.active), .zeus-topbar .zeus-action-btn { color: var(--zeus-text); }
+.zeus-navpill .zeus-nav-item.active { color: var(--zeus-on-accent); background: var(--zeus-accent); box-shadow: none; }
 .zeus-navpill--glide .zeus-nav-item.active { background: transparent; }
 .zeus-navpill .zeus-navpill-thumb { background: var(--zeus-accent); box-shadow: inset 0 1px rgba(255,255,255,.25); transition: transform .16s ease, width .16s ease, opacity .12s ease; }
 .zeus-navpill .zeus-nav-search:not(.active) { color: var(--zeus-accent); }
-.zeus-navpill .zeus-nav-search.active { color: #191423; }
-.zeus-genre-select { appearance: none; -webkit-appearance: none; cursor: pointer; background: transparent; border: 0; color: #e2dff0; font: inherit; text-align: center; }
-.zeus-genre-select option { background: #1a1923; color: #fff; }
+.zeus-navpill .zeus-nav-search.active { color: var(--zeus-on-accent); }
+.zeus-genre-select { appearance: none; -webkit-appearance: none; cursor: pointer; background: transparent; border: 0; color: var(--zeus-text); font: inherit; text-align: center; }
+.zeus-genre-select option { background: var(--zeus-surface); color: var(--zeus-text); }
 .zeus-action-btn:focus-visible,
 .zeus-nav-item:focus-visible,
 .zeus-genre-select:focus-visible,
 .zeus-modal :focus-visible { outline: 2px solid var(--zeus-accent); outline-offset: 3px; }
 
-/* Keep the primary actions neutral rather than making every action purple. */
-.btn-watchnow, .zeus-login-submit { background: #efedf6; color: #17141e; box-shadow: none; }
-.btn-watchnow:hover, .zeus-login-submit:hover { background: #fff; color: #17141e; box-shadow: 0 6px 18px rgba(0,0,0,.24); }
-.btn-watchnow .btn-watchnow-bolt { filter: none; }
+/* Neutral primary controls; only Play receives a quiet dimensional finish. */
+html .btn-primary, html .zeus-modal .zeus-login-submit, body.zeus-party-page .button-primary {
+  background: var(--zeus-button);
+  color: var(--zeus-on-button);
+  box-shadow: none;
+}
+html .btn-primary:hover, html .zeus-modal .zeus-login-submit:hover,
+body.zeus-party-page .button-primary:hover:not(:disabled) {
+  background: var(--zeus-button);
+  color: var(--zeus-on-button);
+  box-shadow: 0 5px 14px rgba(0,0,0,.22);
+}
+html .btn-watchnow, html .btn-watchnow:hover {
+  background-color: var(--zeus-button);
+  background-image: linear-gradient(180deg, rgba(255,255,255,.08), transparent 48%, rgba(0,0,0,.08));
+  color: var(--zeus-on-button);
+  box-shadow: inset 0 1px rgba(255,255,255,.28), inset 0 -1px rgba(0,0,0,.13), 0 4px 12px rgba(0,0,0,.24);
+}
+html .btn-watchnow::after { display: none; }
+html .btn-watchnow .btn-watchnow-bolt, html .btn-watchnow:hover .btn-watchnow-bolt { filter: none; animation: none; }
 .zeus-input:focus, .auth-input:focus { border-color: var(--zeus-accent); box-shadow: 0 0 0 3px rgba(var(--zeus-accent-rgb), .18); }
 .zeus-remember input { accent-color: var(--zeus-accent); }
 .zeus-modal.zeus-modal-settings { width: min(680px, 100%); }
@@ -126,10 +162,21 @@ html[data-logo="monochrome"] img[src$="logo.svg"] { filter: grayscale(1); }
 
 /* Party uses the same tokens without touching its player or room logic. */
 body.zeus-party-page {
+  --text-primary: var(--zeus-text);
+  --text-secondary: var(--zeus-muted);
+  --text-tertiary: var(--zeus-muted);
+  --text: var(--zeus-text);
+  --muted: var(--zeus-muted);
+  --subtle: var(--zeus-muted);
+  --line: rgba(var(--zeus-border-rgb), .20);
+  --line-soft: rgba(var(--zeus-border-rgb), .10);
+  --surface: var(--zeus-glass);
   background: radial-gradient(ellipse 75% 65% at 12% 0%, rgba(var(--zeus-ambient-rgb), var(--zeus-ambient-strength)), transparent 70%),
-              radial-gradient(ellipse 75% 70% at 90% 28%, rgba(77,82,112, var(--zeus-secondary-strength)), transparent 70%), var(--bg);
+              radial-gradient(ellipse 75% 70% at 90% 28%, rgba(var(--zeus-secondary-rgb), var(--zeus-secondary-strength)), transparent 70%), var(--bg);
   background-attachment: fixed;
+  color: var(--zeus-text);
 }
+body.zeus-party-page .topbar { background: var(--zeus-glass); border-color: var(--zeus-glass-border); }
 html body.zeus-party-page::before { display: none; }
 body.zeus-party-page .panel, body.zeus-party-page .screen-bottom { background: var(--zeus-glass); border-color: var(--zeus-glass-border); -webkit-backdrop-filter: blur(var(--zeus-glass-blur)); backdrop-filter: blur(var(--zeus-glass-blur)); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -162,19 +209,58 @@ html[data-reduce-motion="1"] { scroll-behavior: auto; }
 html .zeus-switch input:checked + .zeus-switch-track { background: rgba(var(--zeus-accent-rgb), .28); border-color: rgba(var(--zeus-accent-rgb), .55); }
 html .zeus-range::-webkit-slider-thumb { box-shadow: 0 0 10px rgba(var(--zeus-accent-rgb), .3); }
 html .zeus-range::-moz-range-thumb { box-shadow: 0 0 10px rgba(var(--zeus-accent-rgb), .3); }
-.zeus-login-brand-name, .zeus-forgot-link, .zeus-signup-link, .zeus-back-link { color: var(--zeus-accent); text-shadow: none; }
+.zeus-login-brand-name { color: #fff; text-shadow: none; }
+.zeus-forgot-link, .zeus-signup-link, .zeus-back-link, .see-all,
+.zeus-forgot-link:hover, .zeus-signup-link:hover, .zeus-back-link:hover { color: var(--zeus-secondary); text-shadow: none; }
 .zeus-login-local svg { fill: var(--zeus-accent); }
+.zeus-login-local:hover { border-color: rgba(var(--zeus-accent-rgb), .45); }
+.zeus-login-avatar { background: var(--zeus-accent); color: var(--zeus-on-accent); box-shadow: 0 4px 12px rgba(0,0,0,.2); }
+.zeus-login-credentials { border-color: rgba(var(--zeus-accent-rgb), .28); background: rgba(var(--zeus-accent-rgb), .07); }
+.zeus-login-credentials code { color: var(--zeus-secondary); }
 .movie-card::before { box-shadow: 0 0 0 2px rgba(var(--zeus-accent-rgb), .45), 0 0 26px rgba(var(--zeus-accent-rgb), .22); }
 .auth-account-avatar { background: rgba(var(--zeus-accent-rgb), .1); border-color: rgba(var(--zeus-accent-rgb), .3); }
+html .chrome-btn--watchparty { border-color: rgba(var(--zeus-accent-rgb), .35); background: rgba(var(--zeus-accent-rgb), .07); }
+html .chrome-btn--watchparty:hover { border-color: rgba(var(--zeus-accent-rgb), .55); background: rgba(var(--zeus-accent-rgb), .12); box-shadow: 0 0 12px rgba(var(--zeus-accent-rgb), .12); }
 html[data-theme="dim"] body.zeus-party-page { --bg: #060609; }
 html[data-theme="amoled"] body.zeus-party-page { --bg: #000; }
 
-/* Preserve the original wordmark by default, without animating or
-   applying a colour filter to its parent. The optional grayscale
-   treatment is reversible and never changes the SVG asset. */
-.nav-logo { animation: none; filter: none; }
+/* Keep the official wordmark image and its proportions. A mask made from
+   its exact bolt path recolours only that symbol; the ZEUS name is untouched.
+   The recoloured SVG itself is the no-mask/no-JS fallback. */
+.nav-logo { position: relative; display: inline-flex; align-items: center; animation: none; filter: none; }
 .zeus-logo-btn .zeus-logo-img { filter: none; }
-html[data-logo="monochrome"] .zeus-logo-btn .zeus-logo-img { filter: grayscale(1); }
+.zeus-login-brand-mark { position: relative; display: block; width: 44px; height: 44px; }
+.zeus-login-brand-mark .zeus-login-brand-logo { width: 100%; height: 100%; filter: none; }
+@supports ((mask-image: linear-gradient(#000, #000)) or (-webkit-mask-image: linear-gradient(#000, #000))) {
+  .nav-logo > img[src*="logo.svg"] { clip-path: inset(0 0 0 19%); filter: none; }
+  .nav-logo::before, .zeus-login-brand-mark::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(145deg, rgba(255,255,255,.28), transparent 46%),
+                linear-gradient(160deg, transparent 52%, rgba(0,0,0,.18)), var(--zeus-logo-mark);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+    filter: drop-shadow(0 1px 1px rgba(0,0,0,.35));
+  }
+  .nav-logo::before {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 84'%3E%3Cpath d='M40 4 14 46h17.5L24 80l34-46H39.5L48.5 4z' fill='%23000'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 84'%3E%3Cpath d='M40 4 14 46h17.5L24 80l34-46H39.5L48.5 4z' fill='%23000'/%3E%3C/svg%3E");
+  }
+  .zeus-login-brand-mark .zeus-login-brand-logo { opacity: 0; }
+  .zeus-login-brand-mark::before {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M56 12 26 56h17L38 88l36-44H56.5L64 12z' fill='%23000'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M56 12 26 56h17L38 88l36-44H56.5L64 12z' fill='%23000'/%3E%3C/svg%3E");
+  }
+}
+/* Preserve the existing optional monochrome treatment, including when masks
+   are unavailable. The overlaid mark is made monochrome by the theme token. */
+html[data-logo="monochrome"] .nav-logo > img[src*="logo.svg"],
+html[data-logo="monochrome"] .zeus-login-brand-logo { filter: grayscale(1); }
 .zeus-navpill .zeus-nav-search { text-shadow: none; }
 .zeus-navpill .zeus-nav-search .zeus-search-icon { color: inherit; filter: none; }
 .section-title::before { background: var(--zeus-accent); }
@@ -186,3 +272,102 @@ html body[data-scroll-fast="1"] .zeus-glass {
   backdrop-filter: none;
 }
 html body[data-scroll-fast="1"] .zeus-topbar .zeus-glass { background: var(--zeus-glass-solid); }
+
+/* Semantic colours reach the shared form surfaces as well as party controls. */
+html .hero-title, html .auth-input, html .zeus-input { color: var(--zeus-text); }
+html .auth-input, html .zeus-input, html .zeus-select { border-color: rgba(var(--zeus-border-rgb), .24); }
+html .auth-input::placeholder, html .zeus-input::placeholder { color: var(--zeus-muted); opacity: 1; }
+body.zeus-party-page .field input, body.zeus-party-page .field select, body.zeus-party-page .chat-form input {
+  color: var(--zeus-text);
+  border-color: rgba(var(--zeus-border-rgb), .22);
+}
+body.zeus-party-page .field label { color: var(--zeus-muted); }
+body.zeus-party-page .zeus-modal a { color: var(--zeus-secondary); }
+
+/* Compact, clearly labelled native colour controls in the existing card. */
+.zeus-palette-row { gap: 12px; }
+.zeus-color-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.zeus-color-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  min-height: 54px;
+  padding: 7px 9px 7px 11px;
+  border: 1px solid var(--zeus-glass-border);
+  border-radius: 12px;
+  background: rgba(255,255,255,.035);
+  color: var(--zeus-text);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.25;
+  cursor: pointer;
+}
+.zeus-color-control > span { min-width: 0; }
+.zeus-color-control small { display: block; margin-top: 3px; color: var(--zeus-muted); font-size: 10px; font-weight: 500; letter-spacing: .04em; }
+.zeus-color-control input[type="color"] {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  padding: 2px;
+  border: 1px solid rgba(var(--zeus-border-rgb), .32);
+  border-radius: 9px;
+  background: transparent;
+  cursor: pointer;
+}
+.zeus-color-control input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.zeus-color-control input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 6px; }
+.zeus-color-control input[type="color"]::-moz-color-swatch { border: 0; border-radius: 6px; }
+.zeus-color-control input[type="color"]:focus-visible, .zeus-color-reset:focus-visible { outline: 2px solid var(--zeus-accent); outline-offset: 3px; }
+.zeus-color-reset {
+  align-self: flex-start;
+  min-height: 40px;
+  padding: 0 15px;
+  border: 1px solid var(--zeus-glass-border);
+  border-radius: 10px;
+  background: rgba(255,255,255,.05);
+  color: var(--zeus-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.zeus-color-reset:hover { background: rgba(255,255,255,.10); }
+.zeus-color-status { min-height: 1em; margin: 0; color: var(--zeus-muted); font-size: 12px; }
+
+/* Tighten only the homepage's rails, retaining hover/focus clearance.
+   A failed or empty new shelf keeps the standard message and retry control. */
+.home-main .content-section { padding: 16px 0; }
+.home-main .section-header { margin-bottom: 16px; }
+.home-main .movies-row { padding-top: 20px; padding-bottom: 34px; }
+/* Measure actual offscreen rail heights briefly before an on-page genre jump;
+   content-visibility:auto remains enabled during ordinary scrolling. */
+.home-main.zeus-measure-rails .movies-row { content-visibility: visible; }
+/* The new shelves show their real titles and metadata without requiring hover;
+   all other existing film-card treatments remain unchanged. */
+.film-shelf .card-caption-title, .film-shelf .card-caption-meta { opacity: 1; transform: none; }
+.film-shelf .card-caption-title { color: var(--zeus-text); }
+.film-shelf .movies-row:has(> .state-message) { grid-auto-columns: minmax(0, 1fr); }
+.film-shelf .state-message { padding: 24px 12px; }
+.film-shelf .state-icon { width: 44px; height: 44px; margin-bottom: 10px; }
+.film-shelf .state-message h3 { font-size: 16px; }
+.film-shelf .state-message p { margin-bottom: 12px; }
+@media (max-width: 640px) {
+  .home-main .content-section { padding: 12px 0; }
+  .home-main .section-header { margin-bottom: 12px; }
+  .home-main .movies-row { padding-top: 16px; padding-bottom: 26px; }
+}
+
+/* Keep the existing brief lightning effects, but remove their old gold halos. */
+.hero-lightning svg, .lightning-overlay .lightning-bolt, .page-flash svg, .logo-arc {
+  filter: drop-shadow(0 1px 3px rgba(var(--zeus-accent-rgb), .24));
+}
+.lightning-overlay {
+  background: radial-gradient(circle at 50% 50%, rgba(var(--zeus-accent-rgb), .10), rgba(20, 16, 30, .30) 45%, rgba(0,0,0,.60) 100%);
+}
+@keyframes lightning-flash {
+  0%, 100% { opacity: 0; }
+  10%, 30% { opacity: .75; filter: drop-shadow(0 0 6px rgba(var(--zeus-accent-rgb), .18)); }
+  20% { opacity: .3; }
+}

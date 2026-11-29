@@ -138,7 +138,7 @@ try {
       logo: document.querySelector('.zeus-logo-img').getAttribute('src'),
       noOverflow: document.documentElement.scrollWidth <= innerWidth }));
     assert.deepEqual(defaultTheme, { accent: 'violet', ambient: 'subtle', tint: 'accent',
-      thumb: 'rgb(190, 170, 255)', logo: 'logo.svg', noOverflow: true });
+      thumb: 'rgb(190, 170, 255)', logo: 'logo.svg?v=2', noOverflow: true });
     assert.equal(await page.locator('.zeus-navpill .active').getAttribute('aria-current'), 'page');
     await page.evaluate(() => { document.body.dataset.scrollFast = '1'; });
     assert.equal(await page.locator('.zeus-navpill').evaluate(element => getComputedStyle(element).backdropFilter), 'none',
@@ -163,12 +163,31 @@ try {
       return thumb.style.width === item.offsetWidth + 'px' && thumb.style.transform === `translate3d(${item.offsetLeft}px, 0px, 0px)`;
     });
 
+    // Offscreen rails use estimated heights. A jump must still land correctly
+    // after they render, not merely pass through the target during animation.
+    await page.waitForFunction(() => Array.from(document.querySelectorAll('.home-main .movies-row'))
+      .every(row => !row.querySelector('.skeleton-card')));
+    await page.evaluate(() => {
+      window.__genreScrollEnded = false;
+      document.addEventListener('scrollend', event => {
+        if (event.target === document) window.__genreScrollEnded = true;
+      });
+    });
     await page.locator('#genre-jump').selectOption('genre-on-page-28');
-    await page.waitForFunction(() => {
-      const r = document.querySelector('#genre-on-page-28').getBoundingClientRect();
-      const header = document.querySelector('.zeus-navpill').getBoundingClientRect();
-      return r.top >= header.bottom + 4 && r.top <= header.bottom + 110;
-    }, null, { timeout: 6000 });
+    await page.waitForFunction(() => window.__genreScrollEnded, null, { timeout: 6000 });
+    await page.waitForTimeout(200);
+    const jump = await page.evaluate(() => {
+      const target = document.querySelector('#genre-on-page-28');
+      return { top: target.getBoundingClientRect().top,
+        header: document.querySelector('.zeus-navpill').getBoundingClientRect().bottom,
+        margin: parseFloat(getComputedStyle(target).scrollMarginTop),
+        measuring: document.querySelector('.home-main').classList.contains('zeus-measure-rails'),
+        visibility: getComputedStyle(document.querySelector('#popular-row')).contentVisibility };
+    });
+    assert.ok(jump.top >= jump.header + 4 && jump.top <= jump.header + 110, 'genre lands below the header: ' + JSON.stringify(jump));
+    assert.ok(Math.abs(jump.top - jump.margin) <= 2, 'genre lands at its requested scroll margin: ' + JSON.stringify(jump));
+    assert.equal(jump.measuring, false, 'temporary measurement is released');
+    assert.equal(jump.visibility, 'auto', 'ordinary offscreen rail optimization is restored');
     assert.equal(await page.locator('#genre-films-28 .movie-card').count(), 8);
     const card = page.locator('#genre-films-28 .movie-card').first();
     await card.locator('.card-link').focus();
@@ -214,7 +233,7 @@ try {
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'hidden' });
     assert.equal(await settingsLink.evaluate(element => document.activeElement === element), true, 'focus returned to opener');
-    assert.equal(await page.locator('.zeus-logo-img').getAttribute('src'), 'logo.svg');
+    assert.equal(await page.locator('.zeus-logo-img').getAttribute('src'), 'logo.svg?v=2');
     assert.equal(await page.locator('.zeus-logo-img').evaluate(element => getComputedStyle(element).filter.includes('grayscale')), true);
 
     const loginLink = page.locator('.zeus-header-actions a[href="login.html"]');

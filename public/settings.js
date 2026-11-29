@@ -54,6 +54,7 @@
     ambientTint: 'accent',
     glass: 'soft',
     logo: 'original',
+    colors: null,
     reduceMotion: false,
     notifyNewEpisodes: true,
     notifyWatchlist: true,
@@ -71,6 +72,8 @@
   }
 
   function loadSettings() {
+    const pending = window.ZeusTheme && window.ZeusTheme.pendingSettings();
+    if (pending) return Object.assign({}, DEFAULTS, pending);
     try {
       const raw = localStorage.getItem(SETTINGS_KEY);
       const parsed = raw ? JSON.parse(raw) : {};
@@ -81,15 +84,17 @@
       if (window.ZeusTheme) Object.assign(merged, window.ZeusTheme.normalize(merged));
       return merged;
     } catch (err) {
-      return Object.assign({}, DEFAULTS);
+      return Object.assign({}, DEFAULTS, window.ZeusTheme ? window.ZeusTheme.current() : {});
     }
   }
 
   function saveSettings(settings) {
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      if (window.ZeusTheme) window.ZeusTheme.rememberUnsaved(null);
       return true;
     } catch (err) {
+      if (window.ZeusTheme) window.ZeusTheme.rememberUnsaved(settings);
       toast('Could not save — storage is full or blocked.', 'error');
       return false;
     }
@@ -130,6 +135,7 @@
     page.querySelectorAll('select[data-setting], .zeus-range[data-setting]').forEach((input) => {
       input.value = settings[input.dataset.setting];
     });
+    if (window.ZeusTheme) window.ZeusTheme.syncColors(page, settings);
   }
 
   function bindControls(settings) {
@@ -155,8 +161,10 @@
           if (!radio.checked) return;
           Object.assign(settings, loadSettings());
           settings[key] = radio.value;
+          if (key === 'accent' && window.ZeusTheme) window.ZeusTheme.selectAccent(settings, radio.value);
           saveSettings(settings);
           applySettings(settings);
+          syncControls(settings);
         });
       });
     });
@@ -169,6 +177,7 @@
         settings[select.dataset.setting] = select.value;
         saveSettings(settings);
         applySettings(settings);
+        syncControls(settings);
       });
     });
 
@@ -410,6 +419,16 @@
     const settings = loadSettings();
     applySettings(settings);
     bindControls(settings);
+    const page = document.querySelector('main.settings-page');
+    if (window.ZeusTheme && page) {
+      window.ZeusTheme.bindColors(page, {
+        load: loadSettings,
+        save: (next) => { Object.assign(settings, next); return saveSettings(next); },
+        apply: applySettings,
+        sync: (next) => { Object.assign(settings, next); syncControls(next); }
+      });
+      syncControls(settings);
+    }
     window.addEventListener('storage', (event) => {
       if (event.key !== SETTINGS_KEY && event.key !== null) return;
       Object.assign(settings, loadSettings());

@@ -107,7 +107,7 @@ try {
     if (state.overlay !== null) assert.equal(state.overlay, 'none', route + ': watch entrance hidden without JavaScript');
     assert.equal(state.blocked, false, route + ': page is not covered');
     assert.ok(Number(state.main) >= 0.95, route + ': main content is not faded to invisibility');
-    assert.equal(state.logo, 'logo.svg', route + ': the normal official asset is still used');
+    assert.equal(state.logo, 'logo.svg?v=2', route + ': the normal official asset is still used');
     await context.close();
   }
 
