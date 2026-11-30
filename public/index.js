@@ -36,6 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
   loadHero();
   loadHomeRows();
   initGenreSectionNavigation();
+  initHomeSectionNavigation('#section-collections');
 });
 
 /* The browser may leave a partly visible focused tile clipped by a horizontal
@@ -59,8 +60,12 @@ function initGenreCardFocus() {
    offscreen rails for this one jump. Stop tracking as soon as the user takes
    over; back/forward, modified clicks and other links are never intercepted. */
 function initGenreSectionNavigation() {
-  const section = $('#section-genres');
-  const link = $('.zeus-navpill a[href="#section-genres"]');
+  initHomeSectionNavigation('#section-genres');
+}
+
+function initHomeSectionNavigation(hash) {
+  const section = $(hash);
+  const link = $(`.zeus-navpill a[href="${hash}"]`);
   const main = section && section.closest('.home-main');
   if (!section || !link || !main) return;
   let stopTracking = null;
@@ -91,7 +96,7 @@ function initGenreSectionNavigation() {
       cleanup();
     };
     const finish = () => {
-      if (section.isConnected && location.hash === '#section-genres') {
+      if (section.isConnected && location.hash === hash) {
         const margin = parseFloat(getComputedStyle(section).scrollMarginTop) || 0;
         if (Math.abs(section.getBoundingClientRect().top - margin) > 2) {
           section.scrollIntoView({ behavior: 'instant', block: 'start' });
@@ -122,7 +127,7 @@ function initGenreSectionNavigation() {
     trackJump(false);
   });
   const navigation = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
-  if (location.hash === '#section-genres' && (!navigation || navigation.type !== 'back_forward')) trackJump(true);
+  if (location.hash === hash && (!navigation || navigation.type !== 'back_forward')) trackJump(true);
 }
 
 /* ============================================================

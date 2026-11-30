@@ -98,7 +98,7 @@ try {
     const { context, page, requests, errors } = await setup({ width });
     await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#more-films-row .movie-card');
-    assert.equal(await page.locator('.zeus-navpill a').count(), 6);
+    assert.equal(await page.locator('.zeus-navpill a').count(), 7);
     assert.equal(await page.locator('.zeus-navpill a[href="#section-genres"]').count(), 1);
     assert.equal(await page.locator('.zeus-navpill select, #genre-jump, .genre-subsection, [id^="genre-on-page-"]').count(), 0);
     assert.equal(await page.locator('#genre-row .genre-card').count(), ids.length);

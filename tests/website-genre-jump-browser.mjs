@@ -141,7 +141,7 @@ try {
     await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => document.querySelectorAll('#more-films-row .movie-card').length === 56);
     assert.deepEqual(await page.locator('.zeus-navpill .zeus-nav-item').allTextContents().then(items => items.map(item => item.trim())),
-      ['Home', 'Genres', 'Anime', 'Discover', 'Library', 'Search']);
+      ['Home', 'Genres', 'Collections', 'Anime', 'Discover', 'Library', 'Search']);
     assert.equal(await page.locator('#genre-row .genre-card').count(), 18);
     assert.equal(await page.locator('#genre-jump, .genre-subsection, a[href="/genre"]').count(), 0);
     const selected = page.locator('#more-films-row .movie-card').nth(5);
@@ -456,7 +456,7 @@ try {
     await page.goto(base + '/');
     await page.waitForSelector('#more-films-row .movie-card');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-    assert.equal(await page.locator('.zeus-navpill .zeus-nav-item').count(), 6);
+    assert.equal(await page.locator('.zeus-navpill .zeus-nav-item').count(), 7);
     assert.equal(await page.locator('.zeus-navpill').evaluate(node => node.scrollWidth <= node.clientWidth + 1), true,
       width + ': every navigation item fits without clipping');
     assert.equal(await page.locator('#genre-row .genre-card').count(), 18);

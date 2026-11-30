@@ -12,7 +12,7 @@ const mainPages = ['account.html', 'anime.html', 'browse.html', 'dmca.html', 'ge
   'login.html', 'movie.html', 'privacy.html', 'search.html', 'settings.html',
   'terms.html', 'tv.html', 'watch.html', 'watchlist.html'];
 
-test('the main navbar has one Genres link and no genre dropdown or footer list', () => {
+test('the main navbar has Genres and Collections links and no genre dropdown or footer list', () => {
   for (const name of mainPages) {
     const html = read(`public/${name}`);
     const nav = html.match(/<nav class="zeus-navpill zeus-glass"[\s\S]*?<\/nav>/)?.[0];
@@ -20,6 +20,9 @@ test('the main navbar has one Genres link and no genre dropdown or footer list',
     const href = name === 'index.html' ? '#section-genres' : '/#section-genres';
     assert.equal((nav.match(/>Genres<\/a>/g) || []).length, 1, name);
     assert.ok(nav.includes(`href="${href}"`), name);
+    const collectionsHref = name === 'index.html' ? '#section-collections' : '/#section-collections';
+    assert.equal((nav.match(/>Collections<\/a>/g) || []).length, 1, name);
+    assert.ok(nav.includes(`href="${collectionsHref}"`), name);
     assert.doesNotMatch(nav, /<select|dropdown|href="\/genre"/i, name);
     assert.doesNotMatch(html, /id="genre-jump"|class="genre-subsection"|id="genre-on-page-/i, name);
     assert.doesNotMatch(html.match(/<footer>[\s\S]*?<\/footer>/)?.[0] || '', /href="[^"\n]*\?genre=/i, name);
@@ -50,6 +53,7 @@ test('all genre data has colorful, functional card links even without scripts', 
   }
   const home = read('public/index.html');
   assert.match(home, /id="section-genres" aria-labelledby="genres-title" tabindex="-1"/);
+  assert.match(home, /id="section-collections" aria-labelledby="collections-title" tabindex="-1"/);
   assert.match(home, /id="genre-row"/);
   assert.match(read('public/genre-cards.js'), /GENRE_LIST\.filter/);
   assert.doesNotMatch(read('public/genre-cards.js'), /\bfetch\s*\(/, 'art reuses existing catalogue responses');
@@ -82,6 +86,7 @@ test('fragment and page changes remain native, nonblocking and motion-aware', ()
   assert.doesNotMatch(header, /page-exit|location\.assign|preventDefault\(\)/);
   assert.doesNotMatch(css, /body\.page-exit|body\.nav-leaving|animation:\s*zeusPageIn/);
   assert.match(theme, /#section-genres\s*\{\s*scroll-margin-top/);
+  assert.match(theme, /#section-collections\s*\{\s*scroll-margin-top/);
   assert.match(theme, /@view-transition\s*\{\s*navigation:\s*auto/);
   assert.match(theme, /::view-transition\s*\{\s*pointer-events:\s*none/);
   assert.match(theme, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
