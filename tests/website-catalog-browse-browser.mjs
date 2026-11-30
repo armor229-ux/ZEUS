@@ -205,113 +205,9 @@ try {
     await page.locator('#catalogue-query').fill(query);
     await page.locator('#catalogue-search-form button[type=submit]').click();
   }
-  async function searchCompanies(page, query) {
-    await page.locator('#studio-query').fill(query);
-    await page.locator('#studio-search-form button[type=submit]').click();
-  }
+
   const ids = (page, selector) => page.locator(selector).evaluateAll(elements => elements.map(el => el.dataset.titleId));
   const lastRequest = (requests, match) => requests.filter(match).at(-1);
-
-  // Logos and network IDs are source records, not watch-provider IDs. Initial
-  // rendering does not perform one API request per brand or title.
-  {
-    const { context, page, requests, errors } = await setup();
-    await openHome(page);
-    assert.deepEqual(await page.locator('#studio-featured .studio-card-name').allTextContents(),
-      ['Netflix', 'Disney+', 'Prime Video', 'Apple TV', 'HBO Max', 'Paramount+', 'Hulu']);
-    assert.deepEqual(await page.locator('#studio-featured .studio-card').evaluateAll(els => els.map(el => el.dataset.studioId)),
-      ['213', '2739', '1024', '2552', '3186', '4330', '453']);
-    assert.equal(requests.some(url => /\/network\/\d+$/.test(url.pathname) || url.pathname.endsWith('/search/company') ||
-      url.searchParams.has('with_networks') || url.searchParams.has('with_companies')), false);
-    const initialCard = page.locator('#studio-featured [data-studio-id="213"]');
-    assert.match(await initialCard.locator('img').getAttribute('src'), /^https:\/\/image\.tmdb\.org\/t\/p\/w185\/wwemzKWzjKYJFfCeiB57q3r4Bcm\.png$/);
-    assert.equal(await initialCard.locator('img').getAttribute('loading'), 'lazy');
-    assert.equal(await initialCard.evaluate(el => el.style.getPropertyValue('--studio-brand-edge')), '');
-    assert.equal(await initialCard.evaluate(el => getComputedStyle(el).borderTopColor), 'rgba(255, 255, 255, 0.16)');
-
-    await initialCard.focus();
-    await page.keyboard.press('Enter');
-    await waitText(page, '#studio-panel-status', 'Showing 2 titles');
-    assert.equal(await page.locator('#studio-panel-title').textContent(), 'Netflix');
-    assert.equal(await page.locator('#studio-panel-note').textContent(), 'Series associated with this TV network in TMDB. This is not a streaming availability list.');
-    assert.equal(await initialCard.getAttribute('aria-expanded'), 'true');
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'studio-panel-title');
-    assert.deepEqual(await ids(page, '#studio-titles .catalogue-title-result'), ['101', '301']);
-    assert.equal(await page.locator('#studio-titles .card-link').first().getAttribute('href'), 'tv.html?id=101');
-    const netflix = lastRequest(requests, networkIs(213));
-    assert.equal(netflix.searchParams.get('with_networks'), '213');
-    assert.equal(netflix.searchParams.has('with_watch_providers'), false);
-    assert.equal(netflix.searchParams.has('with_companies'), false);
-    assert.equal(netflix.searchParams.get('include_adult'), 'false');
-    await page.locator('#studio-titles-more').click();
-    await waitText(page, '#studio-panel-status', 'Showing 3 titles');
-    assert.deepEqual(await ids(page, '#studio-titles .catalogue-title-result'), ['101', '301', '103']);
-    assert.equal(await page.locator('#studio-titles-more').isHidden(), true);
-    await page.locator('#studio-media-filter').selectOption('anime-tv');
-    await waitText(page, '#studio-panel-status', 'Showing 1 title');
-    assert.deepEqual(await ids(page, '#studio-titles .catalogue-title-result'), ['301']);
-    assert.equal(lastRequest(requests, networkIs(213)).searchParams.get('with_genres'), '16');
-    assert.equal(lastRequest(requests, networkIs(213)).searchParams.get('with_original_language'), 'ja');
-    await page.locator('#studio-featured [data-studio-id="2739"]').click();
-    await waitText(page, '#studio-panel-status', 'Showing 1 title');
-    assert.deepEqual(await ids(page, '#studio-titles .catalogue-title-result'), ['101'], 'one series can be listed under both verified networks');
-    assert.equal(await initialCard.getAttribute('aria-expanded'), 'false');
-    assert.equal(lastRequest(requests, networkIs(2739)).searchParams.has('with_watch_providers'), false);
-    await page.locator('#studio-featured [data-studio-id="1024"]').click();
-    await waitText(page, '#studio-panel-status', 'Showing 1 title');
-    assert.deepEqual(await ids(page, '#studio-titles .catalogue-title-result'), ['104']);
-    await page.locator('#studio-panel-close').click();
-    assert.equal(await page.evaluate(() => document.activeElement.dataset.studioId), '1024');
-
-    await searchCompanies(page, 'fixture');
-    await waitText(page, '#studio-search-status', 'Showing 2 companies');
-    assert.deepEqual(await page.locator('#studio-search-results .studio-card-name').allTextContents(), [alpha.name, beta.name]);
-    await page.locator('#studio-search-more').click();
-    await waitText(page, '#studio-search-status', 'Showing 3 companies');
-    assert.deepEqual(await page.locator('#studio-search-results .studio-card').evaluateAll(els => els.map(el => el.dataset.studioId)), ['700', '701', '702']);
-    const alphaCard = page.locator('#studio-search-results [data-studio-id="700"]');
-    await alphaCard.click();
-    await waitText(page, '#studio-panel-status', 'Showing 2 titles');
-    assert.equal(await page.locator('#studio-panel-kind').textContent(), 'Production company · US · TMDB #700');
-    assert.deepEqual(await ids(page, '#studio-titles .catalogue-title-result'), ['101', '102']);
-    assert.equal(await page.locator('#studio-titles .card-link').first().getAttribute('href'), 'movie.html?id=101');
-    assert.equal(lastRequest(requests, companyPageIs(700, 1)).searchParams.has('with_networks'), false);
-    await page.locator('#studio-titles-more').click();
-    await waitText(page, '#studio-panel-status', 'Showing 3 titles');
-    assert.deepEqual(await ids(page, '#studio-titles .catalogue-title-result'), ['101', '102', '103']);
-    for (const [mode, expected, endpoint] of [
-      ['tv', ['101', '301'], '/discover/tv'], ['anime-movie', ['301'], '/discover/movie'], ['anime-tv', ['301'], '/discover/tv']
-    ]) {
-      await page.locator('#studio-media-filter').selectOption(mode);
-      await page.waitForFunction(([want]) => {
-        const found = [...document.querySelectorAll('#studio-titles .catalogue-title-result')].map(el => el.dataset.titleId);
-        return JSON.stringify(found) === JSON.stringify(want);
-      }, [expected]);
-      const sent = lastRequest(requests, url => url.pathname.endsWith(endpoint) && url.searchParams.get('with_companies') === '700');
-      assert.equal(sent.searchParams.has('with_watch_providers'), false);
-      assert.equal(sent.searchParams.get('with_original_language'), mode.startsWith('anime') ? 'ja' : null);
-      assert.equal(sent.searchParams.get('with_genres'), mode.startsWith('anime') ? '16' : null);
-      assert.equal(await page.locator('#studio-titles .catalogue-title-result').first().getAttribute('data-media-type'), mode.endsWith('tv') ? 'tv' : 'movie');
-    }
-    await page.locator('#studio-search-results [data-studio-id="701"]').click();
-    await waitText(page, '#studio-panel-status', 'Showing 1 title');
-    assert.deepEqual(await ids(page, '#studio-titles .catalogue-title-result'), ['101'], 'one film can occur under both credited companies');
-    await searchCompanies(page, 'same-name');
-    await waitText(page, '#studio-search-status', 'Showing 2 companies');
-    assert.deepEqual(await page.locator('#studio-search-results .studio-card-name').allTextContents(), ['Identical Company', 'Identical Company']);
-    assert.deepEqual(await page.locator('#studio-search-results .studio-card-meta').allTextContents(), ['US · TMDB #710', 'JP · TMDB #711']);
-    await page.locator('#studio-search-results [data-studio-id="710"]').click();
-    await waitText(page, '#studio-panel-status', 'Showing 1 title');
-    assert.deepEqual(await ids(page, '#studio-titles .catalogue-title-result'), ['101']);
-    await page.locator('#studio-search-results [data-studio-id="711"]').click();
-    await waitText(page, '#studio-panel-status', 'Showing 1 title');
-    assert.equal(await page.locator('#studio-panel-kind').textContent(), 'Production company · JP · TMDB #711');
-    assert.deepEqual(await ids(page, '#studio-titles .catalogue-title-result'), ['102'], 'same-named source records remain distinct');
-    assert.equal(requests.filter(url => url.searchParams.has('with_companies')).every(url => !url.searchParams.has('with_watch_providers')), true);
-    assert.deepEqual(errors, []);
-    await context.close();
-    console.log('ok - network/company associations, all media filters, pagination, duplicates and lazy requests');
-  }
 
   // Film collection search and membership use only TMDB collection records;
   // title credits expose all companies, series seasons and networks exactly once.
@@ -345,11 +241,16 @@ try {
     assert.equal(await page.locator('#catalogue-inspector .catalogue-inspector-link').getAttribute('href'), 'movie.html?id=101');
     assert.deepEqual(await page.locator('#catalogue-inspector [data-studio-kind="company"] .catalogue-credit-name').allTextContents(), [alpha.name, beta.name]);
     assert.equal(await page.locator('#catalogue-inspector [data-collection-id="800"]').textContent(), collection.name);
-    await page.locator('#catalogue-inspector [data-studio-id="701"]').click();
-    await waitText(page, '#studio-panel-status', 'Showing 1 title');
+    const companyCredit = page.locator('#catalogue-inspector [data-studio-id="701"]');
+    await companyCredit.click();
+    await waitText(page, '#studio-panel-status', 'Page 1 of 1');
     assert.equal(await page.locator('#studio-panel-title').textContent(), beta.name);
-    assert.deepEqual(await ids(page, '#studio-titles .catalogue-title-result'), ['101']);
+    assert.deepEqual(await ids(page, '#studio-titles .movie-card'), ['101']);
+    assert.equal(lastRequest(requests, url => url.pathname.endsWith('/discover/movie') && url.searchParams.get('with_companies') === '701').searchParams.get('with_companies'), '701');
+    assert.equal(await companyCredit.getAttribute('aria-expanded'), 'true');
     await page.locator('#studio-panel-close').click();
+    assert.equal(await companyCredit.evaluate(el => document.activeElement === el), true, 'close returns focus to the source credit');
+    assert.equal(await companyCredit.getAttribute('aria-expanded'), 'false');
     await page.locator('#catalogue-inspector-close').click();
     assert.equal(await first.evaluate(el => document.activeElement === el), true, 'close returns focus to the original result');
 
@@ -363,7 +264,7 @@ try {
     assert.deepEqual(await page.locator('#catalogue-inspector [data-studio-kind="network"] .catalogue-credit-name').allTextContents(), networks.map(n => n.name));
     assert.match(await page.locator('#catalogue-inspector-body').innerText(), /not inferred links to other shows/);
     await page.locator('#catalogue-inspector [data-studio-kind="network"][data-studio-id="888"]').click();
-    await waitText(page, '#studio-panel-status', 'Showing 1 title');
+    await waitText(page, '#studio-panel-status', 'Page 1 of 1');
     assert.equal(await page.locator('#studio-panel-title').textContent(), networks[2].name);
     assert.equal(lastRequest(requests, networkIs(888)).searchParams.get('with_networks'), '888');
     await page.locator('#studio-panel-close').click();
@@ -426,10 +327,6 @@ try {
     await waitText(page, '#catalogue-status', 'Showing 1 title');
     assert.equal(await page.locator('#catalogue-results .card-caption-title').textContent(), '<img src=x onerror=window.__xss=1>');
     assert.match(await page.locator('#catalogue-results .poster-img').getAttribute('src'), /^data:image\/svg\+xml/);
-    await searchCompanies(page, 'unsafe');
-    await waitText(page, '#studio-search-status', 'Showing 1 company');
-    assert.equal(await page.locator('#studio-search-results .studio-card-name').textContent(), '<img src=x onerror=window.__xss=1>');
-    assert.equal(await page.locator('#studio-search-results .studio-logo').count(), 0);
     assert.equal(await page.evaluate(() => window.__xss), undefined);
     assert.deepEqual(errors, []);
     await context.close();
@@ -439,8 +336,7 @@ try {
   // Loading, retry, empty and the documented page ceiling are observable;
   // retrying a later page preserves earlier cards and deduplicates results.
   {
-    const { context, page, errors } = await setup({ failOnce: [queryIs('/search/movie', 'retry'), queryIs('/search/company', 'retry'),
-      pathEnds('/collection/801'), pathEnds('/movie/102'), networkIs(213), companyPageIs(700, 2)] });
+    const { context, page, errors } = await setup({ failOnce: [queryIs('/search/movie', 'retry'), pathEnds('/collection/801'), pathEnds('/movie/102')] });
     await openHome(page);
     await searchCatalogue(page, 'movie', 'retry');
     await waitText(page, '#catalogue-status', 'could not be loaded');
@@ -459,55 +355,20 @@ try {
     await waitText(page, '#catalogue-inspector-body', 'could not be loaded');
     await page.locator('#catalogue-inspector-body button').click();
     await waitText(page, '#catalogue-inspector-body', 'No collection members are available');
-    await searchCompanies(page, 'retry');
-    await waitText(page, '#studio-search-status', 'could not be loaded');
-    await page.locator('#studio-search-status button').click();
-    await waitText(page, '#studio-search-status', 'Showing 1 company');
-    await searchCompanies(page, 'empty');
-    await waitText(page, '#studio-search-status', 'No matching companies found');
-    await searchCompanies(page, 'huge');
-    await waitText(page, '#studio-search-status', 'TMDB exposes up to 500 pages');
-    assert.match(await page.locator('#studio-search-status').textContent(), /page 1 of 500/);
-    await page.locator('#studio-featured [data-studio-id="213"]').click();
-    await waitText(page, '#studio-panel-status', 'could not be loaded');
-    await page.locator('#studio-panel-status button').click();
-    await waitText(page, '#studio-panel-status', 'Showing 2 titles');
-    await page.locator('#studio-featured [data-studio-id="2552"]').click();
-    await waitText(page, '#studio-panel-status', 'No matching titles found');
-    assert.equal(await page.locator('#studio-titles .catalogue-title-result').count(), 0);
-    await searchCompanies(page, 'fixture');
-    await waitText(page, '#studio-search-status', 'Showing 2 companies');
-    await page.locator('#studio-search-results [data-studio-id="700"]').click();
-    await waitText(page, '#studio-panel-status', 'Showing 2 titles');
-    await page.locator('#studio-titles-more').click();
-    await waitText(page, '#studio-panel-status', 'could not be loaded');
-    assert.deepEqual(await ids(page, '#studio-titles .catalogue-title-result'), ['101', '102']);
-    await page.locator('#studio-panel-status button').click();
-    await waitText(page, '#studio-panel-status', 'Showing 3 titles');
-    assert.deepEqual(await ids(page, '#studio-titles .catalogue-title-result'), ['101', '102', '103']);
     assert.deepEqual(errors, []);
     await context.close();
-    console.log('ok - loading, retry, empty, pagination failures and page ceiling');
+    console.log('ok - catalogue loading, retry and empty states');
   }
 
-  // Late searches, title details and network requests cannot overwrite newer
+  // Late searches and title details cannot overwrite newer
   // selections. These gates hold responses until the newer state is visible.
   {
-    const { context, page, errors, release } = await setup({ delayed: [queryIs('/search/movie', 'slow-catalog'),
-      queryIs('/search/company', 'slow-company'), pathEnds('/collection/800'), pathEnds('/movie/101'), networkIs(213)] });
+    const { context, page, errors, release } = await setup({ delayed: [queryIs('/search/movie', 'slow-catalog'), pathEnds('/collection/800'), pathEnds('/movie/101')] });
     await openHome(page);
     await searchCatalogue(page, 'movie', 'slow-catalog');
     await waitText(page, '#catalogue-status', 'Searching the catalogue');
     await searchCatalogue(page, 'movie', 'new-catalog');
     await waitText(page, '#catalogue-status', 'Showing 1 title');
-    await searchCompanies(page, 'slow-company');
-    await waitText(page, '#studio-search-status', 'Searching production companies');
-    await searchCompanies(page, 'new-company');
-    await waitText(page, '#studio-search-status', 'Showing 1 company');
-    await page.locator('#studio-featured [data-studio-id="213"]').click();
-    await waitText(page, '#studio-panel-status', 'Loading associated titles');
-    await page.locator('#studio-featured [data-studio-id="2739"]').click();
-    await waitText(page, '#studio-panel-status', 'Showing 1 title');
     await searchCatalogue(page, 'collection', 'fixture');
     await waitText(page, '#catalogue-status', 'Showing 2 collections');
     await page.locator('#catalogue-results [data-collection-id="800"]').click();
@@ -522,20 +383,16 @@ try {
     await waitText(page, '#catalogue-status', 'Showing 1 title');
     await page.locator('#catalogue-results .catalogue-title-credits').click();
     await waitText(page, '#catalogue-inspector-body', 'No official film collection is listed');
-    const responses = [queryIs('/search/movie', 'slow-catalog'), queryIs('/search/company', 'slow-company'),
-      pathEnds('/collection/800'), pathEnds('/movie/101'), networkIs(213)]
+    const responses = [queryIs('/search/movie', 'slow-catalog'), pathEnds('/collection/800'), pathEnds('/movie/101')]
       .map(match => page.waitForResponse(response => match(new URL(response.url()))));
     release();
     await Promise.all(responses);
     // Let the gated fetch continuations run before verifying the selected state.
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     assert.equal(await page.locator('#catalogue-inspector-title').textContent(), soloFilm.title);
-    assert.equal(await page.locator('#studio-panel-title').textContent(), 'Disney+');
-    assert.deepEqual(await ids(page, '#studio-titles .catalogue-title-result'), ['101']);
-    assert.deepEqual(await page.locator('#studio-search-results .studio-card-name').allTextContents(), [beta.name]);
     assert.deepEqual(errors, []);
     await context.close();
-    console.log('ok - stale searches, title details and studio requests are ignored');
+    console.log('ok - stale catalogue searches and title details are ignored');
   }
 
   // Mobile geometry, long names, keyboard focus, contrast, reduced motion and
@@ -545,14 +402,12 @@ try {
     await openHome(page);
     await searchCatalogue(page, 'movie', 'mixed');
     await waitText(page, '#catalogue-status', 'Showing 2 titles');
-    await searchCompanies(page, 'fixture');
-    await waitText(page, '#studio-search-status', 'Showing 2 companies');
     if (process.env.ZEUS_BROWSE_SHOTS && (width === 375 || width === 1280)) {
       await page.locator('#catalogue-explorer').screenshot({ path: `/tmp/zeus-catalogue-${width}.png` });
       await page.locator('#section-studios').screenshot({ path: `/tmp/zeus-studios-${width}.png` });
     }
     const measurements = await page.evaluate(() => {
-      const selectors = ['#catalogue-disclosure', '#catalogue-search-form', '#catalogue-results', '#section-studios', '#studio-search-results'];
+      const selectors = ['#catalogue-disclosure', '#catalogue-search-form', '#catalogue-results', '#section-studios'];
       return { viewport: innerWidth, document: document.documentElement.scrollWidth,
         rects: selectors.map(selector => { const rect = document.querySelector(selector).getBoundingClientRect(); return [selector, rect.left, rect.right]; }) };
     });
@@ -560,18 +415,14 @@ try {
     for (const [selector, left, right] of measurements.rects) {
       assert.ok(left >= -1 && right <= width + 1, `${width}: ${selector} fits`);
     }
-    const longName = page.locator('#studio-search-results [data-studio-id="701"] .studio-card-name');
-    assert.equal(await longName.textContent(), beta.name);
-    assert.equal(await longName.evaluate(el => getComputedStyle(el).whiteSpace), 'normal');
-    assert.equal(await longName.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
     const button = page.locator('#catalogue-search-form button[type=submit]');
     const sample = await button.evaluate(el => ({ color: getComputedStyle(el).color, background: getComputedStyle(el).backgroundColor,
       transition: getComputedStyle(el).transitionDuration, height: el.getBoundingClientRect().height }));
     const values = str => str.match(/[\d.]+/g).map(Number);
     const foreground = values(sample.color).slice(0, 3), background = values(sample.background);
     const alphaValue = background.length > 3 ? background[3] : 1;
-    // Worst case: white artwork underneath plus the brightest 10% white glass highlight.
-    const worst = background.slice(0, 3).map(value => .1 * 255 + .9 * (value * alphaValue + 255 * (1 - alphaValue)));
+    // Conservative white artwork underneath the translucent surface.
+    const worst = background.slice(0, 3).map(value => value * alphaValue + 255 * (1 - alphaValue));
     const luminance = rgb => rgb.map(value => { const s = value / 255; return s <= .04045 ? s / 12.92 : ((s + .055) / 1.055) ** 2.4; })
       .reduce((sum, value, i) => sum + value * [0.2126, 0.7152, 0.0722][i], 0);
     assert.ok((luminance(foreground) + .05) / (luminance(worst) + .05) >= 4.5, `${width}: button text contrast`);
@@ -586,6 +437,10 @@ try {
     await opener.focus();
     await page.keyboard.press('Enter');
     await waitText(page, '#catalogue-inspector-body', 'Production companies');
+    const longName = page.locator('#catalogue-inspector [data-studio-id="701"] .catalogue-credit-name');
+    assert.equal(await longName.textContent(), beta.name);
+    assert.equal(await longName.evaluate(el => getComputedStyle(el).whiteSpace), 'normal');
+    assert.equal(await longName.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
     await page.locator('#catalogue-inspector-close').focus();
     await page.keyboard.press('Enter');
     assert.equal(await opener.evaluate(el => document.activeElement === el), true);

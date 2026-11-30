@@ -84,10 +84,11 @@
   </script>
   <!-- Subtitle colour + timing preferences (saved locally, applied globally) -->
   <script src="subtitle-prefs.js?v=1.4" defer></script>
-  <link rel="stylesheet" href="zeus-theme.css?v=6">
+  <link rel="stylesheet" href="zeus-theme.css?v=7">
   <link rel="stylesheet" href="collections.css?v=1">
-  <link rel="stylesheet" href="catalog-browse.css?v=1">
-  <script src="zeus-theme.js?v=3"></script>
+  <link rel="stylesheet" href="catalog-browse.css?v=2">
+  <link rel="stylesheet" href="studios.css?v=1">
+  <script src="zeus-theme.js?v=4"></script>
 </head>
 <body>
 
@@ -260,6 +261,43 @@
       </div>
     </section>
 
+    <!-- Studios are the third visible content section, including when Continue Watching is present. -->
+    <section class="content-section studios-section" id="section-studios" aria-labelledby="studios-title">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-heading">
+            <h2 class="section-title" id="studios-title"><span class="title-bar"></span>Studios &amp; Networks</h2>
+          </div>
+          <div class="section-controls">
+            <button class="scroll-btn prev" type="button" data-target="#studio-featured" aria-controls="studio-featured" aria-label="Scroll brands left">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+            </button>
+            <button class="scroll-btn next" type="button" data-target="#studio-featured" aria-controls="studio-featured" aria-label="Scroll brands right">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="studio-rail" id="studio-featured" role="group" aria-label="Studios and networks"></div>
+        <noscript><p class="studio-status">Enable JavaScript to browse studios and networks.</p></noscript>
+        <section class="studio-panel" id="studio-panel" aria-labelledby="studio-panel-title" hidden>
+          <div class="studio-panel-head">
+            <div class="studio-panel-title-wrap">
+              <p class="studio-panel-overline">Productions</p>
+              <h3 id="studio-panel-title" tabindex="-1"></h3>
+            </div>
+            <div class="studio-panel-actions">
+              <label class="studio-filter">Show <select id="studio-media-filter" aria-label="Production type"></select></label>
+              <button class="studio-close" id="studio-panel-close" type="button" aria-label="Close productions">×</button>
+            </div>
+          </div>
+          <p class="studio-panel-note" id="studio-panel-note"></p>
+          <p class="studio-status" id="studio-panel-status" role="status" aria-live="polite"></p>
+          <div class="studio-titles" id="studio-titles" aria-label="Associated productions"></div>
+          <button class="studio-more" id="studio-titles-more" type="button" hidden>Load more</button>
+        </section>
+      </div>
+    </section>
+
     <!-- Compact film shelves reuse the existing movie catalogue. -->
     <section class="content-section film-shelf" aria-labelledby="tonight-picks-title">
       <div class="container">
@@ -426,45 +464,6 @@
       </div>
     </section>
 
-    <!-- Colorful genre cards link to the existing filtered catalogue. -->
-    <section class="content-section genres-section" id="section-genres" aria-labelledby="genres-title" tabindex="-1">
-      <div class="container">
-        <div class="section-header">
-          <div class="section-heading">
-            <h2 class="section-title" id="genres-title"><span class="title-bar"></span>Genres</h2>
-            <p class="section-subtitle">Find something by mood.</p>
-          </div>
-          <div class="section-controls">
-            <button class="scroll-btn prev" type="button" data-target="#genre-row" aria-controls="genre-row" aria-label="Scroll genres left">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
-            </button>
-            <button class="scroll-btn next" type="button" data-target="#genre-row" aria-controls="genre-row" aria-label="Scroll genres right">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
-            </button>
-          </div>
-        </div>
-        <div class="genre-row" id="genre-row" role="group" aria-label="Browse movies by genre">
-          <a class="genre-card genre-card--comedy" data-genre-id="35" href="/discover?genre=35" aria-label="Browse Comedy movies"><span class="genre-name">Comedy</span></a>
-          <a class="genre-card genre-card--action" data-genre-id="28" href="/discover?genre=28" aria-label="Browse Action movies"><span class="genre-name">Action</span></a>
-          <a class="genre-card genre-card--drama" data-genre-id="18" href="/discover?genre=18" aria-label="Browse Drama movies"><span class="genre-name">Drama</span></a>
-          <a class="genre-card genre-card--horror" data-genre-id="27" href="/discover?genre=27" aria-label="Browse Horror movies"><span class="genre-name">Horror</span></a>
-          <a class="genre-card genre-card--romance" data-genre-id="10749" href="/discover?genre=10749" aria-label="Browse Romance movies"><span class="genre-name">Romance</span></a>
-          <a class="genre-card genre-card--adventure" data-genre-id="12" href="/discover?genre=12" aria-label="Browse Adventure movies"><span class="genre-name">Adventure</span></a>
-          <a class="genre-card genre-card--scifi" data-genre-id="878" href="/discover?genre=878" aria-label="Browse Science Fiction movies"><span class="genre-name">Science Fiction</span></a>
-          <a class="genre-card genre-card--thriller" data-genre-id="53" href="/discover?genre=53" aria-label="Browse Thriller movies"><span class="genre-name">Thriller</span></a>
-          <a class="genre-card genre-card--comedy" data-genre-id="16" href="/discover?genre=16" aria-label="Browse Animation movies"><span class="genre-name">Animation</span></a>
-          <a class="genre-card genre-card--action" data-genre-id="80" href="/discover?genre=80" aria-label="Browse Crime movies"><span class="genre-name">Crime</span></a>
-          <a class="genre-card genre-card--drama" data-genre-id="99" href="/discover?genre=99" aria-label="Browse Documentary movies"><span class="genre-name">Documentary</span></a>
-          <a class="genre-card genre-card--horror" data-genre-id="10751" href="/discover?genre=10751" aria-label="Browse Family movies"><span class="genre-name">Family</span></a>
-          <a class="genre-card genre-card--romance" data-genre-id="14" href="/discover?genre=14" aria-label="Browse Fantasy movies"><span class="genre-name">Fantasy</span></a>
-          <a class="genre-card genre-card--adventure" data-genre-id="36" href="/discover?genre=36" aria-label="Browse History movies"><span class="genre-name">History</span></a>
-          <a class="genre-card genre-card--scifi" data-genre-id="10402" href="/discover?genre=10402" aria-label="Browse Music movies"><span class="genre-name">Music</span></a>
-          <a class="genre-card genre-card--thriller" data-genre-id="9648" href="/discover?genre=9648" aria-label="Browse Mystery movies"><span class="genre-name">Mystery</span></a>
-          <a class="genre-card genre-card--comedy" data-genre-id="10752" href="/discover?genre=10752" aria-label="Browse War movies"><span class="genre-name">War</span></a>
-          <a class="genre-card genre-card--action" data-genre-id="37" href="/discover?genre=37" aria-label="Browse Western movies"><span class="genre-name">Western</span></a>
-        </div>
-      </div>
-    </section>
 
     <!-- Official TMDB collections, loaded in a small set of catalogue searches. -->
     <section class="content-section collections-section" id="section-collections" aria-labelledby="collections-title" tabindex="-1">
@@ -475,6 +474,7 @@
             <p class="section-subtitle">Great stories, together.</p>
           </div>
           <div class="section-controls">
+            <a class="see-all" href="collections.html">See More <span aria-hidden="true">→</span></a>
             <button class="scroll-btn prev" type="button" data-target="#collections-row" aria-controls="collections-row" aria-label="Scroll collections left">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
             </button>
@@ -491,7 +491,7 @@
         <div class="collection-panel" id="collection-panel" aria-labelledby="collection-panel-title" hidden>
           <div class="collection-panel-header">
             <div>
-              <p class="collection-panel-kicker">Explore the collection</p>
+              <p class="collection-panel-kicker">Selected collection</p>
               <h3 id="collection-panel-title"></h3>
             </div>
             <button class="collection-close" id="collection-close" type="button">Close</button>
@@ -545,47 +545,6 @@
       </div>
     </section>
 
-    <!-- Network and production-company metadata is separate from franchise collections. -->
-    <section class="content-section studios-section" id="section-studios" aria-labelledby="studios-title">
-      <div class="container">
-        <div class="section-header">
-          <div class="section-heading">
-            <h2 class="section-title" id="studios-title"><span class="title-bar"></span>Studios &amp; Networks</h2>
-            <p class="section-subtitle">Explore source-listed productions, separate from franchise collections.</p>
-          </div>
-        </div>
-        <p class="catalogue-note">Featured TV networks</p>
-        <div class="studio-grid" id="studio-featured" aria-label="Featured TV networks"></div>
-        <form class="catalogue-form studio-search" id="studio-search-form" role="search">
-          <label class="catalogue-query">Find a production company
-            <input id="studio-query" name="query" type="search" maxlength="160" autocomplete="off" placeholder="Company name">
-          </label>
-          <button class="catalogue-button" type="submit">Search companies</button>
-        </form>
-        <p class="catalogue-note">TMDB searches companies, not networks. Find other networks in a TV series’ credits above. Country codes and TMDB IDs distinguish similar company names. A network lists TV series; a company can list films and series. These are credits, not streaming availability.</p>
-        <p class="catalogue-status" id="studio-search-status" role="status" aria-live="polite"></p>
-        <div class="studio-grid" id="studio-search-results"></div>
-        <button class="catalogue-button catalogue-more" id="studio-search-more" type="button" hidden>Load more companies</button>
-        <section class="catalogue-inspector studio-panel" id="studio-panel" aria-labelledby="studio-panel-title" hidden>
-          <div class="catalogue-panel-heading">
-            <div>
-              <p class="catalogue-eyebrow" id="studio-panel-kind"></p>
-              <h3 id="studio-panel-title" tabindex="-1"></h3>
-            </div>
-            <button class="catalogue-button" id="studio-panel-close" type="button">Close</button>
-          </div>
-          <p class="catalogue-note" id="studio-panel-note"></p>
-          <label class="catalogue-filter">Show
-            <select id="studio-media-filter"></select>
-          </label>
-          <p class="catalogue-status" id="studio-panel-status" role="status" aria-live="polite"></p>
-          <div class="catalogue-results catalogue-title-results" id="studio-titles"></div>
-          <button class="catalogue-button catalogue-more" id="studio-titles-more" type="button" hidden>Load more titles</button>
-        </section>
-        <p class="catalogue-note catalogue-coverage">Coverage follows TMDB’s available credits and searchable pages (up to 500 pages per query); it is not a complete worldwide catalogue. ZEUS’s standard adult-content filter applies.</p>
-      </div>
-    </section>
-
     <!-- Existing film results are mixed into one unlabelled-by-genre shelf. -->
     <section class="content-section film-shelf" aria-labelledby="more-films-title">
       <div class="container">
@@ -604,6 +563,46 @@
           </div>
         </div>
         <div class="movies-row" id="more-films-row"></div>
+      </div>
+    </section>
+
+    <!-- Colorful genre cards link to the existing filtered catalogue. -->
+    <section class="content-section genres-section" id="section-genres" aria-labelledby="genres-title" tabindex="-1">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-heading">
+            <h2 class="section-title" id="genres-title"><span class="title-bar"></span>Genres</h2>
+            <p class="section-subtitle">Find something by mood.</p>
+          </div>
+          <div class="section-controls">
+            <button class="scroll-btn prev" type="button" data-target="#genre-row" aria-controls="genre-row" aria-label="Scroll genres left">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+            </button>
+            <button class="scroll-btn next" type="button" data-target="#genre-row" aria-controls="genre-row" aria-label="Scroll genres right">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="genre-row" id="genre-row" role="group" aria-label="Browse movies by genre">
+          <a class="genre-card genre-card--comedy" data-genre-id="35" href="/discover?genre=35" aria-label="Browse Comedy movies"><span class="genre-name">Comedy</span></a>
+          <a class="genre-card genre-card--action" data-genre-id="28" href="/discover?genre=28" aria-label="Browse Action movies"><span class="genre-name">Action</span></a>
+          <a class="genre-card genre-card--drama" data-genre-id="18" href="/discover?genre=18" aria-label="Browse Drama movies"><span class="genre-name">Drama</span></a>
+          <a class="genre-card genre-card--horror" data-genre-id="27" href="/discover?genre=27" aria-label="Browse Horror movies"><span class="genre-name">Horror</span></a>
+          <a class="genre-card genre-card--romance" data-genre-id="10749" href="/discover?genre=10749" aria-label="Browse Romance movies"><span class="genre-name">Romance</span></a>
+          <a class="genre-card genre-card--adventure" data-genre-id="12" href="/discover?genre=12" aria-label="Browse Adventure movies"><span class="genre-name">Adventure</span></a>
+          <a class="genre-card genre-card--scifi" data-genre-id="878" href="/discover?genre=878" aria-label="Browse Science Fiction movies"><span class="genre-name">Science Fiction</span></a>
+          <a class="genre-card genre-card--thriller" data-genre-id="53" href="/discover?genre=53" aria-label="Browse Thriller movies"><span class="genre-name">Thriller</span></a>
+          <a class="genre-card genre-card--comedy" data-genre-id="16" href="/discover?genre=16" aria-label="Browse Animation movies"><span class="genre-name">Animation</span></a>
+          <a class="genre-card genre-card--action" data-genre-id="80" href="/discover?genre=80" aria-label="Browse Crime movies"><span class="genre-name">Crime</span></a>
+          <a class="genre-card genre-card--drama" data-genre-id="99" href="/discover?genre=99" aria-label="Browse Documentary movies"><span class="genre-name">Documentary</span></a>
+          <a class="genre-card genre-card--horror" data-genre-id="10751" href="/discover?genre=10751" aria-label="Browse Family movies"><span class="genre-name">Family</span></a>
+          <a class="genre-card genre-card--romance" data-genre-id="14" href="/discover?genre=14" aria-label="Browse Fantasy movies"><span class="genre-name">Fantasy</span></a>
+          <a class="genre-card genre-card--adventure" data-genre-id="36" href="/discover?genre=36" aria-label="Browse History movies"><span class="genre-name">History</span></a>
+          <a class="genre-card genre-card--scifi" data-genre-id="10402" href="/discover?genre=10402" aria-label="Browse Music movies"><span class="genre-name">Music</span></a>
+          <a class="genre-card genre-card--thriller" data-genre-id="9648" href="/discover?genre=9648" aria-label="Browse Mystery movies"><span class="genre-name">Mystery</span></a>
+          <a class="genre-card genre-card--comedy" data-genre-id="10752" href="/discover?genre=10752" aria-label="Browse War movies"><span class="genre-name">War</span></a>
+          <a class="genre-card genre-card--action" data-genre-id="37" href="/discover?genre=37" aria-label="Browse Western movies"><span class="genre-name">Western</span></a>
+        </div>
       </div>
     </section>
 
@@ -709,12 +708,13 @@
   <script src="continue-watching.js?v=1.3"></script>
   <script src="genre-cards.js?v=1"></script>
   <script src="collections.js?v=1"></script>
-  <script src="catalog-browse.js?v=1"></script>
+  <script src="studios.js?v=1"></script>
+  <script src="catalog-browse.js?v=2"></script>
   <script src="index.js?v=2.16"></script>
   <script src="auth.js?v=3.1"></script>
   <script src="library.js?v=3.1"></script>
   <script src="header-autohide.js?v=2.3"></script>
-  <script src="zeus-modals.js?v=1.3"></script>
+  <script src="zeus-modals.js?v=1.4"></script>
   <!-- Adsterra Social Bar + Popunder (end of body: ads never block first paint) -->
   <script src="https://pl31074978.profitableratecpmnetwork.com/5b/7f/22/5b7f22ede7d8a6ba8985f7ae6f0fee5d.js"></script>
   <script src="https://pl31074980.profitableratecpmnetwork.com/53/a6/6e/53a66e7f76455d567a95800c6705deda.js"></script>

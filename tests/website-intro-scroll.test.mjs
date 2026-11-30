@@ -182,7 +182,7 @@ test('all intro pages perform the same fail-open check before the body', () => {
       assert.equal(document.documentElement.classList.contains('no-page-loader'), shouldSkip, file);
     }
   }
-  assert.equal(count, 15);
+  assert.equal(count, 16);
 });
 
 test('the generic splash is released immediately and never holds content', () => {

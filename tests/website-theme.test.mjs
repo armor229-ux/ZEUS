@@ -76,7 +76,7 @@ test('only enumerated settings and validated hex colours reach the document', ()
     glass: 'solid', logo: 'monochrome', reduceMotion: true }));
   env.listeners.get('storage')({ key: 'zeus_settings' });
   assert.equal(env.attributes.get('data-accent'), 'emerald');
-  assert.equal(env.attributes.get('data-theme'), 'amoled');
+  assert.equal(env.attributes.get('data-theme'), 'dark', 'legacy AMOLED resolves to Dark without rewriting storage');
   assert.equal(env.attributes.get('data-ambient'), 'off');
   assert.equal(env.attributes.get('data-ambient-tint'), 'blue');
   assert.equal(env.attributes.get('data-glass'), 'solid');
@@ -84,7 +84,8 @@ test('only enumerated settings and validated hex colours reach the document', ()
   assert.equal(env.attributes.get('data-reduce-motion'), '1');
   assert.equal(env.properties.get('--zeus-logo-mark'), '#d6d3dc');
   assert.equal(env.events.at(-1).type, 'zeus-theme-change');
-  env.window.ZeusTheme.apply({ reduceMotion: false });
+  env.window.ZeusTheme.apply({ theme: 'bright', reduceMotion: false });
+  assert.equal(env.attributes.get('data-theme'), 'bright');
   assert.equal(env.attributes.has('data-reduce-motion'), false);
 });
 
@@ -105,6 +106,20 @@ test('custom palette values remain legible even over the lightest supported glas
     assert.ok(contrast(c.button, env.properties.get('--zeus-on-button')) >= 6, `${surface} ${selected}: button`);
     assert.ok(contrast(c.primary, env.properties.get('--zeus-on-accent')) >= 4.5, `${surface} ${selected}: navigation`);
     assert.deepEqual(plain(theme.normalize(value)), plain(value), 'normalization is stable on reload');
+  }
+});
+
+test('Dark and Bright glass text remains readable on the clearest glass over white artwork', () => {
+  const env = boot(null), theme = env.window.ZeusTheme;
+  const colors = ['#000000', '#ffffff', '#ff0000', '#00ff00', '#0000ff', '#777777', '#f4b54a', '#258ab7'];
+  for (const mode of ['dark', 'bright']) for (const surface of colors) for (const selected of colors) {
+    theme.apply({ theme: mode, glass: 'clear', colors: { surface, text: selected, muted: selected } });
+    const glass = '#' + env.properties.get('--zeus-glass-rgb').split(', ').map(n => Number(n).toString(16).padStart(2, '0')).join('');
+    const background = overWhite(glass, .32); // Clear is 68% opaque.
+    for (const name of ['--zeus-glass-text', '--zeus-glass-muted']) {
+      const ratio = contrast(env.properties.get(name), background);
+      assert.ok(ratio >= 4.5, `${mode} ${surface} ${selected} ${name}: ${ratio}`);
+    }
   }
 });
 
@@ -137,14 +152,13 @@ test('custom controls, reset and in-memory fallback preserve non-appearance sett
 });
 
 test('every shipped HTML route loads a versioned local theme before body content', () => {
-  const pages = ['account.html', 'anime.html', 'browse.html', 'dmca.html', 'genre.html', 'index.html',
+  const pages = ['account.html', 'anime.html', 'browse.html', 'collections.html', 'dmca.html', 'genre.html', 'index.html',
     'login.html', 'movie.html', 'party.html', 'privacy.html', 'search.html', 'settings.html',
     'terms.html', 'tv.html', 'watch.html', 'watchlist.html'];
   for (const name of pages) {
     const page = read(name), end = page.indexOf('</head>');
-    // The separate Watch Party header is unchanged and keeps its cache key.
-    const stylesheet = name === 'party.html' ? 'zeus-theme.css?v=4' : 'zeus-theme.css?v=6';
-    for (const asset of [stylesheet, 'zeus-theme.js?v=3']) {
+    // The shared appearance also powers Settings on the separate party page.
+    for (const asset of ['zeus-theme.css?v=7', 'zeus-theme.js?v=4']) {
       assert.ok(page.indexOf(asset) >= 0 && page.indexOf(asset) < end, name + ': ' + asset);
     }
     assert.ok(page.includes('logo.svg?v=2'), name + ': versioned official logo');

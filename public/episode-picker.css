@@ -1,0 +1,91 @@
+/* The listbox is a progressive enhancement of the existing native select.
+   Its controls must stack above the independently composited video iframe. */
+.episode-controls { position: relative; }
+.episode-controls.episode-menu-open { z-index: 10000; }
+.episode-picker { position: relative; min-width: 0; max-width: min(330px, calc(100vw - 32px)); }
+.episode-picker [hidden] { display: none !important; }
+.episode-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: min(280px, calc(100vw - 32px));
+  min-height: 44px;
+  padding: 9px 13px;
+  border: 1px solid var(--zeus-glass-border);
+  border-radius: 12px;
+  background: var(--zeus-glass);
+  color: var(--zeus-glass-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-backdrop-filter: blur(var(--zeus-glass-blur));
+  backdrop-filter: blur(var(--zeus-glass-blur));
+  box-shadow: inset 0 1px rgba(255,255,255,.08), 0 4px 12px rgba(0,0,0,.15);
+}
+.episode-trigger:disabled { cursor: not-allowed; }
+.episode-trigger-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.episode-trigger svg { width: 16px; height: 16px; flex: none; }
+.episode-trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
+.episode-trigger:focus-visible, .episode-listbox:focus-visible { outline: 2px solid var(--zeus-accent); outline-offset: 3px; }
+.episode-listbox {
+  position: absolute;
+  z-index: 80;
+  top: calc(100% + 7px);
+  left: 0;
+  width: 100%;
+  max-height: min(288px, 45vh);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  border: 1px solid var(--zeus-glass-border);
+  border-radius: 13px;
+  background: var(--zeus-glass);
+  color: var(--zeus-glass-text);
+  -webkit-backdrop-filter: blur(var(--zeus-glass-blur));
+  backdrop-filter: blur(var(--zeus-glass-blur));
+  box-shadow: 0 14px 32px rgba(0,0,0,.35), inset 0 1px rgba(255,255,255,.08);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--zeus-border-rgb), .4) transparent;
+  -webkit-overflow-scrolling: touch;
+}
+.episode-picker--up .episode-listbox { top: auto; bottom: calc(100% + 7px); }
+.episode-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 42px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  color: var(--zeus-glass-text);
+  font-size: 13px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+/* A darkened row improves (rather than reduces) text contrast over light
+   video. The inset outline keeps the active row visible over dark video. */
+.episode-option.is-active { background: rgba(0, 0, 0, .22); box-shadow: inset 0 0 0 1px var(--zeus-glass-text); }
+.episode-option[aria-selected="true"] { font-weight: 700; }
+.episode-option[aria-disabled="true"] { color: var(--zeus-glass-muted); cursor: not-allowed; }
+.episode-check { flex: none; color: var(--zeus-glass-text); font-weight: 700; }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .episode-trigger, .episode-listbox { background: var(--zeus-glass-solid); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .episode-trigger, .episode-listbox { background: var(--zeus-glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (max-width: 480px) {
+  .episode-picker, .episode-trigger { width: min(100%, 260px); }
+}
+
+/* Respect the existing video-performance mode: never blur the live iframe. */
+html.zeus-clean .episode-trigger, html.zeus-clean .episode-listbox,
+html.zeus-clean .episode-controls .season-select, html.zeus-clean .episode-controls .ep-nav-btn {
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}

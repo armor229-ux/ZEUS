@@ -48,8 +48,8 @@
   <script>try{var __zs=JSON.parse(localStorage.getItem('zeus_settings')||'{}');if(__zs.theme&&__zs.theme!=='dark')document.documentElement.dataset.theme=__zs.theme;if(__zs.accent&&__zs.accent!=='gold')document.documentElement.dataset.accent=__zs.accent;if(__zs.reduceMotion)document.documentElement.dataset.reduceMotion='1';if(__zs.subtitleSize)document.documentElement.style.setProperty('--zeus-sub-size',__zs.subtitleSize/100);var __zc=localStorage.getItem('zeus_sub_color');if(__zc)document.documentElement.style.setProperty('--zeus-sub-color',__zc);}catch(e){}</script>
   <!-- Subtitle colour + timing preferences (saved locally, applied globally) -->
   <script src="subtitle-prefs.js?v=1.4" defer></script>
-  <link rel="stylesheet" href="zeus-theme.css?v=6">
-  <script src="zeus-theme.js?v=3"></script>
+  <link rel="stylesheet" href="zeus-theme.css?v=7">
+  <script src="zeus-theme.js?v=4"></script>
 </head>
 <body>
 
@@ -185,7 +185,7 @@
                 <span class="settings-row-hint">Prefer lower bitrates on metered connections</span>
               </div>
               <label class="zeus-switch">
-                <input type="checkbox" data-setting="dataSaver">
+                <input type="checkbox" data-setting="dataSaver" aria-label="Data saver">
                 <span class="zeus-switch-track" aria-hidden="true"></span>
               </label>
             </div>
@@ -196,7 +196,7 @@
                 <span class="settings-row-hint">Also drives the player's AutoNext switch</span>
               </div>
               <label class="zeus-switch">
-                <input type="checkbox" data-setting="autoplayNext">
+                <input type="checkbox" data-setting="autoplayNext" aria-label="Autoplay next episode">
                 <span class="zeus-switch-track" aria-hidden="true"></span>
               </label>
             </div>
@@ -207,7 +207,7 @@
                 <span class="settings-row-hint">Play trailers when browsing details</span>
               </div>
               <label class="zeus-switch">
-                <input type="checkbox" data-setting="autoplayTrailers">
+                <input type="checkbox" data-setting="autoplayTrailers" aria-label="Autoplay trailers">
                 <span class="zeus-switch-track" aria-hidden="true"></span>
               </label>
             </div>
@@ -244,7 +244,7 @@
                 <span class="settings-row-hint">Show captions when available</span>
               </div>
               <label class="zeus-switch">
-                <input type="checkbox" data-setting="subtitles">
+                <input type="checkbox" data-setting="subtitles" aria-label="Subtitles">
                 <span class="zeus-switch-track" aria-hidden="true"></span>
               </label>
             </div>
@@ -357,7 +357,7 @@
                 <span class="settings-row-hint">Never dub, regardless of language</span>
               </div>
               <label class="zeus-switch">
-                <input type="checkbox" data-setting="originalAudio">
+                <input type="checkbox" data-setting="originalAudio" aria-label="Always original audio">
                 <span class="zeus-switch-track" aria-hidden="true"></span>
               </label>
             </div>
@@ -382,8 +382,7 @@
               </div>
               <div class="zeus-segment" role="radiogroup" aria-label="Theme" data-setting="theme">
                 <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
-                <label><input type="radio" name="theme" value="dim"><span>Dim</span></label>
-                <label><input type="radio" name="theme" value="amoled"><span>AMOLED</span></label>
+                <label><input type="radio" name="theme" value="bright"><span>Bright</span></label>
               </div>
             </div>
 
@@ -461,7 +460,7 @@
                 <span class="settings-row-hint">Minimise animations site-wide</span>
               </div>
               <label class="zeus-switch">
-                <input type="checkbox" data-setting="reduceMotion">
+                <input type="checkbox" data-setting="reduceMotion" aria-label="Reduce motion">
                 <span class="zeus-switch-track" aria-hidden="true"></span>
               </label>
             </div>
@@ -486,7 +485,7 @@
                 <span class="settings-row-hint">Shows you follow get new episodes</span>
               </div>
               <label class="zeus-switch">
-                <input type="checkbox" data-setting="notifyNewEpisodes">
+                <input type="checkbox" data-setting="notifyNewEpisodes" aria-label="New episode alerts">
                 <span class="zeus-switch-track" aria-hidden="true"></span>
               </label>
             </div>
@@ -497,7 +496,7 @@
                 <span class="settings-row-hint">Nudges for titles saved a while ago</span>
               </div>
               <label class="zeus-switch">
-                <input type="checkbox" data-setting="notifyWatchlist">
+                <input type="checkbox" data-setting="notifyWatchlist" aria-label="Watchlist reminders">
                 <span class="zeus-switch-track" aria-hidden="true"></span>
               </label>
             </div>
@@ -508,7 +507,7 @@
                 <span class="settings-row-hint">Friends starting a synced room</span>
               </div>
               <label class="zeus-switch">
-                <input type="checkbox" data-setting="notifyParty">
+                <input type="checkbox" data-setting="notifyParty" aria-label="Watch Party invites">
                 <span class="zeus-switch-track" aria-hidden="true"></span>
               </label>
             </div>
@@ -533,7 +532,7 @@
                 <span class="settings-row-hint">Share your display name on Party invites</span>
               </div>
               <label class="zeus-switch">
-                <input type="checkbox" data-setting="publicProfile">
+                <input type="checkbox" data-setting="publicProfile" aria-label="Public profile">
                 <span class="zeus-switch-track" aria-hidden="true"></span>
               </label>
             </div>
@@ -544,7 +543,7 @@
                 <span class="settings-row-hint">Show "Continue watching" hints</span>
               </div>
               <label class="zeus-switch">
-                <input type="checkbox" data-setting="historyVisible">
+                <input type="checkbox" data-setting="historyVisible" aria-label="Watch history visible">
                 <span class="zeus-switch-track" aria-hidden="true"></span>
               </label>
             </div>
@@ -662,6 +661,6 @@
   <script src="auth.js?v=3.1"></script>
   <script src="settings.js?v=1.3"></script>
   <script src="header-autohide.js?v=2.3"></script>
-  <script src="zeus-modals.js?v=1.3"></script>
+  <script src="zeus-modals.js?v=1.4"></script>
 </body>
 </html>
