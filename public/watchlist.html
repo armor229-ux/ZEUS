@@ -62,7 +62,7 @@
   </script>
   <!-- Subtitle colour + timing preferences (saved locally, applied globally) -->
   <script src="subtitle-prefs.js?v=1.4" defer></script>
-  <link rel="stylesheet" href="zeus-theme.css?v=4">
+  <link rel="stylesheet" href="zeus-theme.css?v=5">
   <script src="zeus-theme.js?v=3"></script>
 </head>
 <body>
@@ -108,11 +108,12 @@
     </a>
 
     <nav class="zeus-navpill zeus-glass" aria-label="Main navigation">
-      <a href="/" class="zeus-nav-item">Home</a>
-      <a href="/#section-genres" class="zeus-nav-item">Genres</a>
-      <a href="/anime" class="zeus-nav-item">Anime</a>
-      <a href="/discover" class="zeus-nav-item">Discover</a>
-      <a href="watchlist.html" class="zeus-nav-item active">Library</a>
+      <a href="/" class="zeus-nav-item" data-nav-icon="home" title="Home">Home</a>
+      <a href="/#section-genres" class="zeus-nav-item" data-nav-icon="genres">Genres</a>
+      <a href="/#section-collections" class="zeus-nav-item" data-nav-icon="collections">Collections</a>
+      <a href="/anime" class="zeus-nav-item" data-nav-icon="anime" title="Anime">Anime</a>
+      <a href="/discover" class="zeus-nav-item" data-nav-icon="discover" title="Discover">Discover</a>
+      <a href="watchlist.html" class="zeus-nav-item active" data-nav-icon="library" title="Library">Library</a>
       <a href="search.html" class="zeus-nav-item zeus-nav-search" aria-label="Search">
         <svg class="zeus-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="11" cy="11" r="7"></circle>
@@ -244,7 +245,7 @@
   <script src="watchlist.js?v=2.7"></script>
   <script src="auth.js?v=3.1"></script>
   <script src="library.js?v=3.1"></script>
-  <script src="header-autohide.js?v=2.2"></script>
+  <script src="header-autohide.js?v=2.3"></script>
   <script src="zeus-modals.js?v=1.3"></script>
   <!-- Adsterra Social Bar + Popunder (end of body: ads never block first paint) -->
   <script src="https://pl31074978.profitableratecpmnetwork.com/5b/7f/22/5b7f22ede7d8a6ba8985f7ae6f0fee5d.js"></script>

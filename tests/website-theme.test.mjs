@@ -136,13 +136,15 @@ test('custom controls, reset and in-memory fallback preserve non-appearance sett
   assert.equal(theme.read().accent, 'gold', 'cross-tab update supersedes an unsaved preview');
 });
 
-test('every shipped HTML route loads the same versioned local theme before body content', () => {
+test('every shipped HTML route loads a versioned local theme before body content', () => {
   const pages = ['account.html', 'anime.html', 'browse.html', 'dmca.html', 'genre.html', 'index.html',
     'login.html', 'movie.html', 'party.html', 'privacy.html', 'search.html', 'settings.html',
     'terms.html', 'tv.html', 'watch.html', 'watchlist.html'];
   for (const name of pages) {
     const page = read(name), end = page.indexOf('</head>');
-    for (const asset of ['zeus-theme.css?v=4', 'zeus-theme.js?v=3']) {
+    // The separate Watch Party header is unchanged and keeps its cache key.
+    const stylesheet = name === 'party.html' ? 'zeus-theme.css?v=4' : 'zeus-theme.css?v=5';
+    for (const asset of [stylesheet, 'zeus-theme.js?v=3']) {
       assert.ok(page.indexOf(asset) >= 0 && page.indexOf(asset) < end, name + ': ' + asset);
     }
     assert.ok(page.includes('logo.svg?v=2'), name + ': versioned official logo');

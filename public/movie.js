@@ -1,20 +1,19 @@
 /* ============================================================
-   ZEUS - movie.js
-   Movie details page: reads ?id= from the URL, renders the
-   backdrop banner, poster, meta, overview, facts, cast and
-   similar movies. Includes full error handling and retry.
+   ZEUS movie detail page. The primary player, watchlist, cast and
+   shared catalog helpers stay on their existing code paths.
    ============================================================ */
 
 'use strict';
 
+let movieLoadGeneration = 0;
+
 document.addEventListener('DOMContentLoaded', () => {
   initCommonUI();
+  initMovieDetailRails();
 
   const id = getUrlParam('id');
   if (!id || !/^\d+$/.test(id)) {
     showInvalidState($('#detail-container'), 'Missing or invalid movie ID. Please open this page from a valid movie link.');
-    const skeletonEl = $('#detail-skeleton');
-    if (skeletonEl) skeletonEl.remove();
     return;
   }
   loadMovie(id);
@@ -22,179 +21,235 @@ document.addEventListener('DOMContentLoaded', () => {
 
 async function loadMovie(id) {
   const container = $('#detail-container');
-  const skeleton = $('#detail-skeleton');
-
-  // Show skeleton while loading
-  if (container && !skeleton) {
+  if (!container) return;
+  const generation = ++movieLoadGeneration;
+  if (!$('#detail-skeleton')) {
     container.innerHTML = `
-      <div class="skeleton-detail" id="detail-skeleton">
-        <div><div class="sk-poster shimmer"></div></div>
-        <div>
-          <div class="sk-line-lg shimmer" style="width: 65%;"></div>
-          <div class="skeleton-line w-50 shimmer" style="margin-bottom: 22px;"></div>
-          <div class="skeleton-line w-80 shimmer" style="margin-bottom: 10px;"></div>
-          <div class="skeleton-line w-80 shimmer" style="margin-bottom: 10px;"></div>
-          <div class="skeleton-line w-60 shimmer" style="margin-bottom: 24px;"></div>
-          <div class="skeleton-line w-80 shimmer" style="height: 44px; border-radius: 10px;"></div>
-        </div>
+      <div class="movie-skeleton" id="detail-skeleton" role="status" aria-label="Loading movie details">
+        <div class="movie-skeleton-kicker shimmer"></div>
+        <div class="movie-skeleton-title shimmer"></div>
+        <div class="movie-skeleton-line shimmer"></div>
+        <div class="movie-skeleton-line shimmer"></div>
+        <div class="movie-skeleton-actions shimmer"></div>
       </div>`;
   }
+  const castSection = $('#cast-section');
+  const relatedSection = $('#similar-section');
+  if (castSection) castSection.hidden = true;
+  if (relatedSection) relatedSection.hidden = true;
 
   try {
-    const movie = await getMovieDetails(id);
-    renderMovieDetails(movie);
+    // Append recommendations to the selected movie's own details in a single
+    // request. The shared getMovieDetails used by playback remains unchanged.
+    const movie = await fetchFromTMDB(`/movie/${id}`, { append_to_response: 'credits,recommendations' });
+    if (generation !== movieLoadGeneration) return;
+    renderMovieDetails(movie, id);
     renderCast(movie.credits ? movie.credits.cast : []);
-    renderSimilar(movie.similar ? movie.similar.results : []);
+    loadRelatedMovies(movie, id, generation);
   } catch (error) {
-    if (container) {
-      showErrorState(container, error.message, () => loadMovie(id), 'page');
-    }
+    if (generation !== movieLoadGeneration) return;
+    showErrorState(container, error.message, () => loadMovie(id), 'page');
   }
 }
 
-/* ============================================================
-   RENDER: MAIN DETAILS
-   ============================================================ */
-function renderMovieDetails(movie) {
+function renderMovieDetails(movie, requestedId) {
   const container = $('#detail-container');
   if (!container) return;
+  const originalTitle = typeof movie.original_title === 'string' ? movie.original_title.trim() : '';
+  const title = (typeof movie.title === 'string' && movie.title.trim()) || originalTitle || 'Untitled';
+  const year = typeof movie.release_date === 'string' && /^\d{4}/.test(movie.release_date)
+    ? movie.release_date.slice(0, 4) : '';
+  const runtime = Number(movie.runtime) > 0 ? formatRuntime(Number(movie.runtime)) : '';
+  const ratingValue = Number(movie.vote_average);
+  const rating = Number.isFinite(ratingValue) && ratingValue > 0 ? ratingValue.toFixed(1) : '';
+  const votes = Number(movie.vote_count) > 0 ? formatCompactNumber(Number(movie.vote_count)) : '';
+  const genres = (Array.isArray(movie.genres) ? movie.genres : [])
+    .filter((genre) => genre && typeof genre.name === 'string' && genre.name.trim())
+    .slice(0, 3).map((genre) => genre.name.trim());
+  const directors = (movie.credits && Array.isArray(movie.credits.crew) ? movie.credits.crew : [])
+    .filter((person) => person && person.job === 'Director' && typeof person.name === 'string' && person.name.trim())
+    .map((person) => person.name.trim())
+    .filter((name, index, names) => names.indexOf(name) === index);
+  const studios = (Array.isArray(movie.production_companies) ? movie.production_companies : [])
+    .filter((company) => company && typeof company.name === 'string' && company.name.trim())
+    .slice(0, 2).map((company) => company.name.trim());
+  const yearSuffix = year ? ` (${year})` : '';
 
-  const year = getMediaYear(movie);
-  const rating = movie.vote_average ? movie.vote_average.toFixed(1) : 'N/A';
-  const ratingClass = movie.vote_average >= 7.5 ? 'green' : '';
-
-  // SEO + Open Graph
   updateMetaTags({
-    title: `${movie.title} (${year}) - Watch Online Free | ZEUS`,
-    description: movie.overview
-      ? movie.overview.slice(0, 155)
-      : `Watch ${movie.title} (${year}) online free in HD on ZEUS.`,
+    title: `${title}${yearSuffix} - Watch Online Free | ZEUS`,
+    description: movie.overview ? movie.overview.slice(0, 155) : `Watch ${title}${yearSuffix} online on ZEUS.`,
     image: movie.backdrop_path ? IMAGE_BASE_URL + BACKDROP_SIZE + movie.backdrop_path : undefined
   });
 
-  // Backdrop
   const backdrop = $('#detail-backdrop');
   if (backdrop) {
-    backdrop.src = imageUrl(movie.backdrop_path, BACKDROP_SIZE, FALLBACK_STILL);
-    backdrop.alt = `${movie.title || 'Movie'} backdrop`;
-    backdrop.onerror = () => handleImageError(backdrop);
-    backdrop.dataset.fallback = 'still';
+    const artwork = movie.backdrop_path || movie.poster_path;
+    backdrop.hidden = !artwork;
+    if (artwork) {
+      backdrop.onerror = () => { backdrop.hidden = true; };
+      backdrop.src = imageUrl(artwork, movie.backdrop_path ? BACKDROP_SIZE : POSTER_SIZE, FALLBACK_STILL);
+    }
   }
+  if (typeof ambientBackdrop !== 'undefined' && ambientBackdrop.el) ambientBackdrop.setBase(movie);
 
-  // Ambient lighting: the whole page glows with this movie's colours
-  if (typeof ambientBackdrop !== 'undefined' && ambientBackdrop.el) {
-    ambientBackdrop.setBase(movie);
-  }
+  // Only metadata supplied for this movie is displayed; zero / absent values
+  // do not become invented ratings, dates, financial figures or studios.
+  const facts = [];
+  if (movie.release_date) facts.push({ label: 'Release date', value: formatDate(movie.release_date) });
+  if (runtime) facts.push({ label: 'Runtime', value: runtime });
+  if (movie.original_language) facts.push({ label: 'Original language', value: getLanguageName(movie.original_language) });
+  if (typeof movie.status === 'string' && movie.status.trim()) facts.push({ label: 'Status', value: movie.status.trim() });
+  if (Number(movie.budget) > 0) facts.push({ label: 'Budget', value: formatMoney(Number(movie.budget)) });
+  if (Number(movie.revenue) > 0) facts.push({ label: 'Revenue', value: formatMoney(Number(movie.revenue)) });
+  if (studios.length) facts.push({ label: 'Production', value: studios.join(', ') });
 
-  const facts = [
-    { label: 'Status', value: movie.status || 'N/A' },
-    { label: 'Release Date', value: formatDate(movie.release_date) },
-    { label: 'Runtime', value: formatRuntime(movie.runtime) },
-    { label: 'Budget', value: formatMoney(movie.budget) },
-    { label: 'Revenue', value: formatMoney(movie.revenue) },
-    { label: 'Language', value: getLanguageName(movie.original_language) }
-  ];
-
+  const movieId = /^\d+$/.test(String(movie.id)) ? String(movie.id) : String(requestedId);
   container.innerHTML = `
-    <div class="detail-poster fade-in-up">
-      <img src="${imageUrl(movie.poster_path, POSTER_SIZE)}"
-           alt="${escapeHtml(movie.title || 'Movie')} poster"
-           loading="lazy"
-           decoding="async"
-           fetchpriority="low"
-           data-fallback="poster"
-           onerror="handleImageError(this)">
-      <span class="quality-badge">HD</span>
-    </div>
-
-    <div class="detail-info fade-in-up">
-      <h1 class="detail-title">${escapeHtml(movie.title || 'Untitled')}</h1>
-      ${movie.original_title && movie.original_title !== movie.title
-        ? `<p class="original-title">Original title: ${escapeHtml(movie.original_title)}</p>` : ''}
-      ${movie.tagline ? `<p class="tagline">"${escapeHtml(movie.tagline)}"</p>` : ''}
-
-      <div class="detail-meta">
-        <span class="rating-circle" title="TMDB user score">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
-            <path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/>
-          </svg>
-          <span class="score ${ratingClass}">${rating}</span>
-          <span class="votes">${formatCompactNumber(movie.vote_count)} votes</span>
-        </span>
-        <span class="meta-chip">
-          <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 10.4 4.2 2.5-.8 1.3L11 13V7h2v5.4z"/></svg>
-          ${formatRuntime(movie.runtime)}
-        </span>
-        <span class="meta-chip">
-          <svg viewBox="0 0 24 24"><path d="M9 11H7v9h2v-9zm4-7h-2v16h2V4zm4 4h-2v12h2V8z"/></svg>
-          ${formatDate(movie.release_date)}
-        </span>
+    <div class="movie-hero-copy fade-in-up">
+      <p class="movie-kicker"><span class="movie-kicker-line"></span>ZEUS <span aria-hidden="true">/</span> MOVIE</p>
+      <h1 class="detail-title">${escapeHtml(title)}</h1>
+      ${originalTitle && originalTitle !== title ? `<p class="movie-original-title">Original title: ${escapeHtml(originalTitle)}</p>` : ''}
+      ${movie.tagline ? `<p class="movie-tagline">${escapeHtml(movie.tagline)}</p>` : ''}
+      ${genres.length ? `<p class="movie-genres">${genres.map(escapeHtml).join('<span aria-hidden="true"> · </span>')}</p>` : ''}
+      <div class="detail-meta" aria-label="Movie information">
+        ${rating ? `<span class="movie-score" aria-label="TMDB rating ${rating} out of 10${votes ? `, ${votes} votes` : ''}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+          <span>TMDB</span><strong>${rating}</strong>${votes ? `<span class="movie-votes">${escapeHtml(votes)} votes</span>` : ''}
+        </span>` : ''}
+        ${year ? `<span class="movie-meta-value">${escapeHtml(year)}</span>` : ''}
+        ${runtime ? `<span class="movie-meta-value">${escapeHtml(runtime)}</span>` : ''}
       </div>
-
-      <h2 class="detail-overview-label"><span class="title-bar"></span>Overview</h2>
-      <p class="detail-overview">${escapeHtml(movie.overview || 'No overview available for this movie yet.')}</p>
-
+      ${directors.length ? `<p class="movie-director"><span>${directors.length === 1 ? 'Director' : 'Directors'}</span> ${directors.map(escapeHtml).join(', ')}</p>` : ''}
+      <div class="movie-synopsis">
+        <h2>Overview</h2>
+        <p class="detail-overview">${escapeHtml(movie.overview || 'No overview is available for this movie yet.')}</p>
+      </div>
       <div class="detail-actions">
-        <a class="btn btn-primary btn-watchnow" href="watch.html?id=${movie.id}&type=movie">
-          <svg class="btn-watchnow-bolt" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4.5 13.5h5.2L8.6 22l8.9-11.8h-5.4L13 2z"/></svg>
-          Watch Now
+        <a class="btn btn-primary btn-watchnow movie-play" href="watch.html?id=${movieId}&amp;type=movie">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+          Play
         </a>
         ${typeof createWatchlistDetailButton === 'function' ? createWatchlistDetailButton(movie) : ''}
-        <a class="btn btn-glass" href="javascript:history.back()">
-          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
-          Go Back
+        <a class="btn btn-glass movie-back" id="movie-back" href="/">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg>
+          Back
         </a>
       </div>
-
-      <div class="detail-facts">
-        ${facts.map((fact) => `
-          <div class="fact-item">
-            <span class="fact-label">${fact.label}</span>
-            <span class="fact-value">${escapeHtml(String(fact.value))}</span>
-          </div>`).join('')}
-      </div>
     </div>
+    ${facts.length ? `<aside class="movie-facts" aria-labelledby="movie-facts-title">
+      <div class="movie-facts-heading"><span class="movie-facts-mark" aria-hidden="true"></span><h2 id="movie-facts-title">Film details</h2></div>
+      <dl>${facts.map((fact) => `<div class="movie-fact"><dt>${escapeHtml(fact.label)}</dt><dd>${escapeHtml(String(fact.value))}</dd></div>`).join('')}</dl>
+    </aside>` : ''}
   `;
+
+  const back = $('#movie-back');
+  if (back) back.addEventListener('click', (event) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (window.history.length > 1) {
+      event.preventDefault();
+      window.history.back();
+    }
+  });
 }
 
-/* ============================================================
-   RENDER: CAST
-   ============================================================ */
 function renderCast(cast) {
   const section = $('#cast-section');
   const row = $('#cast-row');
   if (!section || !row) return;
-
-  const members = (cast || []).slice(0, CONFIG.castCount);
-  if (!members.length) {
-    section.hidden = true;
-    return;
-  }
-
-  section.hidden = false;
-  row.innerHTML = '';
+  const members = (Array.isArray(cast) ? cast : []).slice(0, CONFIG.castCount);
+  section.hidden = !members.length;
+  row.replaceChildren();
+  if (!members.length) return;
   const fragment = document.createDocumentFragment();
   members.forEach((person) => fragment.appendChild(createCastCard(person)));
   row.appendChild(fragment);
+  row.dispatchEvent(new Event('zeus-row-content'));
 }
 
-/* ============================================================
-   RENDER: SIMILAR MOVIES
-   ============================================================ */
-function renderSimilar(results) {
-  const section = $('#similar-section');
-  const grid = $('#similar-grid');
-  if (!section || !grid) return;
-
-  const items = (results || []).filter((item) => item.poster_path).slice(0, CONFIG.similarCount);
-  if (!items.length) {
-    section.hidden = true;
-    return;
+/* Never substitute trending or genre-only results. Official collection parts
+   win when available; otherwise use recommendations for this exact movie. */
+async function loadRelatedMovies(movie, requestedId, generation) {
+  let collectionParts = [];
+  const collection = movie && movie.belongs_to_collection;
+  const collectionId = Number(collection && collection.id);
+  if (Number.isSafeInteger(collectionId) && collectionId > 0) {
+    let timeout;
+    try {
+      const data = await Promise.race([
+        fetchFromTMDB(`/collection/${collectionId}`),
+        new Promise((resolve, reject) => { timeout = setTimeout(() => reject(new Error('Collection timed out')), 6000); })
+      ]);
+      collectionParts = Array.isArray(data && data.parts) ? data.parts : [];
+    } catch (error) { /* recommendations remain a safe title-specific fallback */ }
+    finally { clearTimeout(timeout); }
   }
+  if (generation !== movieLoadGeneration) return;
 
+  const excluded = new Set([String(requestedId), String(movie.id)]);
+  const official = uniqueRelatedMovies(collectionParts, excluded).sort((a, b) =>
+    String(a.release_date || '9999').localeCompare(String(b.release_date || '9999')));
+  const recommendations = uniqueRelatedMovies(movie.recommendations && movie.recommendations.results, excluded);
+  const items = (official.length ? official : recommendations).slice(0, CONFIG.similarCount);
+  const source = official.length
+    ? (collection && collection.name ? `From ${collection.name}` : 'From the same collection')
+    : 'Recommended for this movie';
+  renderMoreLikeThis(items, source);
+}
+
+function uniqueRelatedMovies(results, excluded) {
+  const seen = new Set();
+  return (Array.isArray(results) ? results : []).filter((item) => {
+    const id = Number(item && item.id);
+    if (!Number.isSafeInteger(id) || id <= 0 || excluded.has(String(id)) || seen.has(id) ||
+        item.adult === true || item.media_type === 'tv' || item.media_type === 'person') return false;
+    seen.add(id);
+    return true;
+  });
+}
+
+function renderMoreLikeThis(items, source) {
+  const section = $('#similar-section');
+  const row = $('#similar-grid');
+  const label = $('#related-source');
+  if (!section || !row || !label) return;
   section.hidden = false;
-  grid.innerHTML = '';
-  const fragment = document.createDocumentFragment();
-  items.forEach((item) => fragment.appendChild(createMovieCard(item)));
-  grid.appendChild(fragment);
+  row.replaceChildren();
+  label.textContent = items.length ? source : 'No related movies are available right now.';
+  if (items.length) {
+    const fragment = document.createDocumentFragment();
+    items.forEach((item) => fragment.appendChild(createMovieCard({ ...item, media_type: 'movie' }, { wide: true })));
+    row.appendChild(fragment);
+  }
+  row.dispatchEvent(new Event('zeus-row-content'));
+}
+
+function initMovieDetailRails() {
+  $$('[data-detail-scroll]').forEach((button) => {
+    const row = $(button.dataset.detailScroll);
+    if (!row) return;
+    const update = () => {
+      const max = Math.max(0, row.scrollWidth - row.clientWidth);
+      button.disabled = button.classList.contains('prev') ? row.scrollLeft <= 4 : row.scrollLeft >= max - 4;
+    };
+    button.addEventListener('click', () => {
+      const reduceMotion = document.documentElement.hasAttribute('data-reduce-motion') ||
+        (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      row.scrollBy({ left: row.clientWidth * 0.8 * (button.classList.contains('next') ? 1 : -1),
+        behavior: reduceMotion ? 'auto' : 'smooth' });
+    });
+    row.addEventListener('scroll', update, { passive: true });
+    row.addEventListener('zeus-row-content', () => requestAnimationFrame(update));
+    window.addEventListener('resize', update, { passive: true });
+    update();
+  });
+  const related = $('#similar-grid');
+  if (related) related.addEventListener('focusin', (event) => {
+    const card = event.target.closest('.movie-card');
+    if (!card || !related.contains(card)) return;
+    const rail = related.getBoundingClientRect();
+    const box = card.getBoundingClientRect();
+    if (box.left < rail.left + 10 || box.right > rail.right - 10) {
+      related.scrollBy({ left: box.left - rail.left - 10, behavior: 'auto' });
+    }
+  });
 }

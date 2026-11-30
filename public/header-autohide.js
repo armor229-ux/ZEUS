@@ -91,7 +91,8 @@
     items.forEach(function (other) {
       other.classList.toggle('active', other === item);
       if (other.tagName === 'A') {
-        if (other === item) other.setAttribute('aria-current', other.hash === '#section-genres' ? 'location' : 'page');
+        if (other === item) other.setAttribute('aria-current',
+          other.hash === '#section-genres' || other.hash === '#section-collections' ? 'location' : 'page');
         else other.removeAttribute('aria-current');
       }
     });
@@ -100,12 +101,13 @@
   var initiallyActive = active();
   if (initiallyActive && initiallyActive.tagName === 'A') initiallyActive.setAttribute('aria-current', 'page');
   place(initiallyActive, true);
-  // A same-page fragment is a location, not a separate page. Keep the
+  // Same-page fragments are locations, not separate pages. Keep the
   // indicator accurate for direct links and browser back/forward as well.
-  var genresHere = pill.querySelector('a[href="#section-genres"]');
+  var homeLocations = Array.prototype.slice.call(pill.querySelectorAll('a[href="#section-genres"], a[href="#section-collections"]'));
   function syncHomeLocation() {
-    if (!genresHere) return;
-    if (window.location.hash === '#section-genres') activate(genresHere, true);
+    if (!homeLocations.length) return;
+    var selected = homeLocations.find(function (item) { return item.hash === window.location.hash; });
+    if (selected) activate(selected, true);
     else if (initiallyActive) activate(initiallyActive, true);
   }
   syncHomeLocation();

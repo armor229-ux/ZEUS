@@ -513,3 +513,79 @@ html[data-reduce-motion="1"] .brand-logo-wrap::before,
 html[data-reduce-motion="1"]::view-transition-group(root),
 html[data-reduce-motion="1"]::view-transition-old(root),
 html[data-reduce-motion="1"]::view-transition-new(root) { animation: none !important; }
+
+/* Main navigation: Lucide icons and clear, restrained glass. */
+/* The static pages reuse the SVG artwork from the installed lucide-react icon
+   library, without loading an additional script or changing the wordmark. */
+.zeus-navpill [data-nav-icon] { gap: 6px; }
+.zeus-navpill [data-nav-icon]::before {
+  content: ""; width: 14px; height: 14px; flex: none; background: currentColor;
+  -webkit-mask: var(--zeus-nav-icon) center / contain no-repeat;
+  mask: var(--zeus-nav-icon) center / contain no-repeat;
+}
+.zeus-navpill [data-nav-icon="home"] { --zeus-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20aria-hidden%3D%22true%22%3E%3Cpath%20d%3D%22M15%2021v-8a1%201%200%200%200-1-1h-4a1%201%200%200%200-1%201v8%22%3E%3C%2Fpath%3E%3Cpath%20d%3D%22M3%2010a2%202%200%200%201%20.709-1.528l7-5.999a2%202%200%200%201%202.582%200l7%205.999A2%202%200%200%201%2021%2010v9a2%202%200%200%201-2%202H5a2%202%200%200%201-2-2z%22%3E%3C%2Fpath%3E%3C%2Fsvg%3E"); }
+.zeus-navpill [data-nav-icon="genres"] { --zeus-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20aria-hidden%3D%22true%22%3E%3Cpath%20d%3D%22m15%205%206.3%206.3a2.4%202.4%200%200%201%200%203.4L17%2019%22%3E%3C%2Fpath%3E%3Cpath%20d%3D%22M9.586%205.586A2%202%200%200%200%208.172%205H3a1%201%200%200%200-1%201v5.172a2%202%200%200%200%20.586%201.414L8.29%2018.29a2.426%202.426%200%200%200%203.42%200l3.58-3.58a2.426%202.426%200%200%200%200-3.42z%22%3E%3C%2Fpath%3E%3Ccircle%20cx%3D%226.5%22%20cy%3D%229.5%22%20r%3D%22.5%22%20fill%3D%22black%22%3E%3C%2Fcircle%3E%3C%2Fsvg%3E"); }
+.zeus-navpill [data-nav-icon="collections"] { --zeus-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20aria-hidden%3D%22true%22%3E%3Cpath%20d%3D%22M12.83%202.18a2%202%200%200%200-1.66%200L2.6%206.08a1%201%200%200%200%200%201.83l8.58%203.91a2%202%200%200%200%201.66%200l8.58-3.9a1%201%200%200%200%200-1.83z%22%3E%3C%2Fpath%3E%3Cpath%20d%3D%22M2%2012a1%201%200%200%200%20.58.91l8.6%203.91a2%202%200%200%200%201.65%200l8.58-3.9A1%201%200%200%200%2022%2012%22%3E%3C%2Fpath%3E%3Cpath%20d%3D%22M2%2017a1%201%200%200%200%20.58.91l8.6%203.91a2%202%200%200%200%201.65%200l8.58-3.9A1%201%200%200%200%2022%2017%22%3E%3C%2Fpath%3E%3C%2Fsvg%3E"); }
+.zeus-navpill [data-nav-icon="anime"] { --zeus-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20aria-hidden%3D%22true%22%3E%3Cpath%20d%3D%22M9.937%2015.5A2%202%200%200%200%208.5%2014.063l-6.135-1.582a.5.5%200%200%201%200-.962L8.5%209.936A2%202%200%200%200%209.937%208.5l1.582-6.135a.5.5%200%200%201%20.963%200L14.063%208.5A2%202%200%200%200%2015.5%209.937l6.135%201.581a.5.5%200%200%201%200%20.964L15.5%2014.063a2%202%200%200%200-1.437%201.437l-1.582%206.135a.5.5%200%200%201-.963%200z%22%3E%3C%2Fpath%3E%3Cpath%20d%3D%22M20%203v4%22%3E%3C%2Fpath%3E%3Cpath%20d%3D%22M22%205h-4%22%3E%3C%2Fpath%3E%3Cpath%20d%3D%22M4%2017v2%22%3E%3C%2Fpath%3E%3Cpath%20d%3D%22M5%2018H3%22%3E%3C%2Fpath%3E%3C%2Fsvg%3E"); }
+.zeus-navpill [data-nav-icon="discover"] { --zeus-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20aria-hidden%3D%22true%22%3E%3Cpath%20d%3D%22m16.24%207.76-1.804%205.411a2%202%200%200%201-1.265%201.265L7.76%2016.24l1.804-5.411a2%202%200%200%201%201.265-1.265z%22%3E%3C%2Fpath%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%2210%22%3E%3C%2Fcircle%3E%3C%2Fsvg%3E"); }
+.zeus-navpill [data-nav-icon="library"] { --zeus-nav-icon: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20aria-hidden%3D%22true%22%3E%3Cpath%20d%3D%22m19%2021-7-4-7%204V5a2%202%200%200%201%202-2h10a2%202%200%200%201%202%202v16z%22%3E%3C%2Fpath%3E%3C%2Fsvg%3E"); }
+
+/* The navigation is translucent rather than cloudy. Solid preference and
+   the fast-scroll performance fallback continue to win when selected. */
+html:not([data-glass="solid"]) body:not([data-scroll-fast="1"]) .zeus-topbar .zeus-glass {
+  background: linear-gradient(180deg, rgba(23, 21, 31, .80), rgba(10, 10, 16, .78));
+  border-color: rgba(255, 255, 255, .22);
+  -webkit-backdrop-filter: blur(11px) saturate(1.15);
+  backdrop-filter: blur(11px) saturate(1.15);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .24), inset 0 1px rgba(255, 255, 255, .12);
+}
+.zeus-navpill .zeus-nav-item:not(.active), .zeus-topbar .zeus-action-btn { text-shadow: 0 1px 3px rgba(0, 0, 0, .72); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html:not([data-glass="solid"]) body:not([data-scroll-fast="1"]) .zeus-topbar .zeus-glass { background: var(--zeus-glass-solid); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  html:not([data-glass="solid"]) body:not([data-scroll-fast="1"]) .zeus-topbar .zeus-glass { background: var(--zeus-glass-solid); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+/* Decorative icons yield to readable labels as the navigation gets tighter. */
+@media (max-width: 1200px) {
+  .zeus-navpill [data-nav-icon]::before { display: none; }
+  .zeus-navpill [data-nav-icon] { gap: 0; }
+}
+@media (min-width: 901px) and (max-width: 1100px) {
+  .zeus-navpill { top: calc(var(--zeus-safe-top, 0px) + 60px) !important; left: 50% !important; width: max-content; max-width: calc(100vw - 20px) !important; }
+  .zeus-navpill .zeus-nav-item { padding-inline: 11px; }
+  .browse-page { padding-top: max(calc(var(--nav-height) + var(--banner-height) + 56px), calc(var(--zeus-safe-top, 0px) + 128px)); }
+  .search-page { padding-top: max(calc(var(--nav-height) + var(--banner-height) + 64px), calc(var(--zeus-safe-top, 0px) + 128px)); }
+  .legal-page { padding-top: max(calc(var(--nav-height) + var(--banner-height) + 72px), calc(var(--zeus-safe-top, 0px) + 128px)); }
+  .watch-page { padding-top: max(calc(var(--nav-height) + var(--banner-height) + 40px), calc(var(--zeus-safe-top, 0px) + 128px)); }
+  .settings-page { padding-top: max(calc(var(--nav-height) + var(--banner-height) + 48px), calc(var(--zeus-safe-top, 0px) + 128px)); }
+}
+@media (max-width: 500px) {
+  .zeus-navpill .zeus-nav-item { padding-inline: 4px; }
+}
+@media (max-width: 400px) {
+  .zeus-navpill .zeus-nav-item { padding-inline: 3px; font-size: 10.5px; letter-spacing: -.1px; }
+  .zeus-navpill .zeus-nav-search { min-width: 34px; }
+  .zeus-nav-search-label { display: none; }
+}
+/* On the narrowest phones retain the two section labels and use recognisable
+   Lucide icons for the other destinations. Their text remains accessible. */
+@media (max-width: 340px) {
+  .zeus-navpill [data-nav-icon="home"], .zeus-navpill [data-nav-icon="anime"],
+  .zeus-navpill [data-nav-icon="discover"], .zeus-navpill [data-nav-icon="library"] {
+    flex: 0 0 30px;
+    width: 30px;
+    padding-inline: 0;
+    font-size: 0;
+  }
+  .zeus-navpill [data-nav-icon="home"]::before, .zeus-navpill [data-nav-icon="anime"]::before,
+  .zeus-navpill [data-nav-icon="discover"]::before, .zeus-navpill [data-nav-icon="library"]::before { display: block; }
+  .zeus-navpill .zeus-nav-search { min-width: 30px; }
+}
+@media (max-width: 310px) {
+  .zeus-navpill .zeus-nav-item:not([data-nav-icon="home"]):not([data-nav-icon="anime"]):not([data-nav-icon="discover"]):not([data-nav-icon="library"]) { padding-inline: 2px; font-size: 10px; }
+}
+#section-collections { scroll-margin-top: calc(var(--zeus-safe-top, 0px) + 76px); }
+@media (max-width: 1100px) {
+  #section-genres, #section-collections { scroll-margin-top: calc(var(--zeus-safe-top, 0px) + 124px); }
+}

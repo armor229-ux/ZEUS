@@ -96,8 +96,9 @@ try {
   {
     const { context, page } = await setup({ javascript: false, width: 375 });
     await page.goto(base + '/');
-    assert.equal(await page.locator('noscript').count(), 1);
+    assert.equal(await page.locator('noscript').count(), 2);
     assert.equal(await page.locator('noscript .hero-title').isVisible(), true);
+    assert.equal(await page.locator('noscript .collections-noscript').count(), 1);
     assert.equal(await page.locator('#hero-skeleton').isVisible(), false);
     assert.equal(await page.locator('#genre-jump, nav a[href="/genre"]').count(), 0);
     assert.equal(await page.locator('#genre-row .genre-card').count(), 18, 'genre links survive without JavaScript');
@@ -562,7 +563,7 @@ try {
     await page.waitForSelector('#more-films-row .movie-card');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, width + ': homepage fits');
     const items = await page.locator('.zeus-navpill .zeus-nav-item:visible').all();
-    assert.equal(items.length, 6);
+    assert.equal(items.length, 7);
     await items[0].focus();
     for (let index = 0; index < items.length; index++) {
       if (index) await page.keyboard.press('Tab');

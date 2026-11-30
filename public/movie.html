@@ -62,7 +62,8 @@
   </script>
   <!-- Subtitle colour + timing preferences (saved locally, applied globally) -->
   <script src="subtitle-prefs.js?v=1.4" defer></script>
-  <link rel="stylesheet" href="zeus-theme.css?v=4">
+  <link rel="stylesheet" href="zeus-theme.css?v=5">
+  <link rel="stylesheet" href="movie-detail.css?v=1">
   <script src="zeus-theme.js?v=3"></script>
 </head>
 <body>
@@ -108,11 +109,12 @@
     </a>
 
     <nav class="zeus-navpill zeus-glass" aria-label="Main navigation">
-      <a href="/" class="zeus-nav-item">Home</a>
-      <a href="/#section-genres" class="zeus-nav-item">Genres</a>
-      <a href="/anime" class="zeus-nav-item">Anime</a>
-      <a href="/discover" class="zeus-nav-item">Discover</a>
-      <a href="watchlist.html" class="zeus-nav-item">Library</a>
+      <a href="/" class="zeus-nav-item" data-nav-icon="home" title="Home">Home</a>
+      <a href="/#section-genres" class="zeus-nav-item" data-nav-icon="genres">Genres</a>
+      <a href="/#section-collections" class="zeus-nav-item" data-nav-icon="collections">Collections</a>
+      <a href="/anime" class="zeus-nav-item" data-nav-icon="anime" title="Anime">Anime</a>
+      <a href="/discover" class="zeus-nav-item" data-nav-icon="discover" title="Discover">Discover</a>
+      <a href="watchlist.html" class="zeus-nav-item" data-nav-icon="library" title="Library">Library</a>
       <a href="search.html" class="zeus-nav-item zeus-nav-search" aria-label="Search">
         <svg class="zeus-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="11" cy="11" r="7"></circle>
@@ -141,49 +143,52 @@
   </div>
 
   <!-- ==================== MOVIE DETAILS ==================== -->
-  <main class="detail-page" id="detail-page" tabindex="-1">
-
-    <div class="detail-backdrop-wrap">
-      <img class="detail-backdrop" id="detail-backdrop" alt="" loading="lazy" decoding="async" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Crect width='10' height='10' fill='%23101018'/%3E%3C/svg%3E">
-    </div>
-
-    <div class="container" id="detail-container">
-      <!-- Loading skeleton (replaced by movie.js) -->
-      <div class="skeleton-detail" id="detail-skeleton">
-        <div>
-          <div class="sk-poster shimmer"></div>
-        </div>
-        <div>
-          <div class="sk-line-lg shimmer" style="width: 65%;"></div>
-          <div class="skeleton-line w-50 shimmer" style="margin-bottom: 22px;"></div>
-          <div class="skeleton-line w-80 shimmer" style="margin-bottom: 10px;"></div>
-          <div class="skeleton-line w-80 shimmer" style="margin-bottom: 10px;"></div>
-          <div class="skeleton-line w-60 shimmer" style="margin-bottom: 24px;"></div>
-          <div class="skeleton-line w-80 shimmer" style="height: 44px; border-radius: 10px;"></div>
+  <main class="detail-page movie-detail-page" id="detail-page" tabindex="-1">
+    <section class="movie-hero" aria-label="Movie details">
+      <div class="detail-backdrop-wrap" aria-hidden="true">
+        <img class="detail-backdrop" id="detail-backdrop" alt="" loading="eager" fetchpriority="high" decoding="async" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Crect width='10' height='10' fill='%23101018'/%3E%3C/svg%3E">
+      </div>
+      <div class="container movie-hero-inner" id="detail-container">
+        <div class="movie-skeleton" id="detail-skeleton" role="status" aria-label="Loading movie details">
+          <div class="movie-skeleton-kicker shimmer"></div>
+          <div class="movie-skeleton-title shimmer"></div>
+          <div class="movie-skeleton-line shimmer"></div>
+          <div class="movie-skeleton-line shimmer"></div>
+          <div class="movie-skeleton-actions shimmer"></div>
         </div>
       </div>
-    </div>
+    </section>
 
-    <!-- Cast -->
-    <section class="content-section" id="cast-section" hidden>
+    <!-- The existing cast data stays intact. -->
+    <section class="content-section movie-cast-section" id="cast-section" aria-labelledby="cast-title" hidden>
       <div class="container">
         <div class="section-header">
-          <h2 class="section-title"><span class="title-bar"></span>Top Cast</h2>
+          <h2 class="section-title" id="cast-title"><span class="title-bar"></span>Cast</h2>
+          <div class="section-controls">
+            <button class="scroll-btn prev" type="button" data-detail-scroll="#cast-row" aria-controls="cast-row" aria-label="Scroll cast left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
+            <button class="scroll-btn next" type="button" data-detail-scroll="#cast-row" aria-controls="cast-row" aria-label="Scroll cast right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
+          </div>
         </div>
         <div class="cast-row" id="cast-row"></div>
       </div>
     </section>
 
-    <!-- Similar Movies -->
-    <section class="content-section" id="similar-section" hidden>
+    <!-- Only official collection members or title-specific recommendations. -->
+    <section class="content-section movie-related-section" id="similar-section" aria-labelledby="related-title" hidden>
       <div class="container">
         <div class="section-header">
-          <h2 class="section-title"><span class="title-bar"></span>Similar Movies</h2>
+          <div>
+            <h2 class="section-title" id="related-title"><span class="title-bar"></span>More Like This</h2>
+            <p class="movie-related-source" id="related-source"></p>
+          </div>
+          <div class="section-controls">
+            <button class="scroll-btn prev" type="button" data-detail-scroll="#similar-grid" aria-controls="similar-grid" aria-label="Scroll related movies left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
+            <button class="scroll-btn next" type="button" data-detail-scroll="#similar-grid" aria-controls="similar-grid" aria-label="Scroll related movies right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
+          </div>
         </div>
-        <div class="movies-grid" id="similar-grid"></div>
+        <div class="movies-row movies-row--wide movie-related-row" id="similar-grid"></div>
       </div>
     </section>
-
   </main>
 
   <!-- ==================== FOOTER ==================== -->
@@ -268,10 +273,10 @@
   <script src="config.js?v=2.9"></script>
   <script src="api.js?v=2.20"></script>
   <script src="watchlist.js?v=2.7"></script>
-  <script src="movie.js?v=2.11"></script>
+  <script src="movie.js?v=2.12"></script>
   <script src="auth.js?v=3.1"></script>
   <script src="library.js?v=3.1"></script>
-  <script src="header-autohide.js?v=2.2"></script>
+  <script src="header-autohide.js?v=2.3"></script>
   <script src="zeus-modals.js?v=1.3"></script>
   <!-- Adsterra Social Bar + Popunder (end of body: ads never block first paint) -->
   <script src="https://pl31074978.profitableratecpmnetwork.com/5b/7f/22/5b7f22ede7d8a6ba8985f7ae6f0fee5d.js"></script>
