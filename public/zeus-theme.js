@@ -5,7 +5,7 @@
   var key = 'zeus_settings';
   var choices = {
     accent: ['violet', 'gold', 'crimson', 'emerald', 'custom'],
-    theme: ['dark', 'dim', 'amoled'],
+    theme: ['dark', 'bright'],
     ambient: ['off', 'subtle', 'medium'],
     ambientTint: ['accent', 'violet', 'blue', 'rose', 'custom'],
     glass: ['soft', 'clear', 'solid'],
@@ -75,6 +75,15 @@
   function safeSurface(color) {
     return toward(color, '#000000', function (candidate) { return contrast(candidate, '#ffffff') >= 10.5; });
   }
+  // Bright lifts the same tinted glass, while preserving the saved custom
+  // surface. Clamp only the rendered surface so opaque text stays legible
+  // even when a translucent control overlays bright artwork.
+  function glassSurface(color, theme) {
+    var chosen = theme === 'bright' ? mix(color, '#4b495a', 0.55) : color;
+    return toward(chosen, '#000000', function (candidate) {
+      return contrast(mix(candidate, '#ffffff', 0.32), '#ffffff') >= 4.9;
+    });
+  }
   function safeButton(color) {
     var dark = '#17141e', light = '#ffffff';
     if (Math.max(contrast(color, dark), contrast(color, light)) >= 6) return color;
@@ -101,8 +110,8 @@
       colors[name] = validHex(incoming[name], fallback);
     });
     colors.surface = safeSurface(colors.surface);
-    // Clear glass is at least 82% opaque. Testing it over white artwork is a
-    // conservative bound for text on every supported surface/blur setting.
+    // Preserve the existing palette contract for the underlying solid surface.
+    // Actual translucent glass receives a separate contrast-safe rendering below.
     var lightestGlass = mix(colors.surface, '#ffffff', 0.18);
     colors.primary = readableOn(colors.primary, lightestGlass, 4.6);
     colors.secondary = readableOn(colors.secondary, lightestGlass, 4.6);
@@ -131,6 +140,10 @@
     var value = normalize(settings);
     var root = document.documentElement;
     var colors = value.colors;
+    var glass = glassSurface(colors.surface, value.theme);
+    // Clear is the least opaque choice (68%); use white artwork as the
+    // conservative backdrop without changing the saved custom colours.
+    var lightestGlass = mix(glass, '#ffffff', 0.32);
     current = value;
     root.setAttribute('data-accent', value.accent);
     root.setAttribute('data-theme', value.theme);
@@ -152,6 +165,9 @@
       '--zeus-ambient-rgb': channels(ambientColor(value)).join(', '),
       '--zeus-surface': colors.surface,
       '--zeus-surface-rgb': channels(colors.surface).join(', '),
+      '--zeus-glass-rgb': channels(glass).join(', '),
+      '--zeus-glass-text': readableOn(colors.text, lightestGlass, 4.6),
+      '--zeus-glass-muted': readableOn(colors.muted, lightestGlass, 4.6),
       '--zeus-text': colors.text,
       '--zeus-muted': colors.muted,
       '--zeus-border-rgb': channels(colors.border).join(', '),

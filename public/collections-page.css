@@ -1,0 +1,35 @@
+/* The page reuses the unchanged homepage collection renderer and data. */
+.collections-page { min-height: 65vh; padding-bottom: 64px; }
+.collections-page-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 14px; }
+.collections-back {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 8px 12px;
+  border: 1px solid var(--zeus-glass-border); border-radius: 10px;
+  background: var(--zeus-glass); color: var(--zeus-glass-text); font-size: 12px; font-weight: 650; text-decoration: none;
+}
+.collections-back:focus-visible { outline: 2px solid var(--zeus-accent); outline-offset: 3px; }
+.collections-grid {
+  grid-auto-flow: row;
+  grid-auto-columns: auto;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  overflow: visible;
+  gap: 14px;
+  padding: 8px 4px 16px;
+}
+.collections-grid .collections-status { grid-column: 1 / -1; min-width: 0; }
+.collections-page .collection-panel { background: var(--zeus-glass); border-color: var(--zeus-glass-border); -webkit-backdrop-filter: blur(var(--zeus-glass-blur)); backdrop-filter: blur(var(--zeus-glass-blur)); }
+.collections-page .collection-panel-header h2 { margin: 5px 0 0; color: var(--zeus-glass-text); font-size: clamp(18px, 2vw, 24px); line-height: 1.2; }
+.collections-page .collection-panel-header h2:focus { outline: none; }
+.collections-page .collection-movie-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(175px, 220px); gap: 12px; overflow-x: auto; padding: 12px 8px 24px; scroll-padding-inline: 8px; }
+.collections-page .collection-movie-row > .movie-card { width: 100%; min-width: 0; }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .collections-page .collection-panel, .collections-back { background: var(--zeus-glass-solid); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .collections-page .collection-panel, .collections-back { background: var(--zeus-glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (max-width: 900px) { .collections-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+  .collections-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .collections-page .collection-movie-row { grid-auto-columns: minmax(150px, 190px); }
+}
+@media (max-width: 330px) { .collections-grid { grid-template-columns: 1fr; } }

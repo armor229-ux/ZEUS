@@ -15,7 +15,7 @@
        subtitleSize: 75..175      // percent, live preview + saved,
        audioLanguage: 'original' | ...,
        originalAudio: bool,
-       theme: 'dark' | 'dim' | 'amoled',   // applied live via <html data-theme>
+       theme: 'dark' | 'bright',   // applied live via <html data-theme>
        accent: 'gold' | 'crimson' | 'emerald' | 'violet',
        reduceMotion: bool,        // applied live via <html data-reduce-motion>
        notifyNewEpisodes: bool,

@@ -525,25 +525,6 @@
    <html> when the user picks a non-default option.
    ============================================================ */
 
-/* Dim theme: same gradient, dialed down */
-html[data-theme="dim"] .zeus-bg-blur {
-  filter: blur(32px) saturate(1.15) contrast(1.05) brightness(0.7);
-}
-
-/* AMOLED: near-pure black with a faint hint of the gradient */
-html[data-theme="amoled"] {
-  --glass-bg: rgba(8, 8, 10, 0.78);
-  --glass-bg-strong: rgba(8, 8, 10, 0.92);
-}
-
-html[data-theme="amoled"] body {
-  background: #000;
-}
-
-html[data-theme="amoled"] .zeus-bg-blur {
-  opacity: 0.18;
-}
-
 /* The shared theme sheet provides all accent tokens on every route. */
 html[data-accent] {
   --accent-primary: var(--zeus-accent);

@@ -6,57 +6,22 @@
 (function () {
   'use strict';
 
-  // A small, separately maintained network index: exact IDs, full names and
-  // logo paths from TMDB /network details. TMDB has no general network-search
-  // endpoint; other networks are reached through a selected TV title's credits.
-  const featuredNetworks = [
-    { id: 213, name: 'Netflix', logo_path: '/wwemzKWzjKYJFfCeiB57q3r4Bcm.png' },
-    { id: 2739, name: 'Disney+', logo_path: '/1edZOYAfoyZyZ3rklNSiUpXX30Q.png' },
-    { id: 1024, name: 'Prime Video', logo_path: '/w7HfLNm9CWwRmAMU58udl2L7We7.png' },
-    { id: 2552, name: 'Apple TV', logo_path: '/bngHRFi794mnMq34gfVcm9nDxN1.png' },
-    { id: 3186, name: 'HBO Max', logo_path: '/nmU0UMDJB3dRRQSTUqawzF2Od1a.png' },
-    { id: 4330, name: 'Paramount+', logo_path: '/fi83B1oztoS47xxcemFdPMhIzK.png' },
-    { id: 453, name: 'Hulu', logo_path: '/pqUTCleNUiTLAVlelGxUgWn1ELh.png' }
-  ];
-  // Cards use neutral edges: source logos retain their original colours, but
-  // TMDB does not supply verified brand-colour specifications.
   const pageLimit = 500; // TMDB's public search/discover page ceiling.
   const partBatchSize = 20;
   const byId = (id) => document.getElementById(id);
   let catalogueState = null;
-  let companyState = null;
-  let studioState = null;
   let inspectorGeneration = 0;
   let inspectorOpener = null;
-  let studioOpener = null;
-  let selectedStudioCard = null;
 
   document.addEventListener('DOMContentLoaded', () => {
-    const featured = byId('studio-featured');
-    if (!featured || !byId('catalogue-search-form')) return;
+    if (!byId('catalogue-search-form')) return;
     const note = byId('catalogue-js-note');
     if (note) note.hidden = true;
-
-    // Names and logos above are already source metadata: no initial API
-    // request per card, or title/network detail prefetch, is necessary.
-    const cards = document.createDocumentFragment();
-    featuredNetworks.forEach((network) => cards.appendChild(makeStudioCard(network, 'network')));
-    featured.appendChild(cards);
-
     byId('catalogue-search-form').addEventListener('submit', startCatalogueSearch);
     byId('catalogue-more').addEventListener('click', () => {
       if (catalogueState) loadCataloguePage(catalogueState, catalogueState.page + 1);
     });
     byId('catalogue-inspector-close').addEventListener('click', closeInspector);
-    byId('studio-search-form').addEventListener('submit', startCompanySearch);
-    byId('studio-search-more').addEventListener('click', () => {
-      if (companyState) loadCompanyPage(companyState, companyState.page + 1);
-    });
-    byId('studio-media-filter').addEventListener('change', startStudioTitles);
-    byId('studio-titles-more').addEventListener('click', () => {
-      if (studioState) loadStudioPage(studioState, studioState.page + 1);
-    });
-    byId('studio-panel-close').addEventListener('click', closeStudio);
   });
 
   function validId(value) {
@@ -396,7 +361,11 @@
       identity.className = 'catalogue-credit-meta';
       identity.textContent = sourceIdentity(entry);
       button.append(name, ' ', identity);
-      button.addEventListener('click', () => openStudio(entry, kind, button, preferredType));
+      button.setAttribute('aria-controls', 'studio-panel');
+      button.setAttribute('aria-expanded', 'false');
+      button.addEventListener('click', () => document.dispatchEvent(new CustomEvent('zeus-open-studio-credit', {
+        detail: { entry, kind, opener: button, preferredType }
+      })));
       group.appendChild(button);
     });
     container.appendChild(group);
@@ -450,172 +419,4 @@
     }
   }
 
-  function makeStudioCard(item, kind) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'studio-card';
-    button.dataset.studioKind = kind;
-    button.dataset.studioId = String(item.id);
-    button.setAttribute('aria-controls', 'studio-panel');
-    button.setAttribute('aria-expanded', 'false');
-    const box = document.createElement('span');
-    box.className = 'studio-logo-box';
-    box.setAttribute('aria-hidden', 'true');
-    const logo = imageElement(item.logo_path, 'w185', 'studio-logo');
-    if (logo) box.appendChild(logo);
-    const label = document.createElement('span');
-    label.className = 'studio-card-kind';
-    label.textContent = kind === 'network' ? 'TV network' : 'Production company';
-    const name = document.createElement('span');
-    name.className = 'studio-card-name';
-    name.textContent = sourceName(item, kind);
-    button.append(box, label, name);
-    if (kind === 'company') {
-      const identity = document.createElement('span');
-      identity.className = 'studio-card-meta';
-      identity.textContent = sourceIdentity(item);
-      button.appendChild(identity);
-    }
-    button.addEventListener('click', () => openStudio(item, kind, button));
-    return button;
-  }
-
-  function startCompanySearch(event) {
-    event.preventDefault();
-    const query = byId('studio-query').value.trim();
-    companyState = null;
-    byId('studio-search-results').replaceChildren();
-    byId('studio-search-more').hidden = true;
-    if (!query) { setStatus(byId('studio-search-status'), 'Enter a production company name.'); return; }
-    const state = { query, page: 0, total: 1, rawPages: 1, seen: new Set(), busy: false };
-    companyState = state;
-    loadCompanyPage(state, 1);
-  }
-
-  async function loadCompanyPage(state, page) {
-    if (companyState !== state || state.busy || page > pageLimit) return;
-    state.busy = true;
-    const status = byId('studio-search-status');
-    const more = byId('studio-search-more');
-    more.disabled = true;
-    setStatus(status, page === 1 ? 'Searching production companies…' : 'Loading more companies…');
-    try {
-      const data = await fetchFromTMDB('/search/company', { query: state.query, page });
-      if (companyState !== state) return;
-      const list = Array.isArray(data && data.results) ? data.results : [];
-      const fragment = document.createDocumentFragment();
-      let accepted = 0;
-      list.forEach((company) => {
-        const id = validId(company && company.id);
-        if (!id || state.seen.has(id)) return;
-        state.seen.add(id);
-        accepted += 1;
-        fragment.appendChild(makeStudioCard(company, 'company'));
-      });
-      byId('studio-search-results').appendChild(fragment);
-      state.page = page;
-      state.rawPages = Number(data && data.total_pages) || 1;
-      state.total = totalPages(data);
-      more.hidden = page >= state.total;
-      setStatus(status, pageMessage(state, 'companies', accepted));
-    } catch (error) {
-      if (companyState !== state) return;
-      setStatus(status, 'Companies could not be loaded.', () => loadCompanyPage(state, page));
-      more.hidden = page === 1;
-    } finally {
-      if (companyState === state) { state.busy = false; more.disabled = false; }
-    }
-  }
-
-  function openStudio(item, kind, opener, preferredType) {
-    const id = validId(item && item.id);
-    if (!id || (kind !== 'company' && kind !== 'network')) return;
-    if (selectedStudioCard && selectedStudioCard.isConnected) selectedStudioCard.setAttribute('aria-expanded', 'false');
-    selectedStudioCard = opener && opener.classList.contains('studio-card') ? opener : null;
-    if (selectedStudioCard) selectedStudioCard.setAttribute('aria-expanded', 'true');
-    studioOpener = opener;
-    const panel = byId('studio-panel');
-    panel.hidden = false;
-    byId('studio-panel-title').textContent = sourceName(item, kind);
-    byId('studio-panel-kind').textContent = `${kind === 'network' ? 'TV network' : 'Production company'} · ${sourceIdentity(item)}`;
-    byId('studio-panel-note').textContent = kind === 'network'
-      ? 'Series associated with this TV network in TMDB. This is not a streaming availability list.'
-      : 'Films and series credited to this production company in TMDB. This is not a streaming availability list.';
-    const filter = byId('studio-media-filter');
-    filter.replaceChildren();
-    const choices = kind === 'network'
-      ? [['tv', 'TV series'], ['anime-tv', 'Anime series']]
-      : [['movie', 'Films'], ['tv', 'TV series'], ['anime-movie', 'Anime films'], ['anime-tv', 'Anime series']];
-    choices.forEach(([value, name]) => {
-      const option = document.createElement('option'); option.value = value; option.textContent = name; filter.appendChild(option);
-    });
-    if (preferredType && choices.some(([value]) => value === preferredType)) filter.value = preferredType;
-    panel.dataset.studioId = String(id);
-    panel.dataset.studioKind = kind;
-    scrollAndFocus(panel, byId('studio-panel-title'));
-    startStudioTitles();
-  }
-
-  function closeStudio() {
-    studioState = null;
-    byId('studio-panel').hidden = true;
-    if (selectedStudioCard && selectedStudioCard.isConnected) selectedStudioCard.setAttribute('aria-expanded', 'false');
-    selectedStudioCard = null;
-    restoreFocus(studioOpener, byId('studio-query'));
-    studioOpener = null;
-  }
-
-  function startStudioTitles() {
-    const panel = byId('studio-panel');
-    const id = validId(panel.dataset.studioId);
-    const kind = panel.dataset.studioKind;
-    if (!id || (kind !== 'company' && kind !== 'network')) return;
-    const mode = byId('studio-media-filter').value;
-    const state = { id, kind, mode, page: 0, total: 1, rawPages: 1, seen: new Set(), busy: false };
-    studioState = state;
-    byId('studio-titles').replaceChildren();
-    byId('studio-titles-more').hidden = true;
-    loadStudioPage(state, 1);
-  }
-
-  async function loadStudioPage(state, page) {
-    if (studioState !== state || state.busy || page > pageLimit) return;
-    state.busy = true;
-    const status = byId('studio-panel-status');
-    const more = byId('studio-titles-more');
-    more.disabled = true;
-    setStatus(status, page === 1 ? 'Loading associated titles…' : 'Loading more titles…');
-    const type = mediaForMode(state.mode);
-    const params = { page, include_adult: 'false', sort_by: 'popularity.desc' };
-    if (state.kind === 'network') params.with_networks = state.id;
-    else params.with_companies = state.id;
-    if (animeMode(state.mode)) { params.with_genres = 16; params.with_original_language = 'ja'; }
-    try {
-      const data = await fetchFromTMDB(`/discover/${type}`, params);
-      if (studioState !== state) return;
-      const list = Array.isArray(data && data.results) ? data.results : [];
-      const fragment = document.createDocumentFragment();
-      let accepted = 0;
-      list.forEach((item) => {
-        const id = validId(item && item.id);
-        const key = `${type}:${id}`;
-        if (!id || item.adult === true || state.seen.has(key) || (animeMode(state.mode) && !isAnime(item))) return;
-        state.seen.add(key);
-        accepted += 1;
-        fragment.appendChild(makeTitleTile(item, type));
-      });
-      byId('studio-titles').appendChild(fragment);
-      state.page = page;
-      state.rawPages = Number(data && data.total_pages) || 1;
-      state.total = totalPages(data);
-      more.hidden = page >= state.total;
-      setStatus(status, pageMessage(state, 'titles', accepted));
-    } catch (error) {
-      if (studioState !== state) return;
-      setStatus(status, 'Associated titles could not be loaded.', () => loadStudioPage(state, page));
-      more.hidden = page === 1;
-    } finally {
-      if (studioState === state) { state.busy = false; more.disabled = false; }
-    }
-  }
 })();

@@ -96,7 +96,7 @@ try {
   {
     const { context, page } = await setup({ javascript: false, width: 375 });
     await page.goto(base + '/');
-    assert.equal(await page.locator('noscript').count(), 2);
+    assert.equal(await page.locator('noscript').count(), 3);
     assert.equal(await page.locator('noscript .hero-title').isVisible(), true);
     assert.equal(await page.locator('noscript .collections-noscript').count(), 1);
     assert.equal(await page.locator('#hero-skeleton').isVisible(), false);
