@@ -143,7 +143,7 @@ test('every shipped HTML route loads a versioned local theme before body content
   for (const name of pages) {
     const page = read(name), end = page.indexOf('</head>');
     // The separate Watch Party header is unchanged and keeps its cache key.
-    const stylesheet = name === 'party.html' ? 'zeus-theme.css?v=4' : 'zeus-theme.css?v=5';
+    const stylesheet = name === 'party.html' ? 'zeus-theme.css?v=4' : 'zeus-theme.css?v=6';
     for (const asset of [stylesheet, 'zeus-theme.js?v=3']) {
       assert.ok(page.indexOf(asset) >= 0 && page.indexOf(asset) < end, name + ': ' + asset);
     }
