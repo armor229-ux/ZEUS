@@ -59,7 +59,7 @@ html[data-theme="dim"] body[data-scrolled="1"] .zeus-bg-blur {
   background:
     radial-gradient(ellipse 75% 64% at 20% 8%, rgba(var(--zeus-ambient-rgb), var(--zeus-ambient-strength)), transparent 70%),
     radial-gradient(ellipse 72% 70% at 84% 40%, rgba(var(--zeus-secondary-rgb), var(--zeus-secondary-strength)), transparent 72%),
-    linear-gradient(180deg, rgb(0.9, 0.9, 5.15) 0%, rgb(3.99, 3.99, 11.08) 48%, rgb(0, 0, 1.66) 100%);
+    linear-gradient(180deg, rgb(9, 10, 15) 0%, rgb(14, 15, 21) 48%, rgb(8, 9, 13) 100%);
   background-size: auto;
   filter: none;
   opacity: 1;
@@ -588,4 +588,50 @@ html:not([data-glass="solid"]) body:not([data-scroll-fast="1"]) .zeus-topbar .ze
 #section-collections { scroll-margin-top: calc(var(--zeus-safe-top, 0px) + 76px); }
 @media (max-width: 1100px) {
   #section-genres, #section-collections { scroll-margin-top: calc(var(--zeus-safe-top, 0px) + 124px); }
+}
+
+/* Quiet, clear secondary controls. Primary actions keep their existing
+   accessible theme colour; secondary glass stays neutral over artwork. */
+html:not([data-glass="solid"]) :is(.btn-glass, .btn-outline, .scroll-btn, .collection-close),
+html:not([data-glass="solid"]) .movie-detail-page .detail-actions .btn-glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .09), transparent 65%), rgba(26, 27, 32, .76);
+  color: #f7f7fa;
+  border: 1px solid rgba(255, 255, 255, .25);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  box-shadow: inset 0 1px rgba(255, 255, 255, .12), 0 4px 12px rgba(0, 0, 0, .16);
+}
+html:not([data-glass="solid"]) :is(.btn-glass, .btn-outline, .scroll-btn, .collection-close):hover,
+html:not([data-glass="solid"]) .movie-detail-page .detail-actions .btn-glass:hover {
+  background-color: rgba(62, 63, 69, .84);
+  border-color: rgba(255, 255, 255, .43);
+}
+html:not([data-glass="solid"]) :is(.btn-glass, .btn-outline).active,
+html:not([data-glass="solid"]) .movie-detail-page .detail-actions .btn-glass.active {
+  background-color: rgba(62, 56, 72, .9);
+  border-color: rgba(255, 255, 255, .48);
+}
+html[data-glass="solid"] :is(.btn-glass, .btn-outline, .scroll-btn, .collection-close),
+html[data-glass="solid"] .movie-detail-page .detail-actions .btn-glass {
+  background: #292a30;
+  color: #f7f7fa;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-glass="solid"] :is(.btn-glass, .btn-outline).active,
+html[data-glass="solid"] .movie-detail-page .detail-actions .btn-glass.active {
+  background: #49434f;
+  border-color: rgba(255, 255, 255, .48);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html:not([data-glass="solid"]) :is(.btn-glass, .btn-outline, .scroll-btn, .collection-close),
+  html:not([data-glass="solid"]) .movie-detail-page .detail-actions .btn-glass { background: #292a30; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  html:not([data-glass="solid"]) :is(.btn-glass, .btn-outline, .scroll-btn, .collection-close),
+  html:not([data-glass="solid"]) .movie-detail-page .detail-actions .btn-glass {
+    background: #292a30;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }

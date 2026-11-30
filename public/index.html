@@ -84,8 +84,9 @@
   </script>
   <!-- Subtitle colour + timing preferences (saved locally, applied globally) -->
   <script src="subtitle-prefs.js?v=1.4" defer></script>
-  <link rel="stylesheet" href="zeus-theme.css?v=5">
+  <link rel="stylesheet" href="zeus-theme.css?v=6">
   <link rel="stylesheet" href="collections.css?v=1">
+  <link rel="stylesheet" href="catalog-browse.css?v=1">
   <script src="zeus-theme.js?v=3"></script>
 </head>
 <body>
@@ -501,6 +502,90 @@
       </div>
     </section>
 
+    <!-- Separate catalogue browsing; the featured collections above are unchanged. -->
+    <section class="content-section catalogue-explorer" id="catalogue-explorer" aria-labelledby="catalogue-explorer-title">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-heading">
+            <h2 class="section-title" id="catalogue-explorer-title"><span class="title-bar"></span>Explore the Catalogue</h2>
+            <p class="section-subtitle">Search official film collections, titles and series independently of the featured collections above.</p>
+          </div>
+        </div>
+        <details class="catalogue-disclosure" id="catalogue-disclosure">
+          <summary>Browse collections, films &amp; series</summary>
+          <p class="catalogue-note">TMDB provides film collections and individual TV series with their seasons; it does not expose a general TV-franchise index here. Anime uses ZEUS’s Japanese-language animation filter.</p>
+          <form class="catalogue-form" id="catalogue-search-form" role="search">
+            <label>Browse
+              <select id="catalogue-mode" name="mode">
+                <option value="collection">Film collections</option>
+                <option value="movie">Films</option>
+                <option value="tv">TV series</option>
+                <option value="anime-movie">Anime films</option>
+                <option value="anime-tv">Anime series</option>
+              </select>
+            </label>
+            <label class="catalogue-query">Name or keyword
+              <input id="catalogue-query" name="query" type="search" maxlength="160" autocomplete="off" placeholder="Search the catalogue">
+            </label>
+            <button class="catalogue-button" type="submit">Search / Browse</button>
+          </form>
+          <p class="catalogue-note">Film collections require a search. Leave the title search empty to browse. Search-based anime filtering applies to each source page.</p>
+          <p class="catalogue-status" id="catalogue-status" role="status" aria-live="polite">Choose a category to begin.</p>
+          <div class="catalogue-results" id="catalogue-results"></div>
+          <button class="catalogue-button catalogue-more" id="catalogue-more" type="button" hidden>Load more</button>
+          <section class="catalogue-inspector" id="catalogue-inspector" aria-labelledby="catalogue-inspector-title" hidden>
+            <div class="catalogue-panel-heading">
+              <h3 id="catalogue-inspector-title" tabindex="-1"></h3>
+              <button class="catalogue-button" id="catalogue-inspector-close" type="button">Close</button>
+            </div>
+            <div id="catalogue-inspector-body"></div>
+          </section>
+        </details>
+        <p class="catalogue-js-note" id="catalogue-js-note">Enable JavaScript to browse the catalogue and studios.</p>
+      </div>
+    </section>
+
+    <!-- Network and production-company metadata is separate from franchise collections. -->
+    <section class="content-section studios-section" id="section-studios" aria-labelledby="studios-title">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-heading">
+            <h2 class="section-title" id="studios-title"><span class="title-bar"></span>Studios &amp; Networks</h2>
+            <p class="section-subtitle">Explore source-listed productions, separate from franchise collections.</p>
+          </div>
+        </div>
+        <p class="catalogue-note">Featured TV networks</p>
+        <div class="studio-grid" id="studio-featured" aria-label="Featured TV networks"></div>
+        <form class="catalogue-form studio-search" id="studio-search-form" role="search">
+          <label class="catalogue-query">Find a production company
+            <input id="studio-query" name="query" type="search" maxlength="160" autocomplete="off" placeholder="Company name">
+          </label>
+          <button class="catalogue-button" type="submit">Search companies</button>
+        </form>
+        <p class="catalogue-note">TMDB searches companies, not networks. Find other networks in a TV series’ credits above. Country codes and TMDB IDs distinguish similar company names. A network lists TV series; a company can list films and series. These are credits, not streaming availability.</p>
+        <p class="catalogue-status" id="studio-search-status" role="status" aria-live="polite"></p>
+        <div class="studio-grid" id="studio-search-results"></div>
+        <button class="catalogue-button catalogue-more" id="studio-search-more" type="button" hidden>Load more companies</button>
+        <section class="catalogue-inspector studio-panel" id="studio-panel" aria-labelledby="studio-panel-title" hidden>
+          <div class="catalogue-panel-heading">
+            <div>
+              <p class="catalogue-eyebrow" id="studio-panel-kind"></p>
+              <h3 id="studio-panel-title" tabindex="-1"></h3>
+            </div>
+            <button class="catalogue-button" id="studio-panel-close" type="button">Close</button>
+          </div>
+          <p class="catalogue-note" id="studio-panel-note"></p>
+          <label class="catalogue-filter">Show
+            <select id="studio-media-filter"></select>
+          </label>
+          <p class="catalogue-status" id="studio-panel-status" role="status" aria-live="polite"></p>
+          <div class="catalogue-results catalogue-title-results" id="studio-titles"></div>
+          <button class="catalogue-button catalogue-more" id="studio-titles-more" type="button" hidden>Load more titles</button>
+        </section>
+        <p class="catalogue-note catalogue-coverage">Coverage follows TMDB’s available credits and searchable pages (up to 500 pages per query); it is not a complete worldwide catalogue. ZEUS’s standard adult-content filter applies.</p>
+      </div>
+    </section>
+
     <!-- Existing film results are mixed into one unlabelled-by-genre shelf. -->
     <section class="content-section film-shelf" aria-labelledby="more-films-title">
       <div class="container">
@@ -624,6 +709,7 @@
   <script src="continue-watching.js?v=1.3"></script>
   <script src="genre-cards.js?v=1"></script>
   <script src="collections.js?v=1"></script>
+  <script src="catalog-browse.js?v=1"></script>
   <script src="index.js?v=2.16"></script>
   <script src="auth.js?v=3.1"></script>
   <script src="library.js?v=3.1"></script>
