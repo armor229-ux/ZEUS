@@ -130,10 +130,33 @@ try {
     await page.locator('.zeus-navpill a[href="#section-genres"]').click();
     await atGenres(page);
     assert.equal(await page.evaluate(() => window.__genreClickPrevented), false, 'the fragment link retains its native default action');
-    assert.equal(await page.locator('.zeus-navpill a[href="#section-genres"]').getAttribute('aria-current'), 'location');
+    const genreLocation = await page.locator('.zeus-navpill a[href="#section-genres"]').evaluate(link => ({
+      current: link.getAttribute('aria-current'), active: link.classList.contains('active'), hash: location.hash,
+      activeLinks: Array.from(document.querySelectorAll('.zeus-navpill a.active'), item => item.getAttribute('href')),
+      scrollY, height: document.documentElement.scrollHeight,
+      genresTop: document.querySelector('#section-genres').getBoundingClientRect().top,
+      genresMargin: getComputedStyle(document.querySelector('#section-genres')).scrollMarginTop,
+      collectionsTop: document.querySelector('#section-collections').getBoundingClientRect().top,
+      navBottom: document.querySelector('.zeus-navpill').getBoundingClientRect().bottom,
+      titleTop: document.querySelector('#genres-title').getBoundingClientRect().top
+    }));
+    assert.equal(genreLocation.current, 'location', width + ': ' + JSON.stringify(genreLocation));
     assert.equal(await page.evaluate(() => document.activeElement.id), 'section-genres');
     if (width === 1280) {
       assert.ok(new Set(await page.evaluate(() => window.__genreScrollSamples)).size > 3, 'normal motion scrolls through intermediate positions');
+      await page.evaluate(() => {
+        const section = document.querySelector('#section-collections');
+        const margin = parseFloat(getComputedStyle(section).scrollMarginTop) || 0;
+        window.scrollTo({ top: window.scrollY + section.getBoundingClientRect().top - margin - 2, behavior: 'instant' });
+      });
+      await page.waitForFunction(() => document.querySelector('.zeus-navpill a[href="#section-collections"]').classList.contains('active'));
+      assert.equal(await page.evaluate(() => location.hash), '#section-genres', 'manual scrolling updates the active section without rewriting the fragment');
+      await page.evaluate(() => {
+        const section = document.querySelector('#section-genres');
+        const margin = parseFloat(getComputedStyle(section).scrollMarginTop) || 0;
+        window.scrollTo({ top: window.scrollY + section.getBoundingClientRect().top - margin - 2, behavior: 'instant' });
+      });
+      await page.waitForFunction(() => document.querySelector('.zeus-navpill a[href="#section-genres"]').classList.contains('active'));
       const art = await page.locator('#genre-row .genre-card').evaluateAll(cards => Object.fromEntries(cards.map(card =>
         [card.dataset.genreId, card.style.getPropertyValue('--genre-art')])));
       assert.match(art['35'], /https:\/\/image\.tmdb\.org\/t\/p\/w780\/backdrop-/);
@@ -221,7 +244,14 @@ try {
     assert.ok(requests.some(url => url.pathname.endsWith('/discover/movie') && url.searchParams.get('with_genres') === '35'));
     await page.goBack();
     await page.waitForURL('**/#section-genres');
-    await page.waitForFunction(() => document.querySelector('.zeus-navpill a[href="#section-genres"]').getAttribute('aria-current') === 'location');
+    await page.waitForTimeout(250);
+    const backState = await page.evaluate(() => ({
+      hash: location.hash, current: document.querySelector('.zeus-navpill a[href="#section-genres"]').getAttribute('aria-current'),
+      active: Array.from(document.querySelectorAll('.zeus-navpill a.active'), item => item.getAttribute('href')),
+      scrollY, sectionTop: document.querySelector('#section-genres').getBoundingClientRect().top,
+      margin: getComputedStyle(document.querySelector('#section-genres')).scrollMarginTop
+    }));
+    assert.equal(backState.current, 'location', JSON.stringify(backState));
     await page.goBack();
     await page.waitForFunction(() => location.hash === '');
     assert.equal(await page.locator('.zeus-navpill a[href="/"]').getAttribute('aria-current'), 'page');

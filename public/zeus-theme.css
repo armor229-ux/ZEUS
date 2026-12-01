@@ -6,11 +6,11 @@
   --zeus-on-accent: #17141e;
   --zeus-secondary: #bfb0eb;
   --zeus-secondary-rgb: 191, 176, 235;
-  --zeus-surface: #1a1923;
-  --zeus-surface-rgb: 26, 25, 35;
+  --zeus-surface: #181a1e;
+  --zeus-surface-rgb: 24, 26, 30;
   --zeus-text: #f5f5f7;
-  --zeus-muted: #bdb9c8;
-  --zeus-border-rgb: 232, 226, 244;
+  --zeus-muted: #b9bdc3;
+  --zeus-border-rgb: 225, 228, 232;
   --zeus-button: #d2c2f1;
   --zeus-on-button: #17141e;
   --zeus-logo-mark: #b59af4;
@@ -29,6 +29,8 @@
   --zeus-ambient-rgb: var(--zeus-accent-rgb);
   --zeus-ambient-strength: .12;
   --zeus-secondary-strength: .05;
+  --zeus-neutral-haze-strength: .035;
+  --zeus-neutral-haze-secondary-strength: .018;
   --zeus-art-strength: .11;
   --zeus-glass-rgb: var(--zeus-surface-rgb);
   --zeus-glass-text: var(--zeus-text);
@@ -42,14 +44,24 @@
   --glass-brd: var(--zeus-glass-border);
   --glass-blur: var(--zeus-glass-blur);
 }
+
+/* Keep root scrolling native; only an explicit home-section jump opts into
+   smooth motion, and reduced-motion preferences always win. */
+html { scroll-behavior: auto; }
+html.zeus-home-fragment-scroll { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+  html.zeus-home-fragment-scroll { scroll-behavior: auto; }
+}
+html[data-reduce-motion="1"].zeus-home-fragment-scroll { scroll-behavior: auto; }
+
 html[data-accent="gold"] { --zeus-accent: #f2d782; --zeus-accent-core: #fff0bd; --zeus-accent-rgb: 226, 191, 96; }
 html[data-accent="crimson"] { --zeus-accent: #ff9da8; --zeus-accent-core: #ffd0d5; --zeus-accent-rgb: 232, 100, 120; }
 html[data-accent="emerald"] { --zeus-accent: #83e1c0; --zeus-accent-core: #c0f8e3; --zeus-accent-rgb: 93, 210, 170; }
 html[data-ambient-tint="violet"] { --zeus-ambient-rgb: 174, 148, 255; }
 html[data-ambient-tint="blue"] { --zeus-ambient-rgb: 112, 165, 235; }
 html[data-ambient-tint="rose"] { --zeus-ambient-rgb: 229, 128, 176; }
-html[data-ambient="off"] { --zeus-ambient-strength: 0; --zeus-secondary-strength: 0; --zeus-art-strength: 0; }
-html[data-ambient="medium"] { --zeus-ambient-strength: .18; --zeus-secondary-strength: .08; --zeus-art-strength: .16; }
+html[data-ambient="off"] { --zeus-ambient-strength: 0; --zeus-secondary-strength: 0; --zeus-neutral-haze-strength: 0; --zeus-neutral-haze-secondary-strength: 0; --zeus-art-strength: 0; }
+html[data-ambient="medium"] { --zeus-ambient-strength: .18; --zeus-secondary-strength: .08; --zeus-neutral-haze-strength: .055; --zeus-neutral-haze-secondary-strength: .028; --zeus-art-strength: .16; }
 html[data-glass="clear"] { --zeus-glass: rgba(var(--zeus-glass-rgb), .68); --zeus-glass-blur: 4px; }
 html[data-glass="solid"] { --zeus-glass: var(--zeus-glass-solid); --zeus-glass-blur: 0px; }
 
@@ -58,11 +70,12 @@ html[data-glass="solid"] { --zeus-glass: var(--zeus-glass-solid); --zeus-glass-b
 html body .zeus-bg-blur,
 html body[data-scrolled="1"] .zeus-bg-blur {
   background:
-    radial-gradient(ellipse 75% 64% at 20% 8%, rgba(var(--zeus-ambient-rgb), var(--zeus-ambient-strength)), transparent 70%),
-    radial-gradient(ellipse 72% 70% at 84% 40%, rgba(var(--zeus-secondary-rgb), var(--zeus-secondary-strength)), transparent 72%),
+    radial-gradient(ellipse 75% 64% at 20% 8%, rgba(255, 255, 255, var(--zeus-neutral-haze-strength)), transparent 70%),
+    radial-gradient(ellipse 72% 70% at 84% 40%, rgba(255, 255, 255, var(--zeus-neutral-haze-secondary-strength)), transparent 72%),
     linear-gradient(180deg, rgb(9, 10, 15) 0%, rgb(14, 15, 21) 48%, rgb(8, 9, 13) 100%);
   background-size: auto;
   filter: none;
+  will-change: auto;
   opacity: 1;
   transform: none;
   animation: none;
@@ -72,9 +85,9 @@ html body[data-scrolled="1"] .zeus-bg-blur {
 html[data-theme="bright"] body .zeus-bg-blur,
 html[data-theme="bright"] body[data-scrolled="1"] .zeus-bg-blur {
   background:
-    radial-gradient(ellipse 75% 64% at 20% 8%, rgba(var(--zeus-ambient-rgb), var(--zeus-ambient-strength)), transparent 70%),
-    radial-gradient(ellipse 72% 70% at 84% 40%, rgba(var(--zeus-secondary-rgb), var(--zeus-secondary-strength)), transparent 72%),
-    linear-gradient(180deg, rgb(22, 23, 31) 0%, rgb(30, 30, 41) 48%, rgb(20, 21, 29) 100%);
+    radial-gradient(ellipse 75% 64% at 20% 8%, rgba(255, 255, 255, var(--zeus-neutral-haze-strength)), transparent 70%),
+    radial-gradient(ellipse 72% 70% at 84% 40%, rgba(255, 255, 255, var(--zeus-neutral-haze-secondary-strength)), transparent 72%),
+    linear-gradient(180deg, rgb(22, 23, 26) 0%, rgb(30, 31, 35) 48%, rgb(20, 21, 24) 100%);
 }
 html body .zeus-bg-blur::before,
 html body[data-scrolled="1"] .zeus-bg-blur::before,
@@ -122,6 +135,8 @@ html .collection-panel, html .watch-info {
   html .settings-card.zeus-glass,
   html .auth-card { background: var(--zeus-glass-solid); }
 }
+/* Glass is not animated continuously; let the browser promote only active transitions. */
+html .zeus-glass, html .zeus-topbar .zeus-glass { will-change: auto; }
 
 /* Larger targets remain compact. The thumb moves immediately on click. */
 .zeus-navpill { scroll-behavior: auto; }
@@ -180,16 +195,57 @@ body.zeus-party-page {
   --line: rgba(var(--zeus-border-rgb), .20);
   --line-soft: rgba(var(--zeus-border-rgb), .10);
   --surface: var(--zeus-glass);
-  background: radial-gradient(ellipse 75% 65% at 12% 0%, rgba(var(--zeus-ambient-rgb), var(--zeus-ambient-strength)), transparent 70%),
-              radial-gradient(ellipse 75% 70% at 90% 28%, rgba(var(--zeus-secondary-rgb), var(--zeus-secondary-strength)), transparent 70%), var(--bg);
+  background:
+    radial-gradient(ellipse 75% 65% at 12% 0%, rgba(255, 255, 255, var(--zeus-neutral-haze-strength)), transparent 70%),
+    radial-gradient(ellipse 75% 70% at 90% 28%, rgba(255, 255, 255, var(--zeus-neutral-haze-secondary-strength)), transparent 70%),
+    var(--bg);
   background-attachment: fixed;
   color: var(--zeus-text);
 }
-body.zeus-party-page .topbar { background: var(--zeus-glass); border-color: var(--zeus-glass-border); }
+body.zeus-party-page .topbar {
+  background: var(--zeus-glass);
+  border-color: var(--zeus-glass-border);
+  box-shadow: inset 0 1px rgba(255,255,255,.07);
+  -webkit-backdrop-filter: blur(var(--zeus-glass-blur));
+  backdrop-filter: blur(var(--zeus-glass-blur));
+}
 html body.zeus-party-page::before { display: none; }
-body.zeus-party-page .panel, body.zeus-party-page .screen-bottom { background: var(--zeus-glass); border-color: var(--zeus-glass-border); -webkit-backdrop-filter: blur(var(--zeus-glass-blur)); backdrop-filter: blur(var(--zeus-glass-blur)); }
+body.zeus-party-page .panel, body.zeus-party-page .screen-bottom {
+  background: var(--zeus-glass);
+  border-color: var(--zeus-glass-border);
+  box-shadow: inset 0 1px rgba(255,255,255,.07), 0 14px 34px rgba(0,0,0,.22);
+  -webkit-backdrop-filter: blur(var(--zeus-glass-blur));
+  backdrop-filter: blur(var(--zeus-glass-blur));
+}
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  body.zeus-party-page .panel, body.zeus-party-page .screen-bottom { background: var(--zeus-glass-solid); }
+  body.zeus-party-page .topbar,
+  body.zeus-party-page .panel,
+  body.zeus-party-page .screen-bottom { background: var(--zeus-glass-solid); }
+}
+
+/* The existing Vidora party drawer and its compact player controls share the
+   same neutral glass, with a solid charcoal fallback when blur is unavailable. */
+html .wp-panel {
+  color: var(--zeus-glass-text);
+  background: var(--zeus-glass);
+  border-color: var(--zeus-glass-border);
+  box-shadow: -12px 0 32px rgba(0,0,0,.35), inset 0 1px rgba(255,255,255,.07);
+  -webkit-backdrop-filter: blur(var(--zeus-glass-blur));
+  backdrop-filter: blur(var(--zeus-glass-blur));
+}
+html .wp-stage-tools button, html .wp-native-volume button {
+  color: var(--zeus-glass-text);
+  background: var(--zeus-glass);
+  border-color: var(--zeus-glass-border);
+  box-shadow: inset 0 1px rgba(255,255,255,.10), 0 4px 12px rgba(0,0,0,.22);
+  -webkit-backdrop-filter: blur(var(--zeus-glass-blur));
+  backdrop-filter: blur(var(--zeus-glass-blur));
+}
+html .wp-stage-tools button:hover { background-color: rgba(var(--zeus-glass-rgb), .86); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html .wp-panel, html .wp-stage-tools button, html .wp-native-volume button {
+    background: var(--zeus-glass-solid);
+  }
 }
 
 /* The restored Genres link needs a little more room. At tablet widths,
@@ -242,12 +298,14 @@ body.zeus-party-page .panel, body.zeus-party-page .screen-bottom { background: v
 /* Keyboard focus should reveal the next tile immediately; arrow buttons
    still animate unless reduced motion is enabled. */
 .genre-row:focus-within,
-html[data-reduce-motion="1"] .genre-row { scroll-behavior: auto; }
+html[data-reduce-motion="1"] .genre-row,
+html[data-reduce-motion="1"] .movies-row { scroll-behavior: auto; }
 .genre-card:focus-visible { outline: 2px solid var(--zeus-accent); outline-offset: 3px; }
 /* Temporarily resolve skipped rail heights only while jumping to Genres. */
 .home-main.zeus-measure-rails .movies-row { content-visibility: visible; }
 @media (prefers-reduced-motion: reduce) {
   .zeus-navpill .zeus-navpill-thumb, .zeus-art-wash, .home-hero .hero-slide { transition: none; }
+  .movies-row { scroll-behavior: auto; }
 }
 html[data-reduce-motion="1"] .zeus-navpill .zeus-navpill-thumb,
 html[data-reduce-motion="1"] .zeus-art-wash,
@@ -661,7 +719,10 @@ html .collection-panel-header h3, html .watch-info-title { color: var(--zeus-gla
 }
 @media (prefers-reduced-transparency: reduce) {
   html .collection-panel, html .watch-info, html .zeus-topbar .zeus-glass,
-  html .settings-card.zeus-glass, html .auth-card, html .zeus-modal.zeus-glass {
+  html .settings-card.zeus-glass, html .auth-card, html .zeus-modal.zeus-glass,
+  body.zeus-party-page .topbar, body.zeus-party-page .panel,
+  body.zeus-party-page .screen-bottom, html .wp-panel,
+  html .wp-stage-tools button, html .wp-native-volume button {
     background: var(--zeus-glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none;
   }
 }

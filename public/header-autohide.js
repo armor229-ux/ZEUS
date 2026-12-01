@@ -101,21 +101,142 @@
   var initiallyActive = active();
   if (initiallyActive && initiallyActive.tagName === 'A') initiallyActive.setAttribute('aria-current', 'page');
   place(initiallyActive, true);
-  // Same-page fragments are locations, not separate pages. Keep the
-  // indicator accurate for direct links and browser back/forward as well.
+  // Same-page fragments are locations, not separate pages. One observer owns
+  // both home targets so their callbacks cannot race and overpaint each other.
   var homeLocations = Array.prototype.slice.call(pill.querySelectorAll('a[href="#section-genres"], a[href="#section-collections"]'));
+  var homeTargets = homeLocations.map(function (item) {
+    return { item: item, section: document.getElementById(item.hash.slice(1)) };
+  }).filter(function (target) { return !!target.section; });
+  homeTargets.sort(function (a, b) {
+    return a.section.compareDocumentPosition(b.section) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+  });
+  var pendingHomeLocation = null;
+  var pendingHomeTimer = 0;
+  var pendingHomeUntilInput = false;
+  var homeObserver = null;
+  var homeSyncFrame = 0;
+  var homeObserverTimer = 0;
+
+  function clearPendingHomeLocation() {
+    if (pendingHomeTimer) window.clearTimeout(pendingHomeTimer);
+    pendingHomeTimer = 0;
+    pendingHomeLocation = null;
+    pendingHomeUntilInput = false;
+  }
+  function holdHomeLocation(item, timeoutMs) {
+    clearPendingHomeLocation();
+    pendingHomeLocation = item;
+    pendingHomeUntilInput = timeoutMs === 0;
+    if (pendingHomeUntilInput) return;
+    pendingHomeTimer = window.setTimeout(function () {
+      if (!pendingHomeLocation) return;
+      clearPendingHomeLocation();
+      syncHomeLocationFromScroll();
+    }, typeof timeoutMs === 'number' ? timeoutMs : 3000);
+  }
+  function syncHomeLocationFromScroll() {
+    if (!homeTargets.length || pendingHomeLocation) return;
+    var line = parseFloat(getComputedStyle(homeTargets[0].section).scrollMarginTop) || 0;
+    // Scroll alignment can land a fractional pixel below its margin on narrow
+    // viewports; keep the active item stable across that rounding difference.
+    var tolerance = 4;
+    var selected = null;
+    homeTargets.forEach(function (target) {
+      if (target.section.getBoundingClientRect().top <= line + tolerance) selected = target.item;
+    });
+    selected = selected || initiallyActive;
+    if (selected && active() !== selected) activate(selected);
+  }
+  function scheduleHomeScrollSync() {
+    if (pendingHomeLocation || homeSyncFrame) return;
+    homeSyncFrame = window.requestAnimationFrame(function () {
+      homeSyncFrame = 0;
+      syncHomeLocationFromScroll();
+    });
+  }
+  function setupHomeObserver() {
+    if (!homeTargets.length) return;
+    if (homeObserver) homeObserver.disconnect();
+    if (window.IntersectionObserver) {
+      var line = parseFloat(getComputedStyle(homeTargets[0].section).scrollMarginTop) || 0;
+      var top = Math.min(Math.max(0, line), Math.max(0, window.innerHeight - 1));
+      var bottom = Math.max(0, window.innerHeight - top - 1);
+      homeObserver = new IntersectionObserver(syncHomeLocationFromScroll, {
+        root: null,
+        rootMargin: '-' + top + 'px 0px -' + bottom + 'px 0px',
+        threshold: 0
+      });
+      homeTargets.forEach(function (target) { homeObserver.observe(target.section); });
+    } else {
+      window.addEventListener('scroll', scheduleHomeScrollSync, { passive: true });
+    }
+    syncHomeLocationFromScroll();
+  }
+  function scheduleHomeObserverSetup() {
+    if (!homeLocations.length) return;
+    if (homeObserverTimer) window.clearTimeout(homeObserverTimer);
+    homeObserverTimer = window.setTimeout(function () {
+      homeObserverTimer = 0;
+      setupHomeObserver();
+    }, 100);
+  }
   function syncHomeLocation() {
     if (!homeLocations.length) return;
     var selected = homeLocations.find(function (item) { return item.hash === window.location.hash; });
-    if (selected) activate(selected, true);
-    else if (initiallyActive) activate(initiallyActive, true);
+    if (selected) {
+      activate(selected, true);
+      holdHomeLocation(selected);
+    } else {
+      clearPendingHomeLocation();
+      if (initiallyActive && active() !== initiallyActive) activate(initiallyActive, true);
+      syncHomeLocationFromScroll();
+    }
   }
-  syncHomeLocation();
-  window.addEventListener('hashchange', syncHomeLocation);
+  function restoreHomeLocation() {
+    var selected = homeLocations.find(function (item) { return item.hash === window.location.hash; });
+    if (selected) {
+      activate(selected, true);
+      // A persisted page may restore its scroll position independently of its
+      // fragment. Keep the history location active until the user scrolls.
+      holdHomeLocation(selected, 0);
+    } else {
+      clearPendingHomeLocation();
+      syncHomeLocationFromScroll();
+    }
+  }
+  function finishHomeJump(event) {
+    if (event && event.target !== document) return;
+    if (pendingHomeUntilInput) return;
+    if (pendingHomeLocation) clearPendingHomeLocation();
+    syncHomeLocationFromScroll();
+  }
+  function interruptHomeJump() {
+    if (!pendingHomeLocation) return;
+    clearPendingHomeLocation();
+    if (homeSyncFrame) window.cancelAnimationFrame(homeSyncFrame);
+    homeSyncFrame = window.requestAnimationFrame(function () {
+      homeSyncFrame = 0;
+      syncHomeLocationFromScroll();
+    });
+  }
+
+  if (homeLocations.length) {
+    syncHomeLocation();
+    setupHomeObserver();
+    window.addEventListener('hashchange', syncHomeLocation);
+    window.addEventListener('resize', scheduleHomeObserverSetup, { passive: true });
+    document.addEventListener('scrollend', finishHomeJump, { passive: true });
+    ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(function (type) {
+      window.addEventListener(type, interruptHomeJump, { passive: true });
+    });
+  }
   pill.addEventListener('click', function (event) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     var item = event.target.closest && event.target.closest('.zeus-nav-item');
-    if (item && item.tagName !== 'SELECT') activate(item);
+    if (!item || item.tagName === 'SELECT') return;
+    activate(item);
+    if (homeLocations.indexOf(item) !== -1) holdHomeLocation(item);
+    else clearPendingHomeLocation();
   });
   // A narrow pill scrolls internally. Keep the entire keyboard-focused
   // target (including its outline) visible without scrolling the page.
@@ -138,7 +259,11 @@
     requestAnimationFrame(function () { pending = false; place(active(), true); });
   }
   window.addEventListener('resize', schedulePlace, { passive: true });
-  window.addEventListener('pageshow', function () { syncHomeLocation(); schedulePlace(); });
+  window.addEventListener('pageshow', function () {
+    if (homeLocations.length) restoreHomeLocation();
+    else syncHomeLocation();
+    schedulePlace();
+  });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedulePlace);
   if (window.ResizeObserver) {
     var observer = new ResizeObserver(schedulePlace);
