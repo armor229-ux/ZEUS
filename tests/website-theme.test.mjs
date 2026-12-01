@@ -33,8 +33,8 @@ const plain = value => JSON.parse(JSON.stringify(value));
 const defaults = {
   accent: 'violet', theme: 'dark', ambient: 'subtle', ambientTint: 'accent',
   glass: 'soft', logo: 'original', reduceMotion: false,
-  colors: { primary: '#beaaff', secondary: '#bfb0eb', ambient: '#ae94ff', surface: '#1a1923',
-    text: '#f5f5f7', muted: '#bdb9c8', border: '#e8e2f4', button: '#d2c2f1', logo: '#b59af4' }
+  colors: { primary: '#beaaff', secondary: '#bfb0eb', ambient: '#ae94ff', surface: '#181a1e',
+    text: '#f5f5f7', muted: '#b9bdc3', border: '#e1e4e8', button: '#d2c2f1', logo: '#b59af4' }
 };
 const channels = color => [1, 3, 5].map(index => parseInt(color.slice(index, index + 2), 16));
 function contrast(first, second) {
@@ -52,7 +52,7 @@ function overWhite(color, amount) {
   return '#' + channels(color).map(n => Math.round(n + (255 - n) * amount).toString(16).padStart(2, '0')).join('');
 }
 
-test('purple appearance has safe defaults, including when storage is blocked or corrupt', () => {
+test('appearance has safe neutral defaults, including when storage is blocked or corrupt', () => {
   for (const [raw, blocked] of [[null, false], ['{broken', false], [null, true], ['[]', false]]) {
     const env = boot(raw, blocked);
     assert.deepEqual(plain(env.window.ZeusTheme.read()), defaults);
@@ -158,7 +158,7 @@ test('every shipped HTML route loads a versioned local theme before body content
   for (const name of pages) {
     const page = read(name), end = page.indexOf('</head>');
     // The shared appearance also powers Settings on the separate party page.
-    for (const asset of ['zeus-theme.css?v=7', 'zeus-theme.js?v=4']) {
+    for (const asset of ['zeus-theme.css?v=8', 'zeus-theme.js?v=5']) {
       assert.ok(page.indexOf(asset) >= 0 && page.indexOf(asset) < end, name + ': ' + asset);
     }
     assert.ok(page.includes('logo.svg?v=2'), name + ': versioned official logo');

@@ -40,8 +40,9 @@ function card() {
   };
 }
 
-function boot({ withIntersection = true, withMutations = true, reduced = false } = {}) {
+function boot({ withIntersection = true, withMutations = true, reduced = false, scrollY = 0 } = {}) {
   const first = card();
+  const surfaceListeners = new Map();
   const surface = {
     children: [first],
     querySelectorAll(selector) {
@@ -50,11 +51,17 @@ function boot({ withIntersection = true, withMutations = true, reduced = false }
       }
       assert.equal(selector, ':scope > .movie-card');
       return this.children;
+    },
+    addEventListener(name, callback) { surfaceListeners.set(name, callback); },
+    removeEventListener(name, callback) {
+      if (surfaceListeners.get(name) === callback) surfaceListeners.delete(name);
     }
   };
   const listeners = new Map();
+  const windowListeners = new Map();
+  const documentElement = { scrollTop: 0, hasAttribute: () => false };
   const document = {
-    activeElement: null,
+    activeElement: null, documentElement,
     querySelectorAll(selector) {
       assert.equal(selector, '.movies-row, .movies-grid');
       return [surface];
@@ -70,9 +77,10 @@ function boot({ withIntersection = true, withMutations = true, reduced = false }
   class IntersectionObserver {
     constructor(callback, options) {
       intersection = {
-        callback, options, targets: new Set(),
+        callback, options, targets: new Set(), disconnected: false,
         observe(target) { this.targets.add(target); },
-        unobserve(target) { this.targets.delete(target); }
+        unobserve(target) { this.targets.delete(target); },
+        disconnect() { this.disconnected = true; this.targets.clear(); }
       };
       return intersection;
     }
@@ -80,21 +88,28 @@ function boot({ withIntersection = true, withMutations = true, reduced = false }
   class MutationObserver {
     constructor(callback) {
       mutations = {
-        callback, observations: [],
-        observe(target, options) { this.observations.push({ target, options }); }
+        callback, observations: [], disconnected: false,
+        observe(target, options) { this.observations.push({ target, options }); },
+        disconnect() { this.disconnected = true; }
       };
       return mutations;
     }
   }
   const window = {
+    scrollY,
     IntersectionObserver: withIntersection ? IntersectionObserver : undefined,
     MutationObserver: withMutations ? MutationObserver : undefined,
-    matchMedia: () => motion
+    matchMedia: () => motion,
+    addEventListener(name, callback) { windowListeners.set(name, callback); },
+    removeEventListener(name, callback) {
+      if (windowListeners.get(name) === callback) windowListeners.delete(name);
+    }
   };
   const sandbox = { document, window, IntersectionObserver, MutationObserver };
   vm.runInNewContext(observerSource + '\nglobalThis.init = initCardEntrances;', sandbox);
   sandbox.init();
-  return { first, surface, document, listeners, motion, intersection, mutations, init: sandbox.init };
+  return { first, surface, document, documentElement, listeners, windowListeners, surfaceListeners,
+    motion, intersection, mutations, init: sandbox.init };
 }
 
 function entry(target, { intersecting = true, top = 100, time = 1000 } = {}) {
@@ -108,7 +123,17 @@ test('card entrances fail open without either observer API', () => {
     assert.equal(env.mutations, undefined);
     assert.equal(env.first.classList.contains('zeus-card-enter'), false);
     assert.equal(env.listeners.size, 0);
+    assert.equal(env.windowListeners.size, 0);
   }
+});
+
+test('an already-scrolled page skips card entrance setup', () => {
+  const env = boot({ scrollY: 20 });
+  assert.equal(env.intersection, undefined);
+  assert.equal(env.mutations, undefined);
+  assert.equal(env.first.classList.contains('zeus-card-enter'), false);
+  assert.equal(env.windowListeners.size, 0);
+  assert.equal(env.surfaceListeners.size, 0);
 });
 
 test('the observer is scoped, registers dynamic cards, and releases removed cards', () => {
@@ -125,6 +150,7 @@ test('the observer is scoped, registers dynamic cards, and releases removed card
   const added = card();
   const skeleton = { nodeType: 1, classList: classList('skeleton-card') };
   env.first.classList.add('zeus-card-enter', 'zeus-card-from-top');
+  env.surface.children = [added, skeleton];
   env.mutations.callback([{ removedNodes: [env.first], addedNodes: [added, skeleton, { nodeType: 3 }] }]);
   assert.equal(env.intersection.targets.has(env.first), false);
   assert.equal(env.first.classList.contains('zeus-card-enter'), false, 'detached cards release animation state');
@@ -132,7 +158,7 @@ test('the observer is scoped, registers dynamic cards, and releases removed card
   assert.equal(env.intersection.targets.has(skeleton), false);
 });
 
-test('entries animate on the way down and up, with cooldown and proper cleanup', () => {
+test('a visible card animates only once during the initial view', () => {
   const env = boot();
   const animate = env.intersection.callback;
   animate([entry(env.first, { intersecting: false })]);
@@ -145,14 +171,36 @@ test('entries animate on the way down and up, with cooldown and proper cleanup',
   env.listeners.get('animationend')({ target: env.first, animationName: 'zeusCardEnter' });
   assert.equal(env.first.classList.contains('zeus-card-enter'), false);
 
-  animate([entry(env.first, { top: -120, time: 1200 })]);
-  assert.equal(env.first.classList.contains('zeus-card-enter'), false, 'edge jitter is throttled');
   animate([entry(env.first, { top: -120, time: 1800 })]);
-  assert.equal(env.first.classList.contains('zeus-card-enter'), true);
-  assert.equal(env.first.classList.contains('zeus-card-from-top'), true);
-  env.listeners.get('animationcancel')({ target: env.first, animationName: 'zeusCardEnter' });
-  assert.equal(env.first.classList.contains('zeus-card-enter'), false);
-  assert.equal(env.first.classList.contains('zeus-card-from-top'), false);
+  assert.equal(env.first.classList.contains('zeus-card-enter'), false, 'the same card does not replay on re-entry');
+
+  const second = card();
+  env.surface.children.push(second);
+  env.mutations.callback([{ removedNodes: [], addedNodes: [second] }]);
+  animate([entry(second, { top: -120 })]);
+  assert.equal(second.classList.contains('zeus-card-enter'), true);
+  assert.equal(second.classList.contains('zeus-card-from-top'), true);
+  env.listeners.get('animationcancel')({ target: second, animationName: 'zeusCardEnter' });
+  assert.equal(second.classList.contains('zeus-card-enter'), false);
+  assert.equal(second.classList.contains('zeus-card-from-top'), false);
+});
+
+test('page or rail scrolling disconnects entrance observers and stops later animation', () => {
+  for (const scrollTarget of ['page', 'rail']) {
+    const env = boot();
+    const stop = scrollTarget === 'page'
+      ? env.windowListeners.get('scroll')
+      : env.surfaceListeners.get('scroll');
+    assert.equal(typeof stop, 'function');
+    stop();
+    assert.equal(env.intersection.disconnected, true, scrollTarget);
+    assert.equal(env.mutations.disconnected, true, scrollTarget);
+    assert.equal(env.intersection.targets.size, 0, scrollTarget);
+    assert.equal(env.windowListeners.has('scroll'), false, scrollTarget);
+    assert.equal(env.surfaceListeners.has('scroll'), false, scrollTarget);
+    env.intersection.callback([entry(env.first)]);
+    assert.equal(env.first.classList.contains('zeus-card-enter'), false, scrollTarget);
+  }
 });
 
 test('reduced motion, focused cards, and disconnected cards never animate', () => {
@@ -174,10 +222,17 @@ test('reduced motion, focused cards, and disconnected cards never animate', () =
   assert.equal(env.first.classList.contains('zeus-card-enter'), true);
   env.listeners.get('focusin')({ target: { closest: () => env.first } });
   assert.equal(env.first.classList.contains('zeus-card-enter'), false, 'focus cancels an entrance immediately');
-  env.first.classList.add('zeus-card-enter');
+  animate([entry(env.first)]);
+  assert.equal(env.first.classList.contains('zeus-card-enter'), false, 'focused cards do not replay an entrance');
+
+  const second = card();
+  env.surface.children.push(second);
+  env.mutations.callback([{ removedNodes: [], addedNodes: [second] }]);
+  animate([entry(second)]);
+  assert.equal(second.classList.contains('zeus-card-enter'), true);
   env.motion.matches = true;
   env.motion.changed({ matches: true });
-  assert.equal(env.first.classList.contains('zeus-card-enter'), false, 'a preference change clears active entrances');
+  assert.equal(second.classList.contains('zeus-card-enter'), false, 'a preference change clears active entrances');
 });
 
 test('posters stay visible by default and loading/error classes fail open', () => {

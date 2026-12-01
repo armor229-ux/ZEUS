@@ -1,5 +1,6 @@
 // Local-only browser regression. All external services and media are intercepted;
-// the fixtures do not prove real Vidora playback or Watch Party synchronization.
+// card entrances are initial-viewport only, and the fixtures do not prove real
+// Vidora playback or Watch Party synchronization.
 // LD_LIBRARY_PATH=/path/to/libs ZEUS_PLAYWRIGHT_MODULE=/path/to/playwright-core/index.mjs \
 //   ZEUS_CHROMIUM_PATH=/path/to/chromium node tests/website-motion-browser.mjs
 import assert from 'node:assert/strict';
@@ -131,7 +132,8 @@ try {
     await context.close();
   }
 
-  // Real grid, changing card positions in both directions, on desktop and mobile.
+  // Initial grid reveals are limited to the first viewport on desktop and mobile;
+  // later page and rail scrolling must not re-run card entrances.
   for (const width of [320, 375, 768, 1280]) {
     const { context, page, errors } = await setup({ width });
     await page.goto(base + '/browse.html');
@@ -153,16 +155,16 @@ try {
     await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; window.__motionEvents = []; window.scrollTo({ top: 1800, behavior: 'instant' }); });
     await page.waitForTimeout(900);
     const down = await page.evaluate(() => window.__motionEvents.filter(event => event.surface === 'browse-grid'));
-    assert.ok(down.length > 0 && down.length < 40, width + ': downward entry animates only nearby cards');
+    assert.equal(down.length, 0, width + ': scrolling does not animate cards outside the initial viewport');
     await page.evaluate(() => { window.scrollTo({ top: 2200, behavior: 'instant' }); });
     await page.waitForTimeout(900);
     await page.evaluate(() => { window.__motionEvents = []; window.scrollTo({ top: 1800, behavior: 'instant' }); });
     await page.waitForTimeout(900);
     const up = await page.evaluate(() => window.__motionEvents.filter(event => event.surface === 'browse-grid'));
-    assert.ok(up.some(event => event.fromTop), width + ': upward re-entry animates from the top');
+    assert.equal(up.length, 0, width + ': scrolling back up does not replay card entrances');
 
     // Focus remains visible and is never displaced by a reveal.
-    const card = page.locator('#browse-grid .movie-card').nth(up[0].index);
+    const card = page.locator('#browse-grid .movie-card').nth(10);
     await card.locator('.card-link').focus();
     const focused = await card.evaluate(element => {
       const link = element.querySelector('.card-link');
@@ -182,16 +184,16 @@ try {
       await page.evaluate(() => { document.activeElement.blur(); window.__motionEvents = []; });
       await page.mouse.move(4, 400);
       for (let i = 0; i < 8; i++) { await page.mouse.wheel(0, 120); await page.waitForTimeout(140); }
-      assert.ok(await page.evaluate(() => window.__motionEvents.length) > 0, 'wheel scrolling down reveals cards');
+      assert.equal(await page.evaluate(() => window.__motionEvents.length), 0, 'wheel scrolling down does not replay entrances');
       await page.evaluate(() => { window.__motionEvents = []; });
       for (let i = 0; i < 8; i++) { await page.mouse.wheel(0, -120); await page.waitForTimeout(140); }
-      assert.ok(await page.evaluate(() => window.__motionEvents.some(event => event.fromTop)), 'wheel scrolling up reveals cards');
+      assert.equal(await page.evaluate(() => window.__motionEvents.length), 0, 'wheel scrolling up does not replay entrances');
     }
     assert.deepEqual(errors, [], width + ': no page errors');
     await context.close();
   }
 
-  // The separate Continue Watching markup and horizontal rail cards are observed too.
+  // The initial-only gate also closes for page and horizontal rail scrolling.
   {
     const { context, page, errors } = await setup({ continueWatching: true });
     await page.goto(base + '/index.html');
@@ -202,18 +204,18 @@ try {
     await page.evaluate(() => { window.__motionEvents = []; });
     await page.locator('#section-continue').scrollIntoViewIfNeeded();
     await page.waitForTimeout(900);
-    assert.ok((await page.evaluate(() => window.__motionEvents)).some(event => event.surface === 'cw-row'),
-      'pre-existing Continue Watching cards get viewport re-entries');
+    assert.equal((await page.evaluate(() => window.__motionEvents)).some(event => event.surface === 'cw-row'), false,
+      'Continue Watching cards do not animate after page scrolling starts');
     await page.locator('#top10-row').scrollIntoViewIfNeeded();
     await page.waitForTimeout(900);
     await page.evaluate(() => { window.__motionEvents = []; const row = document.querySelector('#top10-row'); row.style.scrollBehavior = 'auto'; row.scrollLeft = row.scrollWidth; });
     await page.waitForTimeout(900);
-    assert.ok((await page.evaluate(() => window.__motionEvents)).some(event => event.surface === 'top10-row'),
-      'cards also enter during horizontal scrolling');
+    assert.equal((await page.evaluate(() => window.__motionEvents)).some(event => event.surface === 'top10-row'), false,
+      'horizontal scrolling does not replay card entrances');
     await page.evaluate(() => { window.__motionEvents = []; document.querySelector('#top10-row').scrollLeft = 0; });
     await page.waitForTimeout(900);
-    assert.ok((await page.evaluate(() => window.__motionEvents)).some(event => event.surface === 'top10-row'),
-      'horizontal cards re-enter in the other direction');
+    assert.equal((await page.evaluate(() => window.__motionEvents)).some(event => event.surface === 'top10-row'), false,
+      'horizontal cards do not re-enter in the reverse direction');
     assert.deepEqual(errors, []);
     await context.close();
   }
@@ -230,7 +232,8 @@ try {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.evaluate(() => window.scrollTo({ top: 2400, behavior: 'instant' }));
     await page.waitForTimeout(600);
-    assert.ok(await page.evaluate(() => window.__motionEvents.length) > 0, 'later entries respect a changed preference');
+    assert.equal(await page.evaluate(() => window.__motionEvents.length), 0,
+      'changing the preference does not reopen entrances after scrolling begins');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.evaluate(() => { window.__motionEvents = []; window.scrollTo({ top: 3000, behavior: 'instant' }); });
     await page.waitForTimeout(600);
@@ -255,7 +258,7 @@ try {
     await context.close();
   }
 
-  console.log('PASS: nonblocking loading, bidirectional grid/rail motion, dynamic cards, focus, layout and reduced-motion fallbacks (fixtures only).');
+  console.log('PASS: nonblocking loading, initial-only grid/rail entrances, dynamic cards, focus, layout and reduced-motion fallbacks (fixtures only).');
 } finally {
   if (browser) await browser.close();
   if (server) await new Promise(resolve => server.close(resolve));

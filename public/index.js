@@ -73,6 +73,7 @@ function initHomeSectionNavigation(hash) {
   function trackJump(alignInitial) {
     if (stopTracking) stopTracking();
     main.classList.add('zeus-measure-rails');
+    if (!heroReducedMotion()) document.documentElement.classList.add('zeus-home-fragment-scroll');
     // A single measurement before the browser's default fragment scroll keeps
     // content-visibility estimates from shifting the destination mid-flight.
     section.getBoundingClientRect();
@@ -87,6 +88,7 @@ function initHomeSectionNavigation(hash) {
       window.removeEventListener('scroll', onScroll);
       interrupts.forEach((type) => window.removeEventListener(type, interrupt));
       main.classList.remove('zeus-measure-rails');
+      document.documentElement.classList.remove('zeus-home-fragment-scroll');
       if (stopTracking === cleanup) stopTracking = null;
     };
     const interrupt = () => {
@@ -785,62 +787,56 @@ function updateHeroMuteButton() {
    HORIZONTAL SCROLL ARROWS (all content rows)
    ============================================================ */
 function initSectionArrows() {
+  const rows = new Map();
   $$('.scroll-btn').forEach((button) => {
     const row = $(button.dataset.target);
     if (!row) return;
 
-    // Scroll by ~85% of visible width
+    let state = rows.get(row);
+    if (!state) {
+      state = { row, prevBtn: null, nextBtn: null, cachedMax: 0, ticking: false };
+      rows.set(row, state);
+    }
+    if (button.classList.contains('prev')) state.prevBtn = button;
+    if (button.classList.contains('next')) state.nextBtn = button;
+
+    // Scroll by ~85% of visible width. The buttons retain native click,
+    // focus, and reduced-motion behavior; only their shared row bookkeeping
+    // is consolidated below.
     button.addEventListener('click', () => {
       const amount = row.clientWidth * CONFIG.scrollAmountRatio;
       const direction = button.classList.contains('next') ? 1 : -1;
       row.scrollBy({ left: amount * direction, behavior: heroReducedMotion() ? 'auto' : 'smooth' });
     });
+  });
 
-    // Enable/disable arrows at row edges.
-    //
-    // 60FPS BOARD (PART 2): the ACTIVE scroll handler below reads
-    // ONLY row.scrollLeft (a compositor-cached scroll position —
-    // never a forced reflow). Every layout read (scrollWidth /
-    // clientWidth) and DOM query (arrow buttons) is cached once
-    // on load/resize — discrete events — and the rAF callback
-    // just compares cached numbers.
-    let prevBtn = null;
-    let nextBtn = null;
-    let cachedMax = 0;
-
+  rows.forEach((state) => {
+    const { row, prevBtn, nextBtn } = state;
     const cacheRowMetrics = () => {
-      prevBtn = row.parentElement.querySelector(`.scroll-btn.prev[data-target="${button.dataset.target}"]`);
-      nextBtn = row.parentElement.querySelector(`.scroll-btn.next[data-target="${button.dataset.target}"]`);
-      cachedMax = row.scrollWidth - row.clientWidth;
+      state.cachedMax = Math.max(0, row.scrollWidth - row.clientWidth);
     };
-
     const updateArrows = () => {
       cacheRowMetrics();
       if (prevBtn) prevBtn.disabled = row.scrollLeft <= 4;
-      if (nextBtn) nextBtn.disabled = row.scrollLeft >= cachedMax - 4;
+      if (nextBtn) nextBtn.disabled = row.scrollLeft >= state.cachedMax - 4;
     };
 
-    let ticking = false;
+    // One passive listener and one rAF update per rail, regardless of its
+    // number of arrow buttons. The hot path reads only cached scroll state.
     row.addEventListener('scroll', () => {
-      if (!ticking) {
-        window.requestAnimationFrame(() => {
-          // Hot path: scrollLeft only — zero layout reads, zero
-          // DOM queries, zero allocations while the rail moves.
-          if (prevBtn) prevBtn.disabled = row.scrollLeft <= 4;
-          if (nextBtn) nextBtn.disabled = row.scrollLeft >= cachedMax - 4;
-          ticking = false;
-        });
-        ticking = true;
-      }
+      if (state.ticking) return;
+      state.ticking = true;
+      window.requestAnimationFrame(() => {
+        if (prevBtn) prevBtn.disabled = row.scrollLeft <= 4;
+        if (nextBtn) nextBtn.disabled = row.scrollLeft >= state.cachedMax - 4;
+        state.ticking = false;
+      });
     }, { passive: true });
 
-    // Initial state + after content loads (metrics re-cached on
-    // these DISCRETE events, never inside the scroll handler)
     updateArrows();
     row.addEventListener('zeus-row-content', updateArrows);
-    const afterLoad = () => updateArrows();
-    setTimeout(afterLoad, 1500);
-    setTimeout(afterLoad, 3500);
-    window.addEventListener('resize', debounce(() => { cacheRowMetrics(); updateArrows(); }, 200), { passive: true });
+    setTimeout(updateArrows, 1500);
+    setTimeout(updateArrows, 3500);
+    window.addEventListener('resize', debounce(updateArrows, 200), { passive: true });
   });
 }

@@ -371,18 +371,40 @@ try {
       glass: getComputedStyle(document.documentElement).getPropertyValue('--zeus-glass-rgb').trim() }));
     await page.locator('main.settings-page label:has(input[name="theme"][value="bright"])').click();
     assert.equal(await page.locator('html').getAttribute('data-theme'), 'bright');
-    // The existing fast-scroll guard temporarily makes the navbar solid.
-    await page.waitForFunction(() => getComputedStyle(document.querySelector('.zeus-navpill')).backgroundImage.includes('linear-gradient'));
-    const after = await page.evaluate(() => ({ stored: JSON.parse(localStorage.getItem('zeus_settings')),
-      glass: getComputedStyle(document.documentElement).getPropertyValue('--zeus-glass-rgb').trim(),
-      surface: getComputedStyle(document.documentElement).getPropertyValue('--zeus-surface').trim(),
-      bodyOpacity: getComputedStyle(document.body).opacity,
-      navImage: getComputedStyle(document.querySelector('.zeus-navpill')).backgroundImage,
-      navText: getComputedStyle(document.querySelector('.zeus-nav-search')).color,
-      cardBackground: getComputedStyle(document.querySelector('.settings-card')).backgroundColor,
-      cardText: getComputedStyle(document.querySelector('.settings-card-title')).color,
-      cardMuted: getComputedStyle(document.querySelector('.settings-card-sub')).color,
-      cardOpacity: getComputedStyle(document.querySelector('.settings-card-title')).opacity }));
+    // Clicking a theme control can scroll this long page. The fast-scroll
+    // guard temporarily makes the navbar solid, so capture only after its
+    // normal gradient has stayed active beyond the 140ms settle interval.
+    const afterHandle = await page.waitForFunction(() => {
+      const navImage = getComputedStyle(document.querySelector('.zeus-navpill')).backgroundImage;
+      const settled = document.body.dataset.scrollFast !== '1' && navImage.includes('linear-gradient');
+
+      if (!settled) {
+        window.__zeusGlassStableSince = null;
+        return false;
+      }
+
+      const now = performance.now();
+      if (window.__zeusGlassStableSince == null) {
+        window.__zeusGlassStableSince = now;
+        return false;
+      }
+      if (now - window.__zeusGlassStableSince < 180) return false;
+
+      return {
+        stored: JSON.parse(localStorage.getItem('zeus_settings')),
+        glass: getComputedStyle(document.documentElement).getPropertyValue('--zeus-glass-rgb').trim(),
+        surface: getComputedStyle(document.documentElement).getPropertyValue('--zeus-surface').trim(),
+        bodyOpacity: getComputedStyle(document.body).opacity,
+        navImage,
+        navText: getComputedStyle(document.querySelector('.zeus-nav-search')).color,
+        cardBackground: getComputedStyle(document.querySelector('.settings-card')).backgroundColor,
+        cardText: getComputedStyle(document.querySelector('.settings-card-title')).color,
+        cardMuted: getComputedStyle(document.querySelector('.settings-card-sub')).color,
+        cardOpacity: getComputedStyle(document.querySelector('.settings-card-title')).opacity
+      };
+    }, null, { polling: 'raf' });
+    const after = await afterHandle.jsonValue();
+    await afterHandle.dispose();
     assert.notEqual(after.glass, before.glass, 'Bright raises the glass tone');
     assert.equal(after.surface, '#292139', 'custom surface setting is preserved');
     assert.equal(after.stored.quality, '720p'); assert.equal(after.stored.autoplayNext, true);
@@ -395,7 +417,7 @@ try {
       assert.ok(contrast(rgbComponents(color), cardSurface) >= 4.5, 'settings text over bright artwork');
     }
     const stops = [...after.navImage.matchAll(/rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/g)];
-    assert.ok(stops.length >= 2);
+    assert.ok(stops.length >= 2, `expected both neutral-glass gradient stops: ${after.navImage}`);
     for (const stop of stops) {
       const alpha = Number(stop[4]);
       assert.ok(alpha >= .68 && alpha <= .73, `glass alpha ${alpha}`);

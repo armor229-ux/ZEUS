@@ -16,8 +16,8 @@
   var tintColors = { violet: '#ae94ff', blue: '#70a5eb', rose: '#e580b0' };
   var colorDefaults = {
     primary: '#beaaff', secondary: '#bfb0eb', ambient: '#ae94ff',
-    surface: '#1a1923', text: '#f5f5f7', muted: '#bdb9c8',
-    border: '#e8e2f4', button: '#d2c2f1', logo: '#b59af4'
+    surface: '#181a1e', text: '#f5f5f7', muted: '#b9bdc3',
+    border: '#e1e4e8', button: '#d2c2f1', logo: '#b59af4'
   };
   var colorNames = Object.keys(colorDefaults);
   var current = null;

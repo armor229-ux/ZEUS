@@ -1141,21 +1141,24 @@ function initCardEntrances() {
   const surfaces = document.querySelectorAll('.movies-row, .movies-grid');
   if (!surfaces.length) return;
   cardEntrancesInitialized = true;
+  // Keep the short entrance effect for the first viewport only. Replaying it
+  // as every poster enters a rail during wheel, touch, or arrow scrolling adds
+  // style work to the exact interaction this observer should stay out of.
+  if ((window.scrollY || document.documentElement.scrollTop || 0) > 2) return;
 
   const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
-  const lastEntrance = new WeakMap();
+  let initialViewportOpen = true;
+  const animatedCards = new WeakSet();
   const observer = new IntersectionObserver((entries) => {
     entries.forEach((entry) => {
       const card = entry.target;
-      if (!entry.isIntersecting || !card.isConnected ||
+      if (!initialViewportOpen || !entry.isIntersecting || !card.isConnected || animatedCards.has(card) ||
           (reducedMotion && reducedMotion.matches) ||
           (document.documentElement && document.documentElement.hasAttribute('data-reduce-motion')) ||
           card.contains(document.activeElement)) return;
 
-      // A small cooldown avoids flickering if a card straddles a viewport edge.
-      const previous = lastEntrance.get(card);
-      if (previous !== undefined && entry.time - previous < 700) return;
-      lastEntrance.set(card, entry.time);
+      // A card animates at most once, while it is entering the initial view.
+      animatedCards.add(card);
       card.classList.toggle('zeus-card-from-top', entry.boundingClientRect.top < 0);
       card.classList.add('zeus-card-enter');
     });
@@ -1199,6 +1202,17 @@ function initCardEntrances() {
     surface.querySelectorAll(':scope > .movie-card').forEach((card) => observer.observe(card));
     mutations.observe(surface, { childList: true });
   });
+
+  const stopInitialEntrances = () => {
+    if (!initialViewportOpen) return;
+    initialViewportOpen = false;
+    observer.disconnect();
+    mutations.disconnect();
+    window.removeEventListener('scroll', stopInitialEntrances);
+    surfaces.forEach((surface) => surface.removeEventListener('scroll', stopInitialEntrances));
+  };
+  window.addEventListener('scroll', stopInitialEntrances, { passive: true });
+  surfaces.forEach((surface) => surface.addEventListener('scroll', stopInitialEntrances, { passive: true }));
 }
 
 function initCommonUI() {
