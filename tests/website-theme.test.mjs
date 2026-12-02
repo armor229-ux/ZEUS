@@ -15,9 +15,10 @@ const css = read('zeus-theme.css');
 function boot(raw, blocked = false) {
   const attributes = new Map(), properties = new Map(), listeners = new Map(), events = [];
   let stored = raw;
-  const document = { documentElement: {
+  const document = { readyState: 'loading', addEventListener() {}, documentElement: {
     setAttribute(name, value) { attributes.set(name, value); },
     removeAttribute(name) { attributes.delete(name); },
+    hasAttribute(name) { return attributes.has(name); },
     style: { setProperty(name, value) { properties.set(name, value); } }
   } };
   const window = {
@@ -32,7 +33,7 @@ function boot(raw, blocked = false) {
 const plain = value => JSON.parse(JSON.stringify(value));
 const defaults = {
   accent: 'violet', theme: 'dark', ambient: 'subtle', ambientTint: 'accent',
-  glass: 'soft', logo: 'original', reduceMotion: false,
+  glass: 'soft', logo: 'original', seasonalEffect: 'auto', reduceMotion: false,
   colors: { primary: '#beaaff', secondary: '#bfb0eb', ambient: '#ae94ff', surface: '#181a1e',
     text: '#f5f5f7', muted: '#b9bdc3', border: '#e1e4e8', button: '#d2c2f1', logo: '#b59af4' }
 };
@@ -58,6 +59,7 @@ test('appearance has safe neutral defaults, including when storage is blocked or
     assert.deepEqual(plain(env.window.ZeusTheme.read()), defaults);
     assert.equal(env.attributes.get('data-accent'), 'violet');
     assert.equal(env.attributes.get('data-logo'), 'original');
+    assert.equal(env.attributes.get('data-seasonal-effect'), 'auto');
     assert.equal(env.properties.get('--zeus-logo-mark'), defaults.colors.logo);
     assert.equal(env.getStored(), raw, 'reading does not migrate or rewrite data');
   }
@@ -65,7 +67,7 @@ test('appearance has safe neutral defaults, including when storage is blocked or
 
 test('only enumerated settings and validated hex colours reach the document', () => {
   const raw = JSON.stringify({ accent: 'url(unsafe)', theme: 'unexpected', ambient: -1, ambientTint: '<svg>',
-    glass: 'bad', logo: 'replacement', reduceMotion: 'true', colors: { primary: 'red; background:url(evil)', surface: '#fff' } });
+    glass: 'bad', logo: 'replacement', seasonalEffect: 'url(unsafe)', reduceMotion: 'true', colors: { primary: 'red; background:url(evil)', surface: '#fff' } });
   const env = boot(raw);
   assert.deepEqual(plain(env.window.ZeusTheme.read()), defaults);
   assert.equal(env.getStored(), raw);
@@ -73,7 +75,7 @@ test('only enumerated settings and validated hex colours reach the document', ()
     assert.match(value, key.endsWith('-rgb') ? /^\d{1,3}, \d{1,3}, \d{1,3}$/ : /^#[0-9a-f]{6}$/);
   }
   env.setStored(JSON.stringify({ accent: 'emerald', theme: 'amoled', ambient: 'off', ambientTint: 'blue',
-    glass: 'solid', logo: 'monochrome', reduceMotion: true }));
+    glass: 'solid', logo: 'monochrome', seasonalEffect: 'leaves', reduceMotion: true }));
   env.listeners.get('storage')({ key: 'zeus_settings' });
   assert.equal(env.attributes.get('data-accent'), 'emerald');
   assert.equal(env.attributes.get('data-theme'), 'dark', 'legacy AMOLED resolves to Dark without rewriting storage');
@@ -81,6 +83,7 @@ test('only enumerated settings and validated hex colours reach the document', ()
   assert.equal(env.attributes.get('data-ambient-tint'), 'blue');
   assert.equal(env.attributes.get('data-glass'), 'solid');
   assert.equal(env.attributes.get('data-logo'), 'monochrome');
+  assert.equal(env.attributes.get('data-seasonal-effect'), 'leaves');
   assert.equal(env.attributes.get('data-reduce-motion'), '1');
   assert.equal(env.properties.get('--zeus-logo-mark'), '#d6d3dc');
   assert.equal(env.events.at(-1).type, 'zeus-theme-change');
@@ -158,11 +161,25 @@ test('every shipped HTML route loads a versioned local theme before body content
   for (const name of pages) {
     const page = read(name), end = page.indexOf('</head>');
     // The shared appearance also powers Settings on the separate party page.
-    for (const asset of ['zeus-theme.css?v=8', 'zeus-theme.js?v=5']) {
+    for (const asset of ['zeus-theme.css?v=9', 'zeus-theme.js?v=6']) {
       assert.ok(page.indexOf(asset) >= 0 && page.indexOf(asset) < end, name + ': ' + asset);
     }
     assert.ok(page.includes('logo.svg?v=2'), name + ': versioned official logo');
   }
+  const settings = read('settings.html');
+  assert.match(settings, /id="appearance-seasonal-effect" data-setting="seasonalEffect"/);
+  for (const option of ['auto', 'snow', 'leaves', 'off']) assert.match(settings, new RegExp('option value="' + option + '"'));
+});
+
+test('seasonal effects use one background-only canvas, with reduced-motion and no-network safeguards', () => {
+  const effect = source.slice(source.indexOf('// One transparent, non-interactive canvas'));
+  assert.ok(effect.includes('requestAnimationFrame'));
+  assert.ok(effect.includes('cancelAnimationFrame'));
+  assert.ok(effect.includes("document.hidden"));
+  assert.ok(effect.includes("prefers-reduced-motion: reduce"));
+  assert.doesNotMatch(effect, /\b(?:fetch|XMLHttpRequest|WebSocket|Image)\b/);
+  assert.match(css, /#zeus-seasonal-canvas[\s\S]*?pointer-events:\s*none/);
+  assert.match(css, /#zeus-seasonal-canvas[\s\S]*?z-index:\s*-1/);
 });
 
 test('official mark geometry and white wordmark are preserved, with a purple fallback and solid glass fallback', () => {
