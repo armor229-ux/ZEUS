@@ -105,6 +105,10 @@ const vidyFixture = `<!doctype html><meta charset="utf-8"><body>
 addEventListener('message',event=>window.__receivedCommands=(window.__receivedCommands||[]).concat([event.data]));
 document.getElementById('play').onclick=()=>parent.postMessage(JSON.stringify({type:'PLAYER_EVENT',event:'play'}),'*');
 </script></body>`;
+const netplayzFixture = `<!doctype html><meta charset="utf-8"><body>
+<button id="play-now">Play now</button><div id="player-ui" hidden>Netplayz in-frame player fixture</div>
+<script>document.getElementById('play-now').onclick=()=>document.getElementById('player-ui').hidden=false;</script>
+</body>`;
 
 async function waitUntil(fn, label, timeout = 15000) {
   const deadline = Date.now() + timeout;
@@ -210,6 +214,9 @@ try {
       } else if (url.startsWith('https://vidy.st/') || url.startsWith('https://www.vidy.st/')) {
         requests.push({ id, url });
         await route.fulfill({ status: 200, contentType: 'text/html', body: vidyFixture });
+      } else if (url.startsWith('https://netplayz.top/watch?')) {
+        requests.push({ id, url });
+        await route.fulfill({ status: 200, contentType: 'text/html', body: netplayzFixture });
       } else if (url.startsWith('https://vidora.ac/')) {
         requests.push({ id, url });
         await route.fulfill({ status: 200, contentType: 'text/html', body: normalFixture });
@@ -247,6 +254,23 @@ try {
   await host.page.waitForFunction(() => document.querySelector('#provider-status')?.textContent.includes('documented play event'));
   assert.equal(await host.page.frameLocator('#player-frame').locator('body').evaluate(() => (window.__receivedCommands || []).length), 0,
     'ZEUS sends no undocumented control messages to Vidy');
+  assert.equal(await host.page.locator('.server-item[data-server="netplayz"]').count(), 1, 'Netplayz is available for the supplied movie route');
+  await host.page.locator('#servers-btn').click();
+  await host.page.locator('.server-item[data-server="netplayz"]').click();
+  await host.page.waitForFunction(() => document.querySelector('#player-frame')?.src === 'https://netplayz.top/watch?type=movie&id=533533');
+  await host.page.waitForFunction(() => getComputedStyle(document.querySelector('#server-modal')).visibility === 'hidden');
+  assert.equal(await host.page.locator('#player-wrapper iframe').count(), 1, 'Netplayz reuses the existing player iframe');
+  assert.equal(await host.page.locator('#player-frame').getAttribute('title'), 'Netplayz movie page and player');
+  await host.page.frameLocator('#player-frame').locator('#play-now').click();
+  await host.page.frameLocator('#player-frame').locator('#player-ui').waitFor();
+  await host.page.waitForFunction(() => document.querySelector('#provider-status')?.textContent.includes('public movie page loaded'));
+  assert.ok(requests.some(request => request.id === 'host' && request.url === 'https://netplayz.top/watch?type=movie&id=533533'));
+  const tvPage = await host.context.newPage();
+  await tvPage.goto(base + '/watch.html?id=1399&type=tv&season=1&episode=1');
+  await tvPage.waitForSelector('#watch-party-btn');
+  assert.equal(await tvPage.locator('.server-item[data-server="netplayz"]').count(), 0,
+    'the movie-only example does not invent a TV/episode route');
+  await tvPage.close();
   await host.page.locator('#servers-btn').click();
   await host.page.locator('.server-item[data-server="vidora"]').click();
   await host.page.waitForFunction(() => document.querySelector('#player-frame')?.src.startsWith('https://vidora.ac/movie/533533'));
