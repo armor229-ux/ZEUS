@@ -13,9 +13,10 @@ const sandbox = { window: {} };
 vm.runInNewContext(source, sandbox, { filename: 'external-provider-links.js' });
 const providers = sandbox.window.ZeusExternalProviders;
 
-test('external provider URLs use only documented Vidy title routes and the Netplayz homepage', () => {
+test('external provider URLs use only documented Vidy title routes', () => {
   assert.equal(providers.vidyHome, 'https://www.vidy.st/');
-  assert.equal(providers.netplayzHome, 'https://netplayz.top/');
+  assert.equal(providers.netplayzHome, undefined);
+  assert.equal(providers.netplayzMovieWatchUrl, undefined);
   assert.equal(providers.vidyUrl({ id: '315162', type: 'movie' }), 'https://www.vidy.st/movie/315162');
   assert.equal(providers.vidyUrl({ tmdb_id: '1399', media_type: 'tv', season: '2', episode: '7' }),
     'https://www.vidy.st/tv/1399/2/7');
@@ -35,16 +36,6 @@ test('invalid or unsupported media falls back to Vidy home rather than construct
 });
 
 
-test('Netplayz builds only the supplied public movie Watch URL', () => {
-  assert.equal(providers.netplayzMovieWatchUrl({ id: '1255833', type: 'movie' }),
-    'https://netplayz.top/watch?type=movie&id=1255833');
-  assert.equal(providers.netplayzMovieWatchUrl({ tmdb_id: '1255833', media_type: 'movie' }),
-    'https://netplayz.top/watch?type=movie&id=1255833');
-  for (const media of [null, { id: '1255833', type: 'tv', season: 1, episode: 1 },
-    { id: '1/../2', type: 'movie' }, { id: '1255833', type: 'anime' }])
-    assert.equal(providers.netplayzMovieWatchUrl(media), '');
-});
-
 test('Vidy iframe helper uses the documented TMDB movie and TV episode routes', () => {
   assert.equal(providers.vidyEmbedOrigin, 'https://vidy.st');
   assert.equal(providers.vidyEmbedUrl({ id: '315162', type: 'movie' }), 'https://vidy.st/movie/315162');
@@ -55,13 +46,12 @@ test('Vidy iframe helper uses the documented TMDB movie and TV episode routes', 
     assert.equal(providers.vidyEmbedUrl(media), '');
 });
 
-test('normal viewing keeps Vidora first and embeds Vidy plus the supplied Netplayz movie page', () => {
+test('normal viewing keeps Vidora first, embeds Vidy, and excludes Netplayz', () => {
   const serverIds = [...watchHtml.matchAll(/class="server-item" data-server="([^"]+)"/g)].map(match => match[1]);
-  assert.deepEqual(serverIds, ['vidora', 'vidy', 'netplayz']);
+  assert.deepEqual(serverIds, ['vidora', 'vidy']);
   assert.equal((watchHtml.match(/<iframe id="player-frame"/g) || []).length, 1, 'provider switches share one player iframe');
-  assert.match(watchHtml, /No TV route is inferred/);
-  assert.doesNotMatch(watchHtml, /watch-vidy-link|watch-netplayz-link|external-provider-card/);
-  assert.match(watchHtml, /script src="external-provider-links\.js\?v=3"/);
+  assert.doesNotMatch(watchHtml, /data-server="netplayz"|watch-vidy-link|watch-netplayz-link|external-provider-card/);
+  assert.match(watchHtml, /script src="external-provider-links\.js\?v=4"/);
 });
 
 test('Watch Party keeps CineSrc embedded and labels both other providers as unsynchronized external links', () => {
@@ -70,8 +60,9 @@ test('Watch Party keeps CineSrc embedded and labels both other providers as unsy
   assert.doesNotMatch(csp, /vidy\.st|netplayz\.top/);
   assert.equal((partyHtml.match(/<iframe\b/g) || []).length, 1);
   assert.match(partyHtml, /id="party-vidy-link"[^>]+target="_blank" rel="noopener noreferrer"/);
-  assert.match(partyHtml, /id="party-netplayz-link"[^>]+target="_blank" rel="noopener noreferrer"/);
-  assert.equal((partyHtml.match(/opens separately — not synchronized/g) || []).length, 2);
+  assert.doesNotMatch(partyHtml, /netplayz\.top|party-netplayz-link/);
+  assert.equal((partyHtml.match(/opens separately — not synchronized/g) || []).length, 1);
   assert.match(partyHtml, /CineSrc remains the synchronized party player/);
+  assert.match(partyHtml, /external-provider-links\.js\?v=2/);
   assert.match(partyHtml, /do not sync video on another site/);
 });

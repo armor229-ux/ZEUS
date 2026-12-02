@@ -3,8 +3,6 @@
   'use strict';
 
   const VIDY_HOME = 'https://www.vidy.st/';
-  const NETPLAYZ_HOME = 'https://netplayz.top/';
-  const NETPLAYZ_ORIGIN = 'https://netplayz.top';
   const VIDY_EMBED_ORIGIN = 'https://vidy.st';
 
   function positiveInteger(value, maximum) {
@@ -15,16 +13,6 @@
   function documentedInteger(value, fallback, maximum) {
     if (value == null || String(value).trim() === '') return fallback;
     return positiveInteger(value, maximum);
-  }
-
-  // Netplayz's public Watch page example was supplied directly by the user.
-  // Only its movie route is implemented; no TV route or stream URL is inferred.
-  function netplayzMovieWatchUrl(media) {
-    const item = media || {};
-    const id = String(item.id ?? item.tmdbId ?? item.tmdb_id ?? '').trim();
-    const type = item.type ?? item.mediaType ?? item.media_type;
-    if (type !== 'movie' || !/^[0-9]{1,12}$/.test(id)) return '';
-    return NETPLAYZ_ORIGIN + '/watch?type=movie&id=' + id;
   }
 
   function vidyEmbedUrl(media) {
@@ -62,8 +50,6 @@
 
   global.ZeusExternalProviders = Object.freeze({
     vidyHome: VIDY_HOME,
-    netplayzHome: NETPLAYZ_HOME,
-    netplayzMovieWatchUrl,
     vidyUrl,
     vidyEmbedOrigin: VIDY_EMBED_ORIGIN,
     vidyEmbedUrl

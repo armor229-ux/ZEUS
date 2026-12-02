@@ -1,13 +1,11 @@
 /* ============================================================
    ZEUS - watch.js
-   Premium video player page (1Tube / Netplayz "floating
-   controls" style):
+   Premium video player page with floating controls:
    - Cinematic entrance lighting on open (click skips)
    - Top chrome bar: back + title + runtime on the left; the
      🌐 Servers picker on the right.
    - Providers in the Servers modal: Vidora remains the default;
-     Vidy uses only its documented movie/TV routes. Netplayz is not
-     selectable because no official embed/player method is verified.
+     Vidy uses only its documented movie/TV routes.
    - SERVER LOADING (loadServerInIframe): an iframe load/error/timeout
      reports document navigation only, not playable media. Provider
      page-load hints appear in the selector; Vidy playback events are
@@ -37,12 +35,10 @@
 
 /* ---------------- Supported provider URL builders ----------------
    Vidora's normal player route is unchanged. Vidy uses its documented
-   title-specific routes. Netplayz uses only the public movie Watch URL the
-   user supplied; no TV URL, stream endpoint, or remote-control API is inferred. */
+   title-specific routes exposed by external-provider-links.js. */
 const SERVER_URLS = {
   vidora: (id, s, e, type) => type === 'tv' ? `https://vidora.ac/tv/${id}/${s}/${e}` : `https://vidora.ac/movie/${id}`,
-  vidy: (id, s, e, type) => window.ZeusExternalProviders?.vidyEmbedUrl({ id, type, season: s, episode: e }) || null,
-  netplayz: (id, s, e, type) => window.ZeusExternalProviders?.netplayzMovieWatchUrl({ id, type }) || null
+  vidy: (id, s, e, type) => window.ZeusExternalProviders?.vidyEmbedUrl({ id, type, season: s, episode: e }) || null
 };
 
 /* localStorage keys (independent of the watchlist storage) */
@@ -419,7 +415,6 @@ window.addEventListener('message', (event) => {
       return;
     }
 
-    // Netplayz has no documented event contract; don't infer its messages.
     if (provider !== 'vidora') return;
     if (!autoNextEnabled || !serverLoaded) return;
     let frameOrigin = '';
@@ -469,10 +464,6 @@ function initServerList() {
   list.querySelectorAll('.server-item').forEach((btn) => {
     const server = { id: btn.dataset.server, name: btn.dataset.name || btn.dataset.server, el: btn };
     if (!SERVER_URLS[server.id]) return; // unknown key — never wire it
-    if (server.id === 'netplayz' && !buildServerUrl(server)) {
-      btn.remove(); // only the supplied movie URL is supported; do not guess a TV route
-      return;
-    }
     SERVER_LIST.push(server);
     // status dot + "Unstable" label are injected here so the
     // static HTML list stays exactly as authored
@@ -1202,7 +1193,6 @@ async function setActiveServer(server, viaFallback = false, reason = 'manual') {
   const url = buildServerUrl(server);
   if (!url) {
     if (server.id === 'vidy') showPlayerError('Vidy needs a valid TMDB movie ID or TV season/episode. No guessed route will be loaded.');
-    if (server.id === 'netplayz') showPlayerError('The supplied Netplayz route is for movies only. No TV or episode route was inferred.');
     return false;
   }
   const frame = $('#player-frame');
@@ -1210,9 +1200,6 @@ async function setActiveServer(server, viaFallback = false, reason = 'manual') {
   if (server.id === 'vidy') {
     frame.title = 'Vidy video player';
     frame.setAttribute('allow', 'encrypted-media; autoplay *; fullscreen *');
-  } else if (server.id === 'netplayz') {
-    frame.title = 'Netplayz movie page and player';
-    frame.setAttribute('allow', 'autoplay; encrypted-media; fullscreen; picture-in-picture');
   } else {
     frame.title = 'Video player';
     frame.setAttribute('allow', 'autoplay; encrypted-media; fullscreen; picture-in-picture');
@@ -1243,8 +1230,6 @@ async function setActiveServer(server, viaFallback = false, reason = 'manual') {
       setProviderStatus(vidyPlaybackEventSeen
         ? 'Vidy has sent a documented playback event. Use its controls inside the embed; ZEUS does not control or synchronize Vidy.'
         : 'Vidy’s player page loaded. This does not confirm playable media; use the controls inside the embed. ZEUS does not control or synchronize Vidy.');
-    } else if (server.id === 'netplayz') {
-      setProviderStatus('Netplayz’s public movie page loaded inside the player. It may show its own Play now UI; use the controls in the frame. A page load does not confirm playback, and ZEUS will not extract streams or bypass frame restrictions.');
     } else setProviderStatus('');
     return true;
   }
@@ -1253,10 +1238,8 @@ async function setActiveServer(server, viaFallback = false, reason = 'manual') {
   frame.src = 'about:blank'; // stop a timed-out navigation/player before any replacement
   recordServerResult(server.id, false);
   finishManualSourceCheck();
-  if ((server.id === 'vidy' || server.id === 'netplayz') && reason !== 'auto') {
-    showPlayerError(server.id === 'vidy'
-      ? 'Vidy did not finish loading. The browser may have blocked the frame; try Vidora. ZEUS will not proxy the stream or bypass frame restrictions.'
-      : 'Netplayz did not finish loading. Browser frame restrictions may apply; try Vidora or Vidy. ZEUS will not proxy streams or bypass restrictions.');
+  if (server.id === 'vidy' && reason !== 'auto') {
+    showPlayerError('Vidy did not finish loading. The browser may have blocked the frame; try Vidora. ZEUS will not proxy the stream or bypass frame restrictions.');
     return false;
   }
   if (reason !== 'auto') {
@@ -1320,9 +1303,7 @@ function showPlayerLoading(show, server = activeServer) {
   if (show && message) {
     message.textContent = server && server.id === 'vidy'
       ? 'Loading Vidy’s documented embed route. A frame load does not confirm playable media; use Vidy’s controls inside the player.'
-      : server && server.id === 'netplayz'
-        ? 'Loading Netplayz’s public movie page. It may show its own Play now controls; this frame load will not confirm playback.'
-        : 'Loading stream… if this server does not respond, we will try the next provider automatically.';
+      : 'Loading stream… if this server does not respond, we will try the next provider automatically.';
   }
   if (show) setProviderStatus('');
 }
