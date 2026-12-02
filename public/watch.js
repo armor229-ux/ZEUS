@@ -5,15 +5,13 @@
    - Cinematic entrance lighting on open (click skips)
    - Top chrome bar: back + title + runtime on the left; the
      🌐 Servers picker on the right.
-   - Grouped server list in the Servers modal (Recommended /
-     Reliable / Asian dramas) — nine sources defined in the
-     SERVER_URLS map and authored statically in watch.html
-     (#server-list). Active server = cyan border; the status
-     dot + "Unstable" pill are injected by watch.js.
-   - SERVER LOADING (loadServerInIframe): success = the iframe
-     LOADS within the timeout (10s per try) — plain and simple.
-     A load timeout records a real FAIL (red); a confirmed load
-     records OK (green) and is saved as the user's default.
+   - Providers in the Servers modal: Vidora remains the default;
+     Vidy uses only its documented movie/TV routes. Netplayz is not
+     selectable because no official embed/player method is verified.
+   - SERVER LOADING (loadServerInIframe): an iframe load/error/timeout
+     reports document navigation only, not playable media. Provider
+     page-load hints appear in the selector; Vidy playback events are
+     separately origin-checked against its documented message format.
    - Engine health stats in localStorage (zeus_engine_stats_v2,
      ok/fail timestamp arrays capped at 10 per 24h), strict
      FAILED rule (confirmed events only), "Test servers" bulk
@@ -23,12 +21,10 @@
      "Unstable" labels (confirmed evidence only) and a "Reset
      status" button that wipes stale health data.
    - AUTO (Source Checker, ON by default — zeus_auto_mode_v1):
-     triggered ONLY by the "AUTO Best" button inside the
-     Servers modal. autoSelectBestServer() simply tries every
-     VISIBLE server in list order (no preflight filtering) and
-     keeps the first one that loads; all-fail falls back to the
-     first server (or AutoNext hops on TV). A dead server
-     triggers the same pass automatically.
+     tries visible provider pages in list order and keeps the first
+     iframe document that loads. This is not proof of playable media;
+     Vidy playback is observed only through its documented outbound
+     PLAYER_EVENT messages. A dead page may trigger another provider.
    - AutoNext Episode toggle (TV only, below the player): when
      ON, the next episode loads automatically when the video
      ends (postMessage from the source player) or when every
@@ -39,18 +35,13 @@
 
 'use strict';
 
-/* ---------------- Server URL map (Vidora is the only streaming provider) ----------------
-   One builder per server: (id, season, episode, type) ->
-   embed URL. Keys match the data-server attributes of the
-   static #server-list markup in watch.html. Vidora is the ONLY
-   streaming provider on this site, using its documented
-   endpoints as published (vidora.ac, "API Documentation"):
-   Movies: https://vidora.ac/movie/{tmdbId}
-   Shows:  https://vidora.ac/tv/{tmdbId}/{season}/{episode}
-   The TV form requires non-empty season/episode; buildServerUrl
-   always passes currentSeason/currentEpisode, which default to 1. */
+/* ---------------- Supported provider URL builders ----------------
+   Vidora's normal player route is unchanged. Vidy URLs are built only via
+   the documented routes exposed by external-provider-links.js. Netplayz
+   has no verified official embed route and is deliberately not selectable. */
 const SERVER_URLS = {
-  vidora: (id, s, e, type) => type === 'tv' ? `https://vidora.ac/tv/${id}/${s}/${e}` : `https://vidora.ac/movie/${id}`
+  vidora: (id, s, e, type) => type === 'tv' ? `https://vidora.ac/tv/${id}/${s}/${e}` : `https://vidora.ac/movie/${id}`,
+  vidy: (id, s, e, type) => window.ZeusExternalProviders?.vidyEmbedUrl({ id, type, season: s, episode: e }) || null
 };
 
 /* localStorage keys (independent of the watchlist storage) */
@@ -138,7 +129,8 @@ let episodeCache = new Map();     // seasonNumber -> episodes[]
 let infoLoaded = false;
 
 /* Auto-fallback state */
-let serverLoaded = false;         // has the current iframe confirmed a load?
+let serverLoaded = false;         // the current iframe document loaded; not proof of playable media
+let vidyPlaybackEventSeen = false; // only Vidy's documented outbound event marks playback activity
 let fallbacksUsed = 0;            // auto-switch cycles since the last manual pick
 const MAX_AUTO_FALLBACKS = 4;     // guard: at most 4 automatic fallback cycles
 
@@ -157,13 +149,6 @@ let autoNextEnabled = false;     // AutoNext Episode toggle (zeus_autonext_v1)
 let autoNextFailHops = 0;        // consecutive failure-triggered hops (guard against loops)
 let lastAutoNextAt = 0;          // cooldown between AutoNext advances
 const AUTO_NEXT_MAX_FAIL_HOPS = 3;
-
-function updateVidyExternalLink() {
-  const link = $('#watch-vidy-link');
-  const providers = window.ZeusExternalProviders;
-  if (!link || !providers || typeof providers.vidyUrl !== 'function') return;
-  link.href = providers.vidyUrl({ id: watchId, type: watchType, season: currentSeason, episode: currentEpisode });
-}
 
 document.addEventListener('DOMContentLoaded', async () => {
   initCommonUI();
@@ -194,7 +179,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     // explicit season/episode links are never overridden.
     if (!hasSeason && !hasEpisode) applyLastWatchedEpisode();
   }
-  updateVidyExternalLink();
 
   restoreAutoMode();
   restoreAutoNext();
@@ -411,27 +395,40 @@ async function autoNextAdvance(trigger) {
   return true;
 }
 
-/* Video-ended detection (best-effort, origin-checked): some
-   Premium players (VidLink in particular) broadcast their
-   playback state to the parent page via window.postMessage.
-   A matching "ended"-like event triggers AutoNext. Foreign
-   messages are ignored silently. */
+/* Provider events are outbound-only. Vidy documents JSON PLAYER_EVENT
+   messages for playback activity; ZEUS observes them but never posts control
+   commands to Vidy. The legacy Vidora AutoNext handling remains origin-checked. */
 window.addEventListener('message', (event) => {
   try {
-    if (!autoNextEnabled || !serverLoaded) return;
     const frame = $('#player-frame');
-    if (!frame || !frame.src) return;
+    if (!frame || !frame.src || event.source !== frame.contentWindow) return;
+    const provider = activeServer && activeServer.id;
+    let data = event.data;
+    if (provider === 'vidy') {
+      const allowedOrigins = ['https://vidy.st', 'https://www.vidy.st'];
+      if (!allowedOrigins.includes(event.origin) || typeof data !== 'string') return;
+      try { data = JSON.parse(data); } catch (error) { return; }
+      if (!data || typeof data !== 'object' || (data.type && data.type !== 'PLAYER_EVENT')) return;
+      const kind = String(data.event || '').toLowerCase();
+      if (!['timeupdate', 'play', 'pause', 'ended'].includes(kind)) return;
+      vidyPlaybackEventSeen = true;
+      const activity = kind === 'timeupdate' ? 'playback activity' : kind + ' event';
+      setProviderStatus('Vidy reported a documented ' + activity + '. Use Vidy’s controls inside the player; ZEUS cannot control or synchronize it.');
+      if (kind === 'ended' && autoNextEnabled) autoNextAdvance('video-ended');
+      return;
+    }
+
+    if (!autoNextEnabled || !serverLoaded) return;
     let frameOrigin = '';
     try { frameOrigin = new URL(frame.src).origin; } catch (e) { return; }
-    if (event.origin !== frameOrigin) return; // not from our source
-    let d = event.data;
-    if (typeof d === 'string') {
-      try { d = JSON.parse(d); } catch (e) { d = { type: d }; }
+    if (event.origin !== frameOrigin) return; // not from Vidora's active frame
+    if (typeof data === 'string') {
+      try { data = JSON.parse(data); } catch (e) { data = { type: data }; }
     }
-    if (!d || typeof d !== 'object') return;
-    const t = String(d.type || d.event || d.action || (d.data && d.data.type) || '')
+    if (!data || typeof data !== 'object') return;
+    const type = String(data.type || data.event || data.action || (data.data && data.data.type) || '')
       .toLowerCase().replace(/[^a-z]/g, '');
-    if (t !== 'ended' && t !== 'videoend' && t !== 'playerended' && t !== 'end') return;
+    if (type !== 'ended' && type !== 'videoend' && type !== 'playerended' && type !== 'end') return;
     autoNextAdvance('video-ended');
   } catch (e) { /* foreign message — ignore */ }
 });
@@ -487,8 +484,8 @@ function initServerList() {
     });
   });
   if (!activeServer && SERVER_LIST.length) {
-    /* Vidora is the only streaming provider — the default pick
-       is its single server entry. */
+    /* Keep Vidora first so fresh visits preserve the normal
+       playback provider; Vidy is an explicit alternative. */
     activeServer = SERVER_LIST[0];
   }
   restoreServerPreference();
@@ -775,8 +772,8 @@ function updateServerDots() {
     const maybeOk = !failed && !confirmedOk && hasPreflightOkHint(id);
     if (maybeOk) el.setAttribute('data-preflight', 'ok');
     else el.removeAttribute('data-preflight');
-    const statusText = state === 'ok' ? 'working recently'
-      : state === 'fail' ? 'server failed'
+    const statusText = state === 'ok' ? 'provider page loaded recently — playback unverified'
+      : state === 'fail' ? 'provider page failed to load'
       : maybeOk ? 'test loaded — unverified'
       : 'no recent data';
     el.setAttribute('title', `${el.dataset.name || id} — ${statusText}`);
@@ -943,9 +940,8 @@ function warmEmbedOrigin(url) {
 }
 
 /* ---------------- CLEAN MODE (perf board Part 2) -----------------
-   The moment a PLAYER embed is proven to load (iframe 'load'
-   within the timeout — the closest cross-origin signal to
-   "the video started") the page enters clean mode:
+   When a PLAYER iframe reports a document load (not proof that
+   media is playable), the page enters clean mode:
    - html.zeus-clean + html.zeus-scroll-lock go on <html>;
    - CSS §45 locks the page container (overflow hidden, stable
      gutter) so the background stops repainting under the
@@ -998,9 +994,10 @@ function initCleanModeScrollRelease() {
   window.addEventListener('touchmove', release, { passive: true });
 }
 
-/** Load a URL into an iframe. Success = the iframe LOADS within
- *  timeoutMs. Uses the player iframe unless a separate test
- *  frame is passed in. */
+/** Load a URL into an iframe. A load event confirms only that a
+ *  document navigation completed; cross-origin ZEUS cannot infer
+ *  playable media from it. Uses the player iframe unless a separate
+ *  test frame is passed in. */
 function loadServerInIframe(url, { timeoutMs = SERVER_LOAD_TIMEOUT_MS, frame: targetFrame } = {}) {
   return new Promise((resolve) => {
     const frame = targetFrame || $('#player-frame');
@@ -1012,21 +1009,22 @@ function loadServerInIframe(url, { timeoutMs = SERVER_LOAD_TIMEOUT_MS, frame: ta
       if (done) return;
       done = true;
       frame.removeEventListener('load', onLoad);
+      frame.removeEventListener('error', onError);
       if (timer) clearTimeout(timer);
       if (isPlayer && pendingPlayerLoad === finish) pendingPlayerLoad = null;
       resolve(result);
     };
-    // The iframe loaded = success. A PLAYER load is also the
-    // "video started" signal — clean mode dedicates the page to
-    // the stream (CSS §45). Test probes never trigger it.
+    // An iframe load is only a navigation signal, not proof of playable media.
     const onLoad = () => {
       if (isPlayer) activateCleanMode();
       finish(true);
     };
+    const onError = () => finish(false);
     if (isPlayer && pendingPlayerLoad) pendingPlayerLoad(false); // supersede the pending load
     if (isPlayer) pendingPlayerLoad = finish;
     timer = setTimeout(() => finish(false), timeoutMs); // no load in time = fail
     frame.addEventListener('load', onLoad);
+    frame.addEventListener('error', onError);
     // Warm connection for PLAYER loads only (test probes keep their
     // own budget) so the embed starts buffering immediately.
     if (isPlayer) warmEmbedOrigin(url);
@@ -1034,19 +1032,19 @@ function loadServerInIframe(url, { timeoutMs = SERVER_LOAD_TIMEOUT_MS, frame: ta
   });
 }
 
-/** AUTO: simply try every VISIBLE server in list order (no
- *  preflight filtering) — loadServerInIframe proves each one —
- *  and keep the first that loads. All-fail: AutoNext hops to
- *  the next episode (TV, when enabled), otherwise fall back to
- *  the first server. A manual pick while the pass runs aborts
- *  it (the user's choice wins). */
+/** AUTO: try every visible provider page in list order (no
+ *  preflight filtering) and keep the first iframe document that
+ *  loads. A loaded document does not prove playable media. All-fail
+ *  may advance AutoNext (TV) or show a clear error. A manual pick
+ *  while the pass runs aborts it (the user's choice wins). */
 async function autoSelectBestServer({ viaFallback = false } = {}) {
   if (!watchId) return false;
   if (autoSelectRunning || testingServers) return false; // already in flight
   const candidates = getVisibleServers();
   if (!candidates.length) {
     hideSourceCheckOverlay();
-    if (typeof showToast === 'function') showToast('No servers available', 'error');
+    showPlayerError('No providers are available. Open Servers or reset provider status to try again.');
+    if (typeof showToast === 'function') showToast('No providers available', 'error');
     return false;
   }
 
@@ -1055,8 +1053,8 @@ async function autoSelectBestServer({ viaFallback = false } = {}) {
   autoSelectAbort = () => { userTookOver = true; };
   try {
     if (typeof showToast === 'function') showToast('AUTO: selecting best source…', 'info');
-    // Vidora is the only provider — the AUTO rotation tries the
-    // visible servers in list order and keeps the first that loads.
+    // Try provider pages in the authored list order, keeping the first
+    // iframe document that completes a load event.
     const ordered = candidates.slice();
     showSourceCheckOverlay(ordered.length);
     for (let i = 0; i < ordered.length; i++) {
@@ -1079,10 +1077,12 @@ async function autoSelectBestServer({ viaFallback = false } = {}) {
     // every server failed — AutoNext hops to the next episode
     // instead of giving up (TV, when enabled)
     if (await autoNextAdvance('sources-failed')) return true;
+    let fallbackLoaded = false;
     if (ordered[0]) {
-      if (typeof showToast === 'function') showToast('AUTO: using fallback server', 'info');
-      await setActiveServer(ordered[0], true, 'auto');
+      if (typeof showToast === 'function') showToast('AUTO: checking the first provider once more', 'info');
+      fallbackLoaded = await setActiveServer(ordered[0], true, 'auto');
     }
+    if (!fallbackLoaded) showPlayerError('Neither provider page finished loading. Check the connection or browser frame restrictions, or choose manually in Servers. ZEUS will not proxy streams or bypass restrictions.');
     closeServerModal();
     return false;
   } finally {
@@ -1158,12 +1158,10 @@ function reportCurrentServer() {
 /* ============================================================
    PLAYER: load the active server's embed URL
    ============================================================ */
-/** Make SERVER the active server and load its embed URL into
- *  the player. Success = the iframe LOADS within the timeout
- *  (loadServerInIframe) -> GREEN + saved as the default. A load
- *  timeout -> RED (real fail) and, unless this load was part of
- *  an AUTO pass, an automatic fallback pass tries the next
- *  servers. */
+/** Make SERVER the active provider and load its documented route.
+ *  An iframe load marks only that its document navigation completed,
+ *  not that a playable stream was verified. A timeout/error is a
+ *  provider-page load failure. */
 async function setActiveServer(server, viaFallback = false, reason = 'manual') {
   if (window.ZeusWatchPartyActive || !server || !SERVER_URLS[server.id]) return false;
 
@@ -1193,52 +1191,68 @@ async function setActiveServer(server, viaFallback = false, reason = 'manual') {
     localStorage.setItem(SERVER_PREF_KEY, JSON.stringify({ id: server.id }));
   } catch (e) { /* storage blocked — session only */ }
 
-  // Build the embed URL for the current title
+  // Build the documented embed URL for the selected title/episode.
   const url = buildServerUrl(server);
-  if (!url) return false;
+  if (!url) {
+    if (server.id === 'vidy') showPlayerError('Vidy needs a valid TMDB movie ID or TV season/episode. No guessed route will be loaded.');
+    return false;
+  }
+  const frame = $('#player-frame');
+  if (!frame) return false;
+  if (server.id === 'vidy') {
+    frame.title = 'Vidy video player';
+    frame.setAttribute('allow', 'encrypted-media; autoplay *; fullscreen *');
+  } else {
+    frame.title = 'Video player';
+    frame.setAttribute('allow', 'autoplay; encrypted-media; fullscreen; picture-in-picture');
+  }
+  vidyPlaybackEventSeen = false;
 
-  // A manual server click shows the "Checking sources…"
-  // progress overlay while the iframe loads (hidden on
-  // confirm/fail)
+  // A manual provider click shows a loading/progress state while its
+  // document navigates; a frame load is not a playback-success signal.
   if (reason === 'manual') {
     manualSourceCheck = true;
     showSourceCheckOverlay(1);
     updateSourceCheckProgress(0, 1);
   }
 
-  // Show loading overlay and swap the iframe source — success
-  // = the iframe LOADS within the timeout
   serverLoaded = false;
-  showPlayerLoading(true);
+  showPlayerLoading(true, server);
   const ok = await loadServerInIframe(url);
 
   if (generation !== switchGeneration) return ok; // superseded — a newer pick owns the frame
 
   if (ok) {
-    // Confirmed load: GREEN (working) + saved as the user's
-    // default server
     serverLoaded = true;
     finishManualSourceCheck();
     showPlayerLoading(false);
     recordServerResult(server.id, true);
     setLastGoodEngine(watchType, server.id);
+    if (server.id === 'vidy') {
+      setProviderStatus(vidyPlaybackEventSeen
+        ? 'Vidy has sent a documented playback event. Use its controls inside the embed; ZEUS does not control or synchronize Vidy.'
+        : 'Vidy’s player page loaded. This does not confirm playable media; use the controls inside the embed. ZEUS does not control or synchronize Vidy.');
+    } else setProviderStatus('');
     return true;
   }
 
-  // Load timeout = a real failure: RED (stats + session hard
-  // fail) — and unless an AUTO pass already owns the rotation,
-  // automatically move to the next servers
+  serverLoaded = false;
+  frame.src = 'about:blank'; // stop a timed-out navigation/player before any replacement
   recordServerResult(server.id, false);
   finishManualSourceCheck();
-  if (reason !== 'auto' && !autoSelectRunning) {
-    if (fallbacksUsed < MAX_AUTO_FALLBACKS) {
+  if (server.id === 'vidy' && reason !== 'auto') {
+    showPlayerError('Vidy did not finish loading. The browser may have blocked the frame; try Vidora. ZEUS will not proxy the stream or bypass frame restrictions.');
+    return false;
+  }
+  if (reason !== 'auto') {
+    if (!autoSelectRunning && fallbacksUsed < MAX_AUTO_FALLBACKS) {
       fallbacksUsed += 1;
       await autoSelectBestServer({ viaFallback: true });
+    } else if (autoSelectRunning) {
+      showPlayerError('The selected provider page did not finish loading. Choose another provider in Servers; ZEUS will not bypass frame restrictions.');
     } else if (!(await autoNextAdvance('fallback-exhausted'))) {
-      showPlayerLoading(false);
-      if (typeof showToast === 'function') {
-        showToast('No working sources — open Servers and try manually.', 'error');
-      }
+      showPlayerError('No provider page finished loading. Try another selection in Servers; a page load, when received, still does not prove playable media.');
+      if (typeof showToast === 'function') showToast('No providers loaded — open Servers and try manually.', 'error');
     }
   }
   return false;
@@ -1271,9 +1285,42 @@ function resetServerStats() {
   }
 }
 
-function showPlayerLoading(show) {
+function setProviderStatus(text, kind = '') {
+  const status = $('#provider-status');
+  if (!status) return;
+  status.textContent = String(text || '');
+  status.hidden = !text;
+  if (kind) status.dataset.kind = kind;
+  else delete status.dataset.kind;
+}
+
+function showPlayerLoading(show, server = activeServer) {
   const loading = $('#player-loading');
-  if (loading) loading.classList.toggle('hidden', !show);
+  if (!loading) return;
+  loading.classList.toggle('hidden', !show);
+  loading.classList.remove('player-loading--error');
+  const spinner = $('#player-loading-spinner');
+  const message = $('#player-loading-message');
+  if (spinner) spinner.hidden = !show;
+  if (show && message) {
+    message.textContent = server && server.id === 'vidy'
+      ? 'Loading Vidy’s documented embed route. A frame load does not confirm playable media; use Vidy’s controls inside the player.'
+      : 'Loading stream… if this server does not respond, we will try the next provider automatically.';
+  }
+  if (show) setProviderStatus('');
+}
+
+function showPlayerError(text) {
+  const loading = $('#player-loading');
+  if (loading) {
+    loading.classList.remove('hidden');
+    loading.classList.add('player-loading--error');
+  }
+  const spinner = $('#player-loading-spinner');
+  const message = $('#player-loading-message');
+  if (spinner) spinner.hidden = true;
+  if (message) message.textContent = String(text || 'The provider player could not be loaded.');
+  setProviderStatus(String(text || ''), 'error');
 }
 
 /* ============================================================
@@ -1579,7 +1626,6 @@ function syncUrl() {
       : subtitle.textContent;
   }
   window.history.replaceState(null, '', `watch.html?${params.toString()}`);
-  updateVidyExternalLink();
 }
 
 /* Prev / Next episode buttons */

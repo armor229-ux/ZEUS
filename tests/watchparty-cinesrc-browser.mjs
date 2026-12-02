@@ -100,6 +100,11 @@ setInterval(()=>{if(!paused){time+=0.5;emit('timeupdate',{currentTime:time,durat
 setTimeout(()=>emit('ready'),50);
 </script></body>`;
 const normalFixture = '<!doctype html><title>Normal player fixture</title><p>Normal player fixture</p>';
+const vidyFixture = `<!doctype html><meta charset="utf-8"><body>
+<button id="play">Play Vidy</button><script>
+addEventListener('message',event=>window.__receivedCommands=(window.__receivedCommands||[]).concat([event.data]));
+document.getElementById('play').onclick=()=>parent.postMessage(JSON.stringify({type:'PLAYER_EVENT',event:'play'}),'*');
+</script></body>`;
 
 async function waitUntil(fn, label, timeout = 15000) {
   const deadline = Date.now() + timeout;
@@ -202,6 +207,9 @@ try {
       } else if (url.startsWith('https://cinesrc.st/')) {
         requests.push({ id, url });
         await route.fulfill({ status: 200, contentType: 'text/html', body: cineFixture });
+      } else if (url.startsWith('https://vidy.st/') || url.startsWith('https://www.vidy.st/')) {
+        requests.push({ id, url });
+        await route.fulfill({ status: 200, contentType: 'text/html', body: vidyFixture });
       } else if (url.startsWith('https://vidora.ac/')) {
         requests.push({ id, url });
         await route.fulfill({ status: 200, contentType: 'text/html', body: normalFixture });
@@ -217,12 +225,30 @@ try {
   const guest = await viewer('guest');
   await host.page.goto(base + '/watch.html?id=533533&type=movie');
   await host.page.waitForSelector('#watch-party-btn');
-  assert.equal(await host.page.locator('.server-item[data-server="vidora"]').count(), 1, 'normal viewing still has Vidora');
-  assert.equal(await host.page.locator('.server-item[data-server]:not([data-server="vidora"])').count(), 0,
-    'external options are not wired as embedded servers');
-  assert.equal(await host.page.locator('#watch-vidy-link').getAttribute('href'), 'https://www.vidy.st/movie/533533');
-  assert.equal(await host.page.locator('#watch-vidy-link').getAttribute('target'), '_blank');
-  assert.equal(await host.page.locator('#watch-netplayz-link').getAttribute('href'), 'https://netplayz.top/');
+  assert.equal(await host.page.locator('.server-item[data-server="vidora"]').count(), 1, 'Vidora remains available');
+  assert.equal(await host.page.locator('.server-item[data-server="vidy"]').count(), 1, 'Vidy is a provider choice');
+  await host.page.waitForFunction(() => document.querySelector('#player-frame')?.src.startsWith('https://vidora.ac/movie/533533'));
+  await host.page.locator('#servers-btn').click();
+  await host.page.locator('.server-item[data-server="vidy"]').click();
+  await host.page.waitForFunction(() => document.querySelector('#player-frame')?.src === 'https://vidy.st/movie/533533');
+  await host.page.waitForFunction(() => getComputedStyle(document.querySelector('#server-modal')).visibility === 'hidden');
+  assert.equal(await host.page.locator('#player-wrapper iframe').count(), 1, 'provider switches reuse the single player iframe');
+  assert.equal(await host.page.locator('#player-frame').getAttribute('allow'), 'encrypted-media; autoplay *; fullscreen *');
+  await host.page.evaluate(() => {
+    window.__vidyMessages = [];
+    window.addEventListener('message', event => window.__vidyMessages.push({
+      origin: event.origin, sourceMatches: event.source === document.getElementById('player-frame')?.contentWindow
+    }));
+  });
+  await host.page.frameLocator('#player-frame').locator('#play').click();
+  await host.page.waitForFunction(() => window.__vidyMessages.length > 0);
+  assert.deepEqual(await host.page.evaluate(() => window.__vidyMessages.at(-1)),
+    { origin: 'https://vidy.st', sourceMatches: true });
+  await host.page.waitForFunction(() => document.querySelector('#provider-status')?.textContent.includes('documented play event'));
+  assert.equal(await host.page.frameLocator('#player-frame').locator('body').evaluate(() => (window.__receivedCommands || []).length), 0,
+    'ZEUS sends no undocumented control messages to Vidy');
+  await host.page.locator('#servers-btn').click();
+  await host.page.locator('.server-item[data-server="vidora"]').click();
   await host.page.waitForFunction(() => document.querySelector('#player-frame')?.src.startsWith('https://vidora.ac/movie/533533'));
   await host.page.evaluate(() => {
     const probe = document.createElement('iframe'); probe.title = 'server test';
@@ -236,6 +262,8 @@ try {
   await host.page.waitForURL('**/party.html**');
   const stoppedNormal = JSON.parse(await host.page.evaluate(() => sessionStorage.getItem('__fixture_navigation_cleanup')));
   assert.deepEqual(stoppedNormal, { player: 'about:blank', probes: 0 }, 'normal player and hidden probes stop before navigation');
+  assert.equal(await host.page.locator('#watch-vidy-link').count(), 0, 'Watch uses the in-player provider rather than an external card');
+  assert.equal(await host.page.locator('#watch-netplayz-link').count(), 0, 'Watch does not add an external Netplayz card');
   assert.equal(await host.page.locator('#party-vidy-link').getAttribute('href'), 'https://www.vidy.st/movie/533533');
   assert.equal(await host.page.locator('#party-vidy-link').getAttribute('target'), '_blank');
   assert.match(await host.page.locator('#party-vidy-link').textContent(), /Open on Vidy/);
