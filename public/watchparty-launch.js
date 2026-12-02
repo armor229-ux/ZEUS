@@ -48,16 +48,6 @@
     button.addEventListener('click', () => openParty(''));
     mountPoint.appendChild(button);
 
-    const tools = document.createElement('div');
-    tools.className = 'wp-stage-tools';
-    const stageButton = document.createElement('button');
-    stageButton.type = 'button';
-    stageButton.className = 'wp-stage-button';
-    stageButton.innerHTML = icon + '<span>Party</span>';
-    stageButton.addEventListener('click', () => openParty(''));
-    tools.appendChild(stageButton);
-    player.appendChild(tools);
-
     // Earlier ZEUS invites used watch.html#party=<code>. Preserve those links
     // by opening the dedicated page in the same tab, without sharing a token.
     const code = (new URLSearchParams(location.hash.slice(1)).get('party') || '').toUpperCase();
