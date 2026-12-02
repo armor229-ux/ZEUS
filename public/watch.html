@@ -342,12 +342,12 @@
       <div class="server-modal-body">
         <p class="sm-note">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m19 9 1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25z"/></svg>
-          Vidora stays the default; Vidy uses its official movie and TV routes. A provider page load is not proof that media is playable. Playback controls and availability vary by provider.
+          Vidora stays the default; Vidy uses its official movie and TV routes. Netplayz opens the supplied public movie page in the same player and may require its own Play now action. No TV route is inferred. A page load is not proof that media is playable; ZEUS will not extract streams or bypass frame restrictions.
         </p>
         <div id="server-list" class="server-list">
-          <!-- Vidora remains the normal provider. Vidy uses the
-               official player routes documented at https://www.vidy.st/.
-               Netplayz has no verified official embed method. -->
+          <!-- Vidora remains the default. Vidy uses its official
+               movie/TV routes. Netplayz uses only the public movie
+               Watch URL supplied by the user; no stream URL is used. -->
           <div class="server-group">
             <div class="server-group-title">Providers</div>
             <button class="server-item" data-server="vidora" data-name="Vidora">
@@ -358,11 +358,10 @@
               <span class="server-name">Vidy</span>
               <span class="server-badge">EMBED</span>
             </button>
-            <div class="provider-unavailable" id="netplayz-unavailable" role="note" aria-label="Netplayz is not available as an embedded provider">
+            <button class="server-item" data-server="netplayz" data-name="Netplayz">
               <span class="server-name">Netplayz</span>
-              <span class="server-badge">UNAVAILABLE</span>
-              <span class="provider-unavailable-reason">No verified official embed URL or player API; homepage-only links are not integrations.</span>
-            </div>
+              <span class="server-badge">MOVIE PAGE</span>
+            </button>
           </div>
         </div>
       </div>
@@ -388,8 +387,8 @@
   <script src="api.js?v=2.21"></script>
   <script src="watchlist.js?v=2.7"></script>
   <script src="continue-watching.js?v=1.3"></script>
-  <script src="external-provider-links.js?v=2"></script>
-  <script src="watch.js?v=2.31"></script>
+  <script src="external-provider-links.js?v=3"></script>
+  <script src="watch.js?v=2.32"></script>
   <script src="episode-picker.js?v=1"></script>
   <script src="auth.js?v=3.1"></script>
   <script src="library.js?v=3.1"></script>

@@ -35,6 +35,16 @@ test('invalid or unsupported media falls back to Vidy home rather than construct
 });
 
 
+test('Netplayz builds only the supplied public movie Watch URL', () => {
+  assert.equal(providers.netplayzMovieWatchUrl({ id: '1255833', type: 'movie' }),
+    'https://netplayz.top/watch?type=movie&id=1255833');
+  assert.equal(providers.netplayzMovieWatchUrl({ tmdb_id: '1255833', media_type: 'movie' }),
+    'https://netplayz.top/watch?type=movie&id=1255833');
+  for (const media of [null, { id: '1255833', type: 'tv', season: 1, episode: 1 },
+    { id: '1/../2', type: 'movie' }, { id: '1255833', type: 'anime' }])
+    assert.equal(providers.netplayzMovieWatchUrl(media), '');
+});
+
 test('Vidy iframe helper uses the documented TMDB movie and TV episode routes', () => {
   assert.equal(providers.vidyEmbedOrigin, 'https://vidy.st');
   assert.equal(providers.vidyEmbedUrl({ id: '315162', type: 'movie' }), 'https://vidy.st/movie/315162');
@@ -45,13 +55,13 @@ test('Vidy iframe helper uses the documented TMDB movie and TV episode routes', 
     assert.equal(providers.vidyEmbedUrl(media), '');
 });
 
-test('normal viewing keeps Vidora first and embeds Vidy in the existing player list', () => {
+test('normal viewing keeps Vidora first and embeds Vidy plus the supplied Netplayz movie page', () => {
   const serverIds = [...watchHtml.matchAll(/class="server-item" data-server="([^"]+)"/g)].map(match => match[1]);
-  assert.deepEqual(serverIds, ['vidora', 'vidy']);
+  assert.deepEqual(serverIds, ['vidora', 'vidy', 'netplayz']);
   assert.equal((watchHtml.match(/<iframe id="player-frame"/g) || []).length, 1, 'provider switches share one player iframe');
-  assert.match(watchHtml, /class="provider-unavailable" id="netplayz-unavailable"/);
+  assert.match(watchHtml, /No TV route is inferred/);
   assert.doesNotMatch(watchHtml, /watch-vidy-link|watch-netplayz-link|external-provider-card/);
-  assert.match(watchHtml, /script src="external-provider-links\.js\?v=2"/);
+  assert.match(watchHtml, /script src="external-provider-links\.js\?v=3"/);
 });
 
 test('Watch Party keeps CineSrc embedded and labels both other providers as unsynchronized external links', () => {
