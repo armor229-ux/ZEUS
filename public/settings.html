@@ -48,8 +48,8 @@
   <script>try{var __zs=JSON.parse(localStorage.getItem('zeus_settings')||'{}');if(__zs.theme&&__zs.theme!=='dark')document.documentElement.dataset.theme=__zs.theme;if(__zs.accent&&__zs.accent!=='gold')document.documentElement.dataset.accent=__zs.accent;if(__zs.reduceMotion)document.documentElement.dataset.reduceMotion='1';if(__zs.subtitleSize)document.documentElement.style.setProperty('--zeus-sub-size',__zs.subtitleSize/100);var __zc=localStorage.getItem('zeus_sub_color');if(__zc)document.documentElement.style.setProperty('--zeus-sub-color',__zc);}catch(e){}</script>
   <!-- Subtitle colour + timing preferences (saved locally, applied globally) -->
   <script src="subtitle-prefs.js?v=1.4" defer></script>
-  <link rel="stylesheet" href="zeus-theme.css?v=8">
-  <script src="zeus-theme.js?v=5"></script>
+  <link rel="stylesheet" href="zeus-theme.css?v=9">
+  <script src="zeus-theme.js?v=6"></script>
 </head>
 <body>
 
@@ -421,6 +421,18 @@
               <label class="settings-row-name" for="appearance-tint">Ambient tint</label>
               <select class="zeus-select" id="appearance-tint" data-setting="ambientTint">
                 <option value="accent">Match accent</option><option value="violet">Violet</option><option value="blue">Blue</option><option value="rose">Rose</option><option value="custom">Custom</option>
+              </select>
+            </div>
+            <div class="settings-row">
+              <div class="settings-row-label">
+                <label class="settings-row-name" for="appearance-seasonal-effect">Seasonal effect</label>
+                <span class="settings-row-hint">Auto follows the calendar. Reduced-motion preferences disable it.</span>
+              </div>
+              <select class="zeus-select" id="appearance-seasonal-effect" data-setting="seasonalEffect">
+                <option value="auto">Auto</option>
+                <option value="snow">Winter snowfall</option>
+                <option value="leaves">Autumn leaves</option>
+                <option value="off">Off</option>
               </select>
             </div>
             <div class="settings-row">

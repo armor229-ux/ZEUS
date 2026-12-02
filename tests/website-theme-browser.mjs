@@ -606,13 +606,13 @@ try {
   // Invalid values are bounded without silently rewriting or migrating saved settings.
   {
     const raw = JSON.stringify({ accent: 'url(bad)', theme: 'other', ambient: 'invalid', ambientTint: 'invalid',
-      glass: 'other', logo: 'other', reduceMotion: 'true' });
+      glass: 'other', logo: 'other', seasonalEffect: 'other', reduceMotion: 'true' });
     const { context, page, errors } = await setup({ stored: raw });
     await page.goto(base + '/browse.html');
     assert.deepEqual(await page.evaluate(() => {
       const d = document.documentElement.dataset;
-      return [d.accent, d.theme, d.ambient, d.ambientTint, d.glass, d.logo, d.reduceMotion || ''];
-    }), ['violet', 'dark', 'subtle', 'accent', 'soft', 'original', '']);
+      return [d.accent, d.theme, d.ambient, d.ambientTint, d.glass, d.logo, d.seasonalEffect, d.reduceMotion || ''];
+    }), ['violet', 'dark', 'subtle', 'accent', 'soft', 'original', 'auto', '']);
     assert.equal(await page.evaluate(() => localStorage.getItem('zeus_settings')), raw);
     assert.deepEqual(errors, []);
     await context.close();

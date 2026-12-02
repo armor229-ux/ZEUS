@@ -9,9 +9,10 @@
     ambient: ['off', 'subtle', 'medium'],
     ambientTint: ['accent', 'violet', 'blue', 'rose', 'custom'],
     glass: ['soft', 'clear', 'solid'],
-    logo: ['original', 'monochrome']
+    logo: ['original', 'monochrome'],
+    seasonalEffect: ['auto', 'snow', 'leaves', 'off']
   };
-  var defaults = { accent: 'violet', theme: 'dark', ambient: 'subtle', ambientTint: 'accent', glass: 'soft', logo: 'original', reduceMotion: false };
+  var defaults = { accent: 'violet', theme: 'dark', ambient: 'subtle', ambientTint: 'accent', glass: 'soft', logo: 'original', seasonalEffect: 'auto', reduceMotion: false };
   var accentColors = { violet: '#beaaff', gold: '#f2d782', crimson: '#ff9da8', emerald: '#83e1c0' };
   var tintColors = { violet: '#ae94ff', blue: '#70a5eb', rose: '#e580b0' };
   var colorDefaults = {
@@ -151,6 +152,7 @@
     root.setAttribute('data-ambient-tint', value.ambientTint);
     root.setAttribute('data-glass', value.glass);
     root.setAttribute('data-logo', value.logo);
+    root.setAttribute('data-seasonal-effect', value.seasonalEffect);
     if (value.reduceMotion) root.setAttribute('data-reduce-motion', '1');
     else root.removeAttribute('data-reduce-motion');
 
@@ -281,4 +283,198 @@
       apply(read());
     }
   });
+
+  // One transparent, non-interactive canvas adds seasonal particles above the
+  // existing background layers. It never paints or edits the site's backdrop.
+  function initSeasonalEffect() {
+    var root = document.documentElement;
+    var motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    var canvas = null, context = null, particles = [];
+    var mode = 'off', frameId = 0, lastFrameAt = 0, elapsed = 0;
+    var width = 0, height = 0, pixelRatio = 1;
+
+    function selectedMode() {
+      var setting = current ? current.seasonalEffect : defaults.seasonalEffect;
+      if (setting !== 'auto') return setting;
+      var month = new Date().getMonth();
+      if (month === 11 || month <= 1) return 'snow';
+      if (month >= 8 && month <= 10) return 'leaves';
+      return 'off';
+    }
+    function motionIsReduced() {
+      return root.hasAttribute('data-reduce-motion') || !!(motionQuery && motionQuery.matches);
+    }
+    function lowPowerDevice() {
+      var memory = Number(navigator.deviceMemory) || 0;
+      var cores = Number(navigator.hardwareConcurrency) || 0;
+      var connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      return window.innerWidth <= 640 || (memory > 0 && memory <= 4) || (cores > 0 && cores <= 4) ||
+        !!(connection && connection.saveData);
+    }
+    function particleLimit() {
+      var lowPower = lowPowerDevice();
+      var area = width * height;
+      var minimum = lowPower ? 10 : 18;
+      var maximum = lowPower ? 30 : 68;
+      var divisor = lowPower ? 24000 : 18000;
+      return Math.max(minimum, Math.min(maximum, Math.ceil(area / divisor)));
+    }
+    function resetParticles() {
+      particles = [];
+      var count = particleLimit();
+      for (var i = 0; i < count; i++) {
+        var leaf = mode === 'leaves';
+        particles.push({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          size: leaf ? 2.2 + Math.random() * 1.6 : 0.65 + Math.random() * 0.85,
+          speed: leaf ? 9 + Math.random() * 11 : 10 + Math.random() * 12,
+          drift: (Math.random() - 0.5) * (leaf ? 11 : 7),
+          sway: leaf ? 2 + Math.random() * 5 : 2 + Math.random() * 4,
+          phase: Math.random() * Math.PI * 2,
+          rate: 0.35 + Math.random() * 0.7,
+          angle: Math.random() * Math.PI * 2,
+          spin: (Math.random() - 0.5) * 0.7,
+          alpha: leaf ? 0.13 + Math.random() * 0.09 : 0.13 + Math.random() * 0.17,
+          color: ['#d6a574', '#c98b70', '#b6bd8b'][Math.floor(Math.random() * 3)]
+        });
+      }
+    }
+    function resizeCanvas() {
+      if (!canvas || !context) return false;
+      var nextWidth = Math.max(1, window.innerWidth || root.clientWidth || 1);
+      var nextHeight = Math.max(1, window.innerHeight || root.clientHeight || 1);
+      var dpr = Number(window.devicePixelRatio) || 1;
+      var nextRatio = Math.min(dpr, lowPowerDevice() ? 1 : 1.5);
+      if (nextWidth === width && nextHeight === height && nextRatio === pixelRatio && canvas.width > 0) return false;
+      width = nextWidth;
+      height = nextHeight;
+      pixelRatio = nextRatio;
+      canvas.width = Math.max(1, Math.round(width * pixelRatio));
+      canvas.height = Math.max(1, Math.round(height * pixelRatio));
+      context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      resetParticles();
+      return true;
+    }
+    function draw() {
+      if (!context) return;
+      context.clearRect(0, 0, width, height);
+      for (var i = 0; i < particles.length; i++) {
+        var particle = particles[i];
+        if (mode === 'snow') {
+          context.globalAlpha = particle.alpha;
+          context.fillStyle = '#f0f4fb';
+          context.beginPath();
+          context.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+          context.fill();
+        } else {
+          context.save();
+          context.translate(particle.x, particle.y);
+          context.rotate(particle.angle);
+          context.globalAlpha = particle.alpha;
+          context.fillStyle = particle.color;
+          context.beginPath();
+          context.ellipse(0, 0, particle.size * 1.65, particle.size * 0.72, 0, 0, Math.PI * 2);
+          context.fill();
+          context.restore();
+        }
+      }
+      context.globalAlpha = 1;
+    }
+    function update(delta) {
+      elapsed += delta;
+      for (var i = 0; i < particles.length; i++) {
+        var particle = particles[i];
+        particle.y += particle.speed * delta;
+        particle.x += (particle.drift + Math.sin(elapsed * particle.rate + particle.phase) * particle.sway) * delta;
+        if (mode === 'leaves') {
+          particle.angle += particle.spin * delta;
+          if (particle.angle > Math.PI * 2) particle.angle -= Math.PI * 2;
+          if (particle.angle < -Math.PI * 2) particle.angle += Math.PI * 2;
+        }
+        if (particle.y > height + particle.size * 2) {
+          particle.y = -particle.size * 2;
+          particle.x = Math.random() * width;
+        }
+        if (particle.x < -10) particle.x = width + 10;
+        else if (particle.x > width + 10) particle.x = -10;
+      }
+    }
+    function animate(timestamp) {
+      frameId = 0;
+      if (!canvas || document.hidden || motionIsReduced() || mode === 'off') {
+        lastFrameAt = 0;
+        return;
+      }
+      var delta = lastFrameAt ? Math.min(0.05, Math.max(0, (timestamp - lastFrameAt) / 1000)) : 0;
+      lastFrameAt = timestamp;
+      update(delta);
+      draw();
+      frameId = window.requestAnimationFrame(animate);
+    }
+    function stopAnimation() {
+      if (frameId) window.cancelAnimationFrame(frameId);
+      frameId = 0;
+      lastFrameAt = 0;
+    }
+    function removeCanvas() {
+      stopAnimation();
+      if (canvas && canvas.parentNode) canvas.parentNode.removeChild(canvas);
+      canvas = null;
+      context = null;
+      particles = [];
+      width = height = 0;
+    }
+    function ensureCanvas() {
+      if (canvas) return false;
+      var element = document.createElement('canvas');
+      element.id = 'zeus-seasonal-canvas';
+      element.className = 'zeus-seasonal-canvas';
+      element.setAttribute('aria-hidden', 'true');
+      element.setAttribute('role', 'presentation');
+      element.setAttribute('tabindex', '-1');
+      try { context = element.getContext('2d', { alpha: true }); }
+      catch (error) { context = null; }
+      if (!context) return false;
+      canvas = element;
+      document.body.appendChild(canvas);
+      return true;
+    }
+    function configure() {
+      var nextMode = selectedMode();
+      if (nextMode === 'off' || motionIsReduced()) {
+        mode = 'off';
+        removeCanvas();
+        return;
+      }
+      var modeChanged = mode !== nextMode;
+      mode = nextMode;
+      if (document.hidden) { stopAnimation(); return; }
+      var created = ensureCanvas();
+      if (!canvas) { mode = 'off'; return; }
+      canvas.setAttribute('data-seasonal-mode', mode);
+      var resized = resizeCanvas();
+      if (modeChanged && !resized) resetParticles();
+      if (created || resized || modeChanged) draw();
+      if (!frameId) frameId = window.requestAnimationFrame(animate);
+    }
+    function onVisibilityChange() {
+      if (document.hidden) stopAnimation();
+      else configure();
+    }
+
+    window.addEventListener('zeus-theme-change', configure);
+    window.addEventListener('resize', configure, { passive: true });
+    window.addEventListener('pagehide', stopAnimation);
+    window.addEventListener('pageshow', onVisibilityChange);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (motionQuery) {
+      if (motionQuery.addEventListener) motionQuery.addEventListener('change', configure);
+      else if (motionQuery.addListener) motionQuery.addListener(configure);
+    }
+    configure();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initSeasonalEffect, { once: true });
+  else initSeasonalEffect();
 })();

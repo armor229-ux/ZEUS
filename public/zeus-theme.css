@@ -726,3 +726,19 @@ html .collection-panel-header h3, html .watch-info-title { color: var(--zeus-gla
     background: var(--zeus-glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none;
   }
 }
+
+/* Decorative seasonal particles sit over the existing background paint and
+   below page content. A transparent canvas never changes the backdrop. */
+#zeus-seasonal-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+html[data-reduce-motion="1"] #zeus-seasonal-canvas { display: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  #zeus-seasonal-canvas { display: none !important; }
+}
