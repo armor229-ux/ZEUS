@@ -218,7 +218,11 @@ try {
   await host.page.goto(base + '/watch.html?id=533533&type=movie');
   await host.page.waitForSelector('#watch-party-btn');
   assert.equal(await host.page.locator('.server-item[data-server="vidora"]').count(), 1, 'normal viewing still has Vidora');
-  assert.equal(await host.page.locator('.server-item[data-server]:not([data-server="vidora"])').count(), 0);
+  assert.equal(await host.page.locator('.server-item[data-server]:not([data-server="vidora"])').count(), 0,
+    'external options are not wired as embedded servers');
+  assert.equal(await host.page.locator('#watch-vidy-link').getAttribute('href'), 'https://www.vidy.st/movie/533533');
+  assert.equal(await host.page.locator('#watch-vidy-link').getAttribute('target'), '_blank');
+  assert.equal(await host.page.locator('#watch-netplayz-link').getAttribute('href'), 'https://netplayz.top/');
   await host.page.waitForFunction(() => document.querySelector('#player-frame')?.src.startsWith('https://vidora.ac/movie/533533'));
   await host.page.evaluate(() => {
     const probe = document.createElement('iframe'); probe.title = 'server test';
@@ -232,6 +236,13 @@ try {
   await host.page.waitForURL('**/party.html**');
   const stoppedNormal = JSON.parse(await host.page.evaluate(() => sessionStorage.getItem('__fixture_navigation_cleanup')));
   assert.deepEqual(stoppedNormal, { player: 'about:blank', probes: 0 }, 'normal player and hidden probes stop before navigation');
+  assert.equal(await host.page.locator('#party-vidy-link').getAttribute('href'), 'https://www.vidy.st/movie/533533');
+  assert.equal(await host.page.locator('#party-vidy-link').getAttribute('target'), '_blank');
+  assert.match(await host.page.locator('#party-vidy-link').textContent(), /Open on Vidy/);
+  assert.match(await host.page.locator('#party-vidy-link').textContent(), /opens separately — not synchronized/);
+  assert.equal(await host.page.locator('#party-netplayz-link').getAttribute('href'), 'https://netplayz.top/');
+  assert.match(await host.page.locator('#party-netplayz-link').textContent(), /opens separately — not synchronized/);
+  assert.equal(await host.page.locator('#party-player').count(), 1, 'external provider cards do not replace the CineSrc party player');
   assert.equal(await host.page.locator('#tmdb-id').inputValue(), '533533');
   assert.equal(await host.page.locator('#lobby select').count(), 1, 'only media type is selectable in the party lobby, not a party server');
   assert.equal(await host.page.locator('#media-type').count(), 1);
@@ -286,6 +297,12 @@ try {
 
   const mobile = await viewer('mobile', { width: 375, height: 812 });
   await mobile.page.goto(base + '/party.html');
+  await mobile.page.locator('#tmdb-id').fill('1399');
+  await mobile.page.locator('#media-type').selectOption('tv');
+  await mobile.page.locator('#season').fill('2');
+  await mobile.page.locator('#episode').fill('7');
+  assert.equal(await mobile.page.locator('#party-vidy-link').getAttribute('href'), 'https://www.vidy.st/tv/1399/2/7',
+    'Vidy TV link follows the selected season and episode');
   await mobile.page.locator('#join-tab').click();
   await mobile.page.locator('#display-name').fill('Mobile');
   await mobile.page.locator('#invite-code').fill('not-a-valid-code');
@@ -296,6 +313,8 @@ try {
   await mobile.page.locator('#invite-code').fill('1234-5678-90AB-CDEF-1234');
   await mobile.page.locator('#join-button').click();
   await mobile.page.waitForSelector('#room:not([hidden])');
+  assert.equal(await mobile.page.locator('#party-vidy-link').getAttribute('href'), 'https://www.vidy.st/movie/533533',
+    'room media takes precedence over stale form values');
   assert.equal(await mobile.page.locator('#room-role').textContent(), 'GUEST', 'joining by code works');
   await mobile.page.locator('#leave-button').click();
   await mobile.page.waitForSelector('#lobby:not([hidden])');

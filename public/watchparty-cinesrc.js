@@ -30,6 +30,7 @@
     error: byId('form-message'), screen: byId('screen'), empty: byId('screen-empty'),
     player: byId('party-player'), videoTitle: byId('video-title'), videoSubtitle: byId('video-subtitle'),
     notice: byId('player-notice'), resync: byId('resync-button'), back: byId('back-to-viewing'),
+    vidyLink: byId('party-vidy-link'),
     roomTitle: byId('room-title'), role: byId('room-role'), connection: byId('connection-text'),
     connectionDot: byId('connection-dot'), roomCode: byId('room-code'), copy: byId('copy-invite'),
     count: byId('member-count'), members: byId('members'), messages: byId('messages'),
@@ -117,6 +118,15 @@
     ui.back.firstChild.textContent = 'Back to normal viewing ';
   }
   function updateEpisodeFields() { ui.episodeFields.hidden = ui.mediaType.value !== 'tv'; }
+  function updateOtherProviderLinks(media) {
+    const providers = window.ZeusExternalProviders;
+    if (!ui.vidyLink || !providers || typeof providers.vidyUrl !== 'function') return;
+    const source = media || {
+      id: ui.tmdbId.value.trim(), type: ui.mediaType.value,
+      season: ui.season.value, episode: ui.episode.value
+    };
+    ui.vidyLink.href = providers.vidyUrl(source);
+  }
   function mediaFromForm() {
     const title = ui.title.value.trim().slice(0, 200);
     const id = ui.tmdbId.value.trim();
@@ -309,6 +319,7 @@
     if (snapshot.room.ended) {
       resetRoom(); message('This party has ended or expired.', 'info'); return;
     }
+    updateOtherProviderLinks(snapshot.room);
     ui.roomTitle.textContent = String(snapshot.room.title || 'Watch party');
     ui.videoTitle.textContent = String(snapshot.room.title || 'Party video');
     ui.videoSubtitle.textContent = state.isHost ? 'You control playback for the room' : 'Following the host’s playback';
@@ -786,6 +797,7 @@
     ui.videoTitle.textContent = 'Nothing playing yet'; ui.videoSubtitle.textContent = 'CineSrc opens after you create or join';
     ui.notice.textContent = 'Only the host changes the room’s playback. Autoplay and timing depend on each browser and stream.';
     ui.room.hidden = true; ui.lobby.hidden = false;
+    updateOtherProviderLinks();
     sessionRemove(ACTIVE_KEY); setAddress('');
   }
   async function leaveRoom(end) {
@@ -829,7 +841,14 @@
     const next = button === ui.createTab ? ui.joinTab : ui.createTab;
     tab(next === ui.joinTab ? 'join' : 'create'); next.focus();
   }));
-  ui.mediaType.addEventListener('change', updateEpisodeFields);
+  ui.mediaType.addEventListener('change', () => {
+    updateEpisodeFields();
+    updateOtherProviderLinks();
+  });
+  [ui.tmdbId, ui.season, ui.episode].forEach(field => {
+    field.addEventListener('input', () => updateOtherProviderLinks());
+    field.addEventListener('change', () => updateOtherProviderLinks());
+  });
   ui.createForm.addEventListener('submit', createRoom);
   ui.joinForm.addEventListener('submit', event => joinRoom(event, false));
   ui.chatForm.addEventListener('submit', sendChat);
@@ -888,6 +907,7 @@
       setBackLink({ provider: 'cinesrc', media_type: type, tmdb_id: id, season: Number(ui.season.value), episode: Number(ui.episode.value) });
     }
     updateEpisodeFields();
+    updateOtherProviderLinks();
     const invite = playerApi.codeFrom(location.href, location.href);
     const active = readActive();
     if (invite) { setAddress(invite); ui.code.value = playerApi.formatCode(invite); tab('join'); }

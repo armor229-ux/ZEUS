@@ -158,6 +158,13 @@ let autoNextFailHops = 0;        // consecutive failure-triggered hops (guard ag
 let lastAutoNextAt = 0;          // cooldown between AutoNext advances
 const AUTO_NEXT_MAX_FAIL_HOPS = 3;
 
+function updateVidyExternalLink() {
+  const link = $('#watch-vidy-link');
+  const providers = window.ZeusExternalProviders;
+  if (!link || !providers || typeof providers.vidyUrl !== 'function') return;
+  link.href = providers.vidyUrl({ id: watchId, type: watchType, season: currentSeason, episode: currentEpisode });
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   initCommonUI();
 
@@ -187,6 +194,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // explicit season/episode links are never overridden.
     if (!hasSeason && !hasEpisode) applyLastWatchedEpisode();
   }
+  updateVidyExternalLink();
 
   restoreAutoMode();
   restoreAutoNext();
@@ -1571,6 +1579,7 @@ function syncUrl() {
       : subtitle.textContent;
   }
   window.history.replaceState(null, '', `watch.html?${params.toString()}`);
+  updateVidyExternalLink();
 }
 
 /* Prev / Next episode buttons */

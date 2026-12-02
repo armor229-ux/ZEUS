@@ -9,10 +9,11 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gqjgmniwvqcpsurzmbet.supabase.co wss://gqjgmniwvqcpsurzmbet.supabase.co; frame-src 'self' https://cinesrc.st; object-src 'none'; base-uri 'none'; form-action 'self'">
   <title>Watch Party · ZEUS</title>
   <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
-  <link rel="stylesheet" href="watchparty-cinesrc.css?v=4">
+  <link rel="stylesheet" href="watchparty-cinesrc.css?v=5">
+  <script defer src="external-provider-links.js?v=1"></script>
   <script defer src="vendor/supabase-2.119.2.js"></script>
   <script defer src="watchparty-cinesrc-player.js?v=1"></script>
-  <script defer src="watchparty-cinesrc.js?v=1"></script>
+  <script defer src="watchparty-cinesrc.js?v=2"></script>
   <link rel="stylesheet" href="settings.css?v=1.1">
   <link rel="stylesheet" href="zeus-party-dialog.css?v=1">
   <link rel="stylesheet" href="zeus-theme.css?v=8">
@@ -101,6 +102,23 @@
           <div class="room-footer"><button id="leave-button" type="button">Leave party</button><button id="end-button" type="button" hidden>End for everyone</button></div>
         </div>
         <p id="form-message" class="form-message" role="status" aria-live="polite" hidden></p>
+        <section class="other-providers" aria-labelledby="other-providers-title">
+          <p class="section-label">OTHER PROVIDERS</p>
+          <h3 id="other-providers-title">Open another provider</h3>
+          <p class="other-providers-copy">These links leave ZEUS. CineSrc remains the synchronized party player; the room, chat, and playback controls do not sync video on another site.</p>
+          <div class="other-provider-links">
+            <a class="other-provider-link" id="party-vidy-link" href="https://www.vidy.st/" target="_blank" rel="noopener noreferrer">
+              <span class="other-provider-name">Open on Vidy <span aria-hidden="true">↗</span></span>
+              <span class="other-provider-status">opens separately — not synchronized</span>
+              <span class="other-provider-detail">Links to the selected movie or TV episode when its TMDB details are available. ZEUS does not embed Vidy while its terms remain unverified.</span>
+            </a>
+            <a class="other-provider-link" id="party-netplayz-link" href="https://netplayz.top/" target="_blank" rel="noopener noreferrer">
+              <span class="other-provider-name">Open Netplayz <span aria-hidden="true">↗</span></span>
+              <span class="other-provider-status">opens separately — not synchronized</span>
+              <span class="other-provider-detail">Opens the Netplayz homepage; search there. No official embed/player controls have been verified.</span>
+            </a>
+          </div>
+        </section>
       </aside>
     </div>
 

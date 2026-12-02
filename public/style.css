@@ -8729,3 +8729,56 @@ body[data-scroll-fast="1"] .movie-card::before {
 html {
   overscroll-behavior-y: none;
 }
+
+/* Third-party links are kept separate from the Vidora iframe server list. */
+.external-provider-group {
+  margin-top: 18px;
+  padding: 15px 2px 2px;
+  border-top: 1px solid var(--border-subtle);
+}
+.external-provider-group > .server-group-title { margin: 0 0 9px; }
+.external-provider-note {
+  margin: 0 2px 11px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.external-provider-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.external-provider-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+  padding: 11px 12px;
+  border: 1px solid var(--border-glass);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--text-primary);
+  text-decoration: none;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+.external-provider-card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 215, 0, 0.38);
+  background: rgba(255, 255, 255, 0.075);
+}
+.external-provider-name {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.external-provider-name > span { color: var(--accent-primary); }
+.external-provider-detail {
+  color: var(--text-secondary);
+  font-size: 10px;
+  line-height: 1.45;
+}
+@media (max-width: 480px) {
+  .external-provider-links { grid-template-columns: minmax(0, 1fr); }
+}
