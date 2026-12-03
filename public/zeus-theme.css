@@ -743,3 +743,37 @@ html[data-reduce-motion="1"] #zeus-seasonal-canvas { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   #zeus-seasonal-canvas { display: none !important; }
 }
+
+/* ============================================================
+   HOMEPAGE TOP FIX #2 (2026-12-03) — header fully visible
+   on laptop. This file is concatenated AFTER style.css in
+   zeus-core.min.css, so this override wins over the 60px
+   second-row nav-pill rule above (901-1100px band). At
+   >=901px ALL header pieces sit at 36px on ONE row; the
+   60px second row is kept only at <=900px. Hero, playback,
+   Adsterra and colours untouched.
+   ============================================================ */
+@media (min-width: 901px) {
+  html .zeus-logo-btn,
+  html .zeus-settings-btn,
+  html .zeus-header-actions,
+  html .zeus-navpill {
+    top: calc(var(--zeus-safe-top, 0px) + 36px) !important;
+    translate: 0 !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+  }
+  html .zeus-topbar {
+    top: calc(var(--banner-height, 0px) + 36px);
+  }
+}
+@media (min-width: 641px) and (max-width: 900px) {
+  html .zeus-logo-btn,
+  html .zeus-settings-btn,
+  html .zeus-header-actions {
+    top: calc(var(--zeus-safe-top, 0px) + 36px) !important;
+    translate: 0 !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+  }
+}

@@ -8914,3 +8914,61 @@ html {
 html:has(main.home-main) {
   --zeus-art-strength: 0.20;
 }
+
+/* ============================================================
+   49. HOMEPAGE TOP FIX #2 — header fully visible on laptop
+       (2026-12-03, follow-up: user screenshot after the 20px
+       fix still shows the header cut off at the top edge)
+   ------------------------------------------------------------
+   Root cause found (verified against the live bundle
+   zeus-core.min.css = minify(style.css + zeus-theme.css)):
+   • The 20px offset was not the only problem. On a laptop
+     whose effective CSS viewport is 901-1100px (e.g. a 1366px
+     screen at 125% Windows scaling / browser zoom = ~1093px),
+     zeus-theme.css — bundled AFTER style.css — forces the nav
+     pill to top:60px !important (second row), while §47 only
+     set the pill to 20px at >=1101px and left logo/actions at
+     20px. So the header split across two rows: logo/actions
+     hugging the top edge at 20px, pill dropped 40px lower over
+     the hero — exactly the misaligned, half-cut header in the
+     screenshot (logo ~25px above the pill in the photo).
+   • 20px is also less than half the height of the 48-52px
+     header pills, which float with no solid strip behind them
+     over a bright hero, so the top edge reads as cut off.
+   Fix, header only:
+   • ALL header pieces (logo, settings, actions, nav pill) move
+     to a clear 36px below the viewport top at >=901px, on ONE
+     row, pinned visible. The 60px second-row pill is kept only
+     at <=900px, where a second row is genuinely needed.
+   • The same override is appended to zeus-theme.css (last in
+     the bundle) with higher specificity, so it wins over the
+     60px tablet rule in the live bundle.
+   • Hero height/title, Continue Watching wash, playback,
+     watch/party, Adsterra, background and colours untouched.
+   • Bundle cache-bust: zeus-core.min.css v=2 -> v=3 in
+     index.html, so no cached bundle can keep serving 20px.
+   ============================================================ */
+@media (min-width: 901px) {
+  .zeus-logo-btn,
+  .zeus-settings-btn,
+  .zeus-header-actions,
+  .zeus-navpill {
+    top: calc(var(--zeus-safe-top, 0px) + 36px) !important;
+    translate: 0 !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+  }
+  .zeus-topbar {
+    top: calc(var(--banner-height, 0px) + 36px);
+  }
+}
+@media (min-width: 641px) and (max-width: 900px) {
+  .zeus-logo-btn,
+  .zeus-settings-btn,
+  .zeus-header-actions {
+    top: calc(var(--zeus-safe-top, 0px) + 36px) !important;
+    translate: 0 !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+  }
+}
