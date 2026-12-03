@@ -284,14 +284,24 @@
     }
   });
 
-  // One transparent, non-interactive canvas adds seasonal particles above the
-  // existing background layers. It never paints or edits the site's backdrop.
+  // One transparent, non-interactive viewport canvas adds seasonal particles
+  // above the existing page paint. Snow collision geometry is cached and only
+  // refreshed in batches as controls enter, move through, or leave the viewport.
   function initSeasonalEffect() {
     var root = document.documentElement;
     var motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
     var canvas = null, context = null, particles = [];
     var mode = 'off', frameId = 0, lastFrameAt = 0, elapsed = 0;
     var width = 0, height = 0, pixelRatio = 1;
+    var controls = [], visibleControls = new Set(), targetControls = new Set();
+    var controlRects = [], controlByElement = new Map(), collisionGrid = Object.create(null);
+    var snowCaps = [], collisionPass = 0;
+    var geometryTimer = 0, geometryFrame = 0, lastGeometryAt = 0;
+    var intersectionObserver = null, resizeObserver = null, mutationObserver = null;
+    var observedControls = new Set(), hasIntersectionSnapshot = false, geometryTracking = false;
+    var collisionCellSize = 112, geometryIntervalMs = 72;
+    var controlSelector = 'button, input[type="button"], input[type="submit"], [role="button"], ' +
+      'a.btn, a.button, a.nav-link, nav a, .zeus-nav-item, .zeus-action-btn, .nav-item';
 
     function selectedMode() {
       var setting = current ? current.seasonalEffect : defaults.seasonalEffect;
@@ -314,36 +324,49 @@
     function particleLimit() {
       var lowPower = lowPowerDevice();
       var area = width * height;
+      if (mode === 'snow') {
+        return Math.max(lowPower ? 12 : 20, Math.min(lowPower ? 32 : 88,
+          Math.ceil(area / (lowPower ? 19000 : 16000))));
+      }
       var minimum = lowPower ? 10 : 18;
       var maximum = lowPower ? 30 : 68;
       var divisor = lowPower ? 24000 : 18000;
       return Math.max(minimum, Math.min(maximum, Math.ceil(area / divisor)));
     }
+    function createParticle() {
+      var leaf = mode === 'leaves';
+      var depth = leaf ? 0 : Math.random();
+      var snowSize = 0.72 + depth * 1.72;
+      return {
+        x: Math.random() * width,
+        y: leaf ? Math.random() * height : Math.random() * (height * 1.18) - height * 0.18,
+        size: leaf ? 2.2 + Math.random() * 1.6 : snowSize,
+        speed: leaf ? 9 + Math.random() * 11 : 17 + depth * 42,
+        drift: (Math.random() - 0.5) * (leaf ? 11 : 7),
+        sway: leaf ? 2 + Math.random() * 5 : 1.2 + Math.random() * 3.8,
+        phase: Math.random() * Math.PI * 2,
+        rate: 0.35 + Math.random() * 0.7,
+        angle: Math.random() * Math.PI * 2,
+        spin: (Math.random() - 0.5) * 0.7,
+        alpha: leaf ? 0.13 + Math.random() * 0.09 : 0.19 + depth * 0.25,
+        color: ['#d6a574', '#c98b70', '#b6bd8b'][Math.floor(Math.random() * 3)],
+        depth: depth,
+        crystal: !leaf && depth > 0.72 && Math.random() < 0.17,
+        resting: 0,
+        slide: 0
+      };
+    }
     function resetParticles() {
       particles = [];
       var count = particleLimit();
-      for (var i = 0; i < count; i++) {
-        var leaf = mode === 'leaves';
-        particles.push({
-          x: Math.random() * width,
-          y: Math.random() * height,
-          size: leaf ? 2.2 + Math.random() * 1.6 : 0.65 + Math.random() * 0.85,
-          speed: leaf ? 9 + Math.random() * 11 : 10 + Math.random() * 12,
-          drift: (Math.random() - 0.5) * (leaf ? 11 : 7),
-          sway: leaf ? 2 + Math.random() * 5 : 2 + Math.random() * 4,
-          phase: Math.random() * Math.PI * 2,
-          rate: 0.35 + Math.random() * 0.7,
-          angle: Math.random() * Math.PI * 2,
-          spin: (Math.random() - 0.5) * 0.7,
-          alpha: leaf ? 0.13 + Math.random() * 0.09 : 0.13 + Math.random() * 0.17,
-          color: ['#d6a574', '#c98b70', '#b6bd8b'][Math.floor(Math.random() * 3)]
-        });
-      }
+      for (var i = 0; i < count; i++) particles.push(createParticle());
+      snowCaps = [];
     }
     function resizeCanvas() {
       if (!canvas || !context) return false;
-      var nextWidth = Math.max(1, window.innerWidth || root.clientWidth || 1);
-      var nextHeight = Math.max(1, window.innerHeight || root.clientHeight || 1);
+      var viewport = window.visualViewport;
+      var nextWidth = Math.max(1, Math.round(window.innerWidth || root.clientWidth || 1));
+      var nextHeight = Math.max(1, Math.round((viewport && viewport.height) || window.innerHeight || root.clientHeight || 1));
       var dpr = Number(window.devicePixelRatio) || 1;
       var nextRatio = Math.min(dpr, lowPowerDevice() ? 1 : 1.5);
       if (nextWidth === width && nextHeight === height && nextRatio === pixelRatio && canvas.width > 0) return false;
@@ -356,18 +379,246 @@
       resetParticles();
       return true;
     }
+    function visibleControl(element) {
+      if (!element || !element.isConnected || element === canvas || element.disabled ||
+          element.getAttribute('aria-hidden') === 'true') return false;
+      var style = window.getComputedStyle(element);
+      return style.display !== 'none' && style.visibility !== 'hidden' && style.pointerEvents !== 'none' &&
+        Number(style.opacity || 1) > 0.02;
+    }
+    function clearPendingGeometry() {
+      if (geometryTimer) window.clearTimeout(geometryTimer);
+      if (geometryFrame) window.cancelAnimationFrame(geometryFrame);
+      geometryTimer = geometryFrame = 0;
+    }
+    function scheduleGeometryRefresh() {
+      if (!canvas || mode !== 'snow' || document.hidden || !geometryTracking || geometryTimer || geometryFrame) return;
+      var remaining = Math.max(0, geometryIntervalMs - (performance.now() - lastGeometryAt));
+      if (remaining > 0) {
+        geometryTimer = window.setTimeout(function () {
+          geometryTimer = 0;
+          if (canvas && mode === 'snow' && !document.hidden) {
+            geometryFrame = window.requestAnimationFrame(refreshControlGeometry);
+          }
+        }, remaining);
+      } else geometryFrame = window.requestAnimationFrame(refreshControlGeometry);
+    }
+    function syncControlTargets() {
+      if (!document.body || !geometryTracking) return;
+      var matches = document.querySelectorAll(controlSelector);
+      var next = new Set(matches);
+      targetControls.forEach(function (element) {
+        if (next.has(element)) return;
+        if (intersectionObserver) intersectionObserver.unobserve(element);
+        if (resizeObserver) resizeObserver.unobserve(element);
+        observedControls.delete(element);
+        visibleControls.delete(element);
+      });
+      next.forEach(function (element) {
+        if (targetControls.has(element)) return;
+        if (intersectionObserver) intersectionObserver.observe(element);
+        else visibleControls.add(element);
+      });
+      targetControls = next;
+      controls = Array.from(next);
+      scheduleGeometryRefresh();
+    }
+    function updateObservedSizes(nextVisible) {
+      if (!resizeObserver) return;
+      observedControls.forEach(function (element) {
+        if (nextVisible.has(element)) return;
+        resizeObserver.unobserve(element);
+        observedControls.delete(element);
+      });
+      nextVisible.forEach(function (element) {
+        if (observedControls.has(element)) return;
+        resizeObserver.observe(element);
+        observedControls.add(element);
+      });
+    }
+    function refreshControlGeometry() {
+      geometryFrame = 0;
+      geometryTimer = 0;
+      if (!canvas || mode !== 'snow' || document.hidden || !geometryTracking) return;
+      lastGeometryAt = performance.now();
+      var candidates = intersectionObserver && hasIntersectionSnapshot ? Array.from(visibleControls) : controls;
+      var nextRects = [], nextVisible = new Set(), nextMap = new Map();
+      for (var i = 0; i < candidates.length; i++) {
+        var element = candidates[i];
+        if (!visibleControl(element)) continue;
+        var rect = element.getBoundingClientRect();
+        if (rect.width < 10 || rect.height < 6 || rect.width > width * 0.985 || rect.height > 180 ||
+            rect.right <= 0 || rect.left >= width || rect.top < -2 || rect.top > height) continue;
+        var control = { element: element, left: rect.left, right: rect.right, top: rect.top,
+          bottom: rect.bottom, width: rect.width, height: rect.height, stamp: 0 };
+        nextRects.push(control);
+        nextVisible.add(element);
+        nextMap.set(element, control);
+      }
+      controlRects = nextRects;
+      controlByElement = nextMap;
+      updateObservedSizes(nextVisible);
+      var buckets = Object.create(null);
+      for (var j = 0; j < controlRects.length; j++) {
+        var item = controlRects[j];
+        var first = Math.floor(item.left / collisionCellSize);
+        var last = Math.floor((item.right - 0.01) / collisionCellSize);
+        for (var cell = first; cell <= last; cell++) {
+          var key = String(cell);
+          if (!buckets[key]) buckets[key] = [];
+          buckets[key].push(item);
+        }
+      }
+      collisionGrid = buckets;
+    }
+    function startGeometryTracking() {
+      if (geometryTracking || !document.body) return;
+      geometryTracking = true;
+      if (window.IntersectionObserver) {
+        intersectionObserver = new IntersectionObserver(function (entries) {
+          hasIntersectionSnapshot = true;
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting && entry.intersectionRatio > 0) visibleControls.add(entry.target);
+            else visibleControls.delete(entry.target);
+          });
+          scheduleGeometryRefresh();
+        }, { root: null, threshold: [0, 0.01], rootMargin: '0px' });
+      }
+      if (window.ResizeObserver) {
+        resizeObserver = new ResizeObserver(function () { scheduleGeometryRefresh(); });
+        resizeObserver.observe(root);
+        resizeObserver.observe(document.body);
+      }
+      if (window.MutationObserver) {
+        mutationObserver = new MutationObserver(function (records) {
+          var relevant = records.filter(function (record) {
+            return record.target !== canvas && !(canvas && canvas.contains(record.target));
+          });
+          if (!relevant.length) return;
+          var targetsMayHaveChanged = relevant.some(function (record) {
+            return record.type === 'childList' || (record.type === 'attributes' &&
+              ['class', 'hidden', 'aria-hidden', 'disabled', 'aria-expanded'].indexOf(record.attributeName) !== -1);
+          });
+          if (targetsMayHaveChanged) syncControlTargets();
+          else scheduleGeometryRefresh();
+        });
+        mutationObserver.observe(document.body, { childList: true, subtree: true, attributes: true,
+          attributeFilter: ['class', 'style', 'hidden', 'aria-hidden', 'disabled', 'aria-expanded'] });
+      }
+      syncControlTargets();
+      clearPendingGeometry();
+      refreshControlGeometry();
+    }
+    function stopGeometryTracking() {
+      clearPendingGeometry();
+      if (intersectionObserver) intersectionObserver.disconnect();
+      if (resizeObserver) resizeObserver.disconnect();
+      if (mutationObserver) mutationObserver.disconnect();
+      intersectionObserver = resizeObserver = mutationObserver = null;
+      controls = [];
+      targetControls = new Set();
+      visibleControls = new Set();
+      observedControls = new Set();
+      controlRects = [];
+      controlByElement = new Map();
+      collisionGrid = Object.create(null);
+      hasIntersectionSnapshot = false;
+      geometryTracking = false;
+    }
+    function recordSnowCap(control, particle) {
+      var maxWidth = Math.min(58, control.width);
+      var minimumWidth = Math.min(14, maxWidth);
+      var capWidth = Math.min(maxWidth, Math.max(minimumWidth, 9 + particle.size * 8));
+      var center = Math.max(capWidth * 0.5, Math.min(control.width - capWidth * 0.5, particle.x - control.left));
+      var offset = center - capWidth * 0.5;
+      for (var i = snowCaps.length - 1; i >= 0; i--) {
+        var existing = snowCaps[i];
+        if (existing.element !== control.element || existing.life <= 0) continue;
+        if (Math.abs(existing.offset + existing.width * 0.5 - center) > Math.max(7, existing.width * 0.58)) continue;
+        var left = Math.min(existing.offset, offset);
+        var right = Math.max(existing.offset + existing.width, offset + capWidth);
+        existing.offset = Math.max(0, Math.min(control.width - maxWidth, left));
+        existing.width = Math.min(maxWidth, right - existing.offset);
+        existing.thickness = Math.min(1.8, existing.thickness + 0.16);
+        existing.life = existing.duration;
+        existing.slide = (Math.random() - 0.5) * 5;
+        return;
+      }
+      var duration = 2.8 + Math.random() * 1.6;
+      snowCaps.push({ element: control.element, offset: offset, width: capWidth,
+        thickness: 0.78 + particle.depth * 0.72, alpha: 0.52, life: duration,
+        duration: duration, slide: (Math.random() - 0.5) * 5 });
+      if (snowCaps.length > 180) snowCaps.shift();
+    }
+    function drawSnowCaps() {
+      for (var i = 0; i < snowCaps.length; i++) {
+        var cap = snowCaps[i];
+        var control = controlByElement.get(cap.element);
+        if (!control || cap.life <= 0) continue;
+        var progress = Math.max(0, Math.min(1, 1 - cap.life / cap.duration));
+        var fade = Math.min(1, cap.life / (cap.duration * 0.32));
+        var widthNow = cap.width * (1 - progress * 0.14);
+        var left = control.left + Math.max(0, Math.min(control.width - widthNow,
+          cap.offset + cap.slide * progress * cap.duration));
+        var top = control.top + 0.2;
+        var thickness = cap.thickness * (1 - progress * 0.25);
+        var right = left + widthNow;
+        context.globalAlpha = cap.alpha * fade;
+        context.fillStyle = '#edf4ff';
+        context.beginPath();
+        context.moveTo(left, top + 0.5);
+        context.quadraticCurveTo(left + widthNow * 0.15, top - thickness, left + widthNow * 0.38, top - thickness * 0.9);
+        context.lineTo(left + widthNow * 0.7, top - thickness * 0.82);
+        context.quadraticCurveTo(left + widthNow * 0.91, top - thickness * 0.52, right, top + 0.35);
+        context.lineTo(right, top + 0.7);
+        context.quadraticCurveTo(left + widthNow * 0.55, top + 0.82, left, top + 0.5);
+        context.closePath();
+        context.fill();
+      }
+      context.globalAlpha = 1;
+    }
+    function drawSnowParticle(particle) {
+      if (particle.resting > 0) return;
+      context.globalAlpha = particle.alpha;
+      context.fillStyle = '#f0f4fb';
+      if (particle.crystal) {
+        context.save();
+        context.translate(particle.x, particle.y);
+        context.rotate(particle.angle + elapsed * 0.08);
+        context.strokeStyle = '#f4f7ff';
+        context.lineWidth = 0.42 + particle.depth * 0.18;
+        context.lineCap = 'round';
+        var arm = particle.size * 1.45;
+        var branch = arm * 0.42;
+        context.beginPath();
+        for (var axis = 0; axis < 3; axis++) {
+          var angle = axis * Math.PI / 3;
+          var dx = Math.cos(angle) * arm, dy = Math.sin(angle) * arm;
+          var bx = Math.cos(angle + Math.PI / 3) * branch, by = Math.sin(angle + Math.PI / 3) * branch;
+          context.moveTo(-dx, -dy); context.lineTo(dx, dy);
+          context.moveTo(-dx * 0.48, -dy * 0.48); context.lineTo(-dx * 0.48 + bx, -dy * 0.48 + by);
+          context.moveTo(-dx * 0.48, -dy * 0.48); context.lineTo(-dx * 0.48 - bx, -dy * 0.48 - by);
+          context.moveTo(dx * 0.48, dy * 0.48); context.lineTo(dx * 0.48 + bx, dy * 0.48 + by);
+          context.moveTo(dx * 0.48, dy * 0.48); context.lineTo(dx * 0.48 - bx, dy * 0.48 - by);
+        }
+        context.stroke();
+        context.restore();
+      } else {
+        context.beginPath();
+        context.ellipse(particle.x, particle.y, particle.size, particle.size * (0.72 + particle.depth * 0.24),
+          particle.angle * 0.18, 0, Math.PI * 2);
+        context.fill();
+      }
+    }
     function draw() {
       if (!context) return;
       context.clearRect(0, 0, width, height);
-      for (var i = 0; i < particles.length; i++) {
-        var particle = particles[i];
-        if (mode === 'snow') {
-          context.globalAlpha = particle.alpha;
-          context.fillStyle = '#f0f4fb';
-          context.beginPath();
-          context.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
-          context.fill();
-        } else {
+      if (mode === 'snow') {
+        for (var i = 0; i < particles.length; i++) drawSnowParticle(particles[i]);
+        drawSnowCaps();
+      } else {
+        for (var j = 0; j < particles.length; j++) {
+          var particle = particles[j];
           context.save();
           context.translate(particle.x, particle.y);
           context.rotate(particle.angle);
@@ -381,17 +632,78 @@
       }
       context.globalAlpha = 1;
     }
-    function update(delta) {
-      elapsed += delta;
+    function respawnSnowParticle(particle, fromTop) {
+      particle.x = Math.random() * width;
+      particle.y = fromTop ? -particle.size - Math.random() * Math.min(110, height * 0.16) : Math.random() * height;
+      particle.resting = 0;
+      particle.slide = 0;
+    }
+    function findSnowCollision(particle, previousX, previousY) {
+      if (!controlRects.length) return null;
+      var left = Math.min(previousX, particle.x) - particle.size;
+      var right = Math.max(previousX, particle.x) + particle.size;
+      var firstCell = Math.floor(left / collisionCellSize);
+      var lastCell = Math.floor(right / collisionCellSize);
+      var pass = ++collisionPass;
+      for (var cell = firstCell; cell <= lastCell; cell++) {
+        var bucket = collisionGrid[String(cell)];
+        if (!bucket) continue;
+        for (var i = 0; i < bucket.length; i++) {
+          var control = bucket[i];
+          if (control.stamp === pass) continue;
+          control.stamp = pass;
+          var wasAbove = previousY + particle.size <= control.top + 0.45;
+          var reachedTop = particle.y + particle.size >= control.top - 0.45;
+          var overlapsHorizontally = right >= control.left && left <= control.right;
+          var entersControl = particle.y < control.bottom;
+          if (wasAbove && reachedTop && overlapsHorizontally && entersControl) return control;
+        }
+      }
+      return null;
+    }
+    function updateSnow(delta) {
+      var wind = Math.sin(elapsed * 0.19) * 3.5 + Math.sin(elapsed * 0.43) * 1.25;
+      for (var i = 0; i < particles.length; i++) {
+        var particle = particles[i];
+        if (particle.resting > 0) {
+          particle.resting -= delta;
+          particle.x += particle.slide * delta;
+          if (particle.resting <= 0) respawnSnowParticle(particle, true);
+          continue;
+        }
+        var previousX = particle.x, previousY = particle.y;
+        var turbulence = Math.sin(elapsed * particle.rate + particle.phase) * particle.sway +
+          Math.sin(elapsed * particle.rate * 0.61 + particle.phase * 1.7) * particle.sway * 0.24;
+        particle.x += (particle.drift + wind * (0.35 + particle.depth * 0.72) + turbulence) * delta;
+        particle.y += particle.speed * (1 + Math.sin(elapsed * 0.31 + particle.phase) * 0.035) * delta;
+        particle.angle += particle.spin * delta * 0.32;
+        if (particle.angle > Math.PI * 2) particle.angle -= Math.PI * 2;
+        if (particle.angle < -Math.PI * 2) particle.angle += Math.PI * 2;
+        var hit = findSnowCollision(particle, previousX, previousY);
+        if (hit) {
+          recordSnowCap(hit, particle);
+          particle.x = Math.max(hit.left + particle.size, Math.min(hit.right - particle.size, particle.x));
+          particle.y = hit.top - particle.size;
+          particle.resting = 0.16 + particle.depth * 0.2;
+          particle.slide = Math.sign(particle.drift + wind || 1) * (3 + particle.depth * 5);
+        } else if (particle.y > height + particle.size * 2) respawnSnowParticle(particle, true);
+        if (particle.x < -12) particle.x = width + 12;
+        else if (particle.x > width + 12) particle.x = -12;
+      }
+      for (var capIndex = snowCaps.length - 1; capIndex >= 0; capIndex--) {
+        var cap = snowCaps[capIndex];
+        cap.life -= delta;
+        if (cap.life <= 0) snowCaps.splice(capIndex, 1);
+      }
+    }
+    function updateLeaves(delta) {
       for (var i = 0; i < particles.length; i++) {
         var particle = particles[i];
         particle.y += particle.speed * delta;
         particle.x += (particle.drift + Math.sin(elapsed * particle.rate + particle.phase) * particle.sway) * delta;
-        if (mode === 'leaves') {
-          particle.angle += particle.spin * delta;
-          if (particle.angle > Math.PI * 2) particle.angle -= Math.PI * 2;
-          if (particle.angle < -Math.PI * 2) particle.angle += Math.PI * 2;
-        }
+        particle.angle += particle.spin * delta;
+        if (particle.angle > Math.PI * 2) particle.angle -= Math.PI * 2;
+        if (particle.angle < -Math.PI * 2) particle.angle += Math.PI * 2;
         if (particle.y > height + particle.size * 2) {
           particle.y = -particle.size * 2;
           particle.x = Math.random() * width;
@@ -399,6 +711,11 @@
         if (particle.x < -10) particle.x = width + 10;
         else if (particle.x > width + 10) particle.x = -10;
       }
+    }
+    function update(delta) {
+      elapsed += delta;
+      if (mode === 'snow') updateSnow(delta);
+      else updateLeaves(delta);
     }
     function animate(timestamp) {
       frameId = 0;
@@ -419,10 +736,12 @@
     }
     function removeCanvas() {
       stopAnimation();
+      stopGeometryTracking();
       if (canvas && canvas.parentNode) canvas.parentNode.removeChild(canvas);
       canvas = null;
       context = null;
       particles = [];
+      snowCaps = [];
       width = height = 0;
     }
     function ensureCanvas() {
@@ -437,8 +756,15 @@
       catch (error) { context = null; }
       if (!context) return false;
       canvas = element;
-      document.body.appendChild(canvas);
+      root.appendChild(canvas);
       return true;
+    }
+    function onScroll() { scheduleGeometryRefresh(); }
+    function onLayoutHint() {
+      if (!canvas) return;
+      var resized = resizeCanvas();
+      if (resized) draw();
+      scheduleGeometryRefresh();
     }
     function configure() {
       var nextMode = selectedMode();
@@ -449,25 +775,41 @@
       }
       var modeChanged = mode !== nextMode;
       mode = nextMode;
-      if (document.hidden) { stopAnimation(); return; }
+      if (document.hidden) {
+        stopAnimation();
+        stopGeometryTracking();
+        return;
+      }
       var created = ensureCanvas();
       if (!canvas) { mode = 'off'; return; }
       canvas.setAttribute('data-seasonal-mode', mode);
       var resized = resizeCanvas();
       if (modeChanged && !resized) resetParticles();
+      if (mode === 'snow') startGeometryTracking();
+      else stopGeometryTracking();
       if (created || resized || modeChanged) draw();
       if (!frameId) frameId = window.requestAnimationFrame(animate);
     }
     function onVisibilityChange() {
-      if (document.hidden) stopAnimation();
-      else configure();
+      if (document.hidden) {
+        stopAnimation();
+        stopGeometryTracking();
+      } else configure();
     }
 
     window.addEventListener('zeus-theme-change', configure);
-    window.addEventListener('resize', configure, { passive: true });
-    window.addEventListener('pagehide', stopAnimation);
+    window.addEventListener('resize', onLayoutHint, { passive: true });
+    window.addEventListener('orientationchange', onLayoutHint, { passive: true });
+    window.addEventListener('pagehide', function () { stopAnimation(); stopGeometryTracking(); });
     window.addEventListener('pageshow', onVisibilityChange);
     document.addEventListener('visibilitychange', onVisibilityChange);
+    document.addEventListener('scroll', onScroll, { passive: true, capture: true });
+    document.addEventListener('load', onScroll, { passive: true, capture: true });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', onLayoutHint, { passive: true });
+      window.visualViewport.addEventListener('scroll', onScroll, { passive: true });
+    }
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(onScroll);
     if (motionQuery) {
       if (motionQuery.addEventListener) motionQuery.addEventListener('change', configure);
       else if (motionQuery.addListener) motionQuery.addListener(configure);

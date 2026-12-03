@@ -727,15 +727,16 @@ html .collection-panel-header h3, html .watch-info-title { color: var(--zeus-gla
   }
 }
 
-/* Decorative seasonal particles sit over the existing background paint and
-   below page content. A transparent canvas never changes the backdrop. */
+/* A single transparent viewport overlay carries seasonal particles over the
+   page paint (including the navigation) without intercepting clicks. */
 #zeus-seasonal-canvas {
   position: fixed;
   inset: 0;
-  z-index: -1;
+  z-index: 2147483000;
   display: block;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   pointer-events: none;
 }
 html[data-reduce-motion="1"] #zeus-seasonal-canvas { display: none !important; }

@@ -161,7 +161,7 @@ test('every shipped HTML route loads a versioned local theme before body content
   for (const name of pages) {
     const page = read(name), end = page.indexOf('</head>');
     // The shared appearance also powers Settings on the separate party page.
-    for (const asset of ['zeus-theme.css?v=9', 'zeus-theme.js?v=6']) {
+    for (const asset of ['zeus-theme.css?v=10', 'zeus-theme.js?v=7']) {
       assert.ok(page.indexOf(asset) >= 0 && page.indexOf(asset) < end, name + ': ' + asset);
     }
     assert.ok(page.includes('logo.svg?v=2'), name + ': versioned official logo');
@@ -171,15 +171,19 @@ test('every shipped HTML route loads a versioned local theme before body content
   for (const option of ['auto', 'snow', 'leaves', 'off']) assert.match(settings, new RegExp('option value="' + option + '"'));
 });
 
-test('seasonal effects use one background-only canvas, with reduced-motion and no-network safeguards', () => {
-  const effect = source.slice(source.indexOf('// One transparent, non-interactive canvas'));
+test('seasonal effects use one viewport overlay with cached control collisions and safe animation guards', () => {
+  const effect = source.slice(source.indexOf('// One transparent, non-interactive viewport canvas'));
   assert.ok(effect.includes('requestAnimationFrame'));
   assert.ok(effect.includes('cancelAnimationFrame'));
+  assert.ok(effect.includes('IntersectionObserver'));
+  assert.ok(effect.includes('ResizeObserver'));
+  assert.ok(effect.includes('recordSnowCap'));
   assert.ok(effect.includes("document.hidden"));
   assert.ok(effect.includes("prefers-reduced-motion: reduce"));
   assert.doesNotMatch(effect, /\b(?:fetch|XMLHttpRequest|WebSocket|Image)\b/);
   assert.match(css, /#zeus-seasonal-canvas[\s\S]*?pointer-events:\s*none/);
-  assert.match(css, /#zeus-seasonal-canvas[\s\S]*?z-index:\s*-1/);
+  assert.match(css, /#zeus-seasonal-canvas[\s\S]*?z-index:\s*2147483000/);
+  assert.match(css, /#zeus-seasonal-canvas[\s\S]*?height:\s*100dvh/);
 });
 
 test('official mark geometry and white wordmark are preserved, with a purple fallback and solid glass fallback', () => {
