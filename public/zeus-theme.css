@@ -749,7 +749,7 @@ html[data-reduce-motion="1"] #zeus-seasonal-canvas { display: none !important; }
    on laptop. This file is concatenated AFTER style.css in
    zeus-core.min.css, so this override wins over the 60px
    second-row nav-pill rule above (901-1100px band). At
-   >=901px ALL header pieces sit at 36px on ONE row; the
+   >=901px ALL header pieces sit at 44px on ONE row (raised from 36px in the #3 revert, 2026-12-03); the
    60px second row is kept only at <=900px. Hero, playback,
    Adsterra and colours untouched.
    ============================================================ */
@@ -758,50 +758,22 @@ html[data-reduce-motion="1"] #zeus-seasonal-canvas { display: none !important; }
   html .zeus-settings-btn,
   html .zeus-header-actions,
   html .zeus-navpill {
-    top: calc(var(--zeus-safe-top, 0px) + 36px) !important;
+    top: calc(var(--zeus-safe-top, 0px) + 44px) !important;
     translate: 0 !important;
     opacity: 1 !important;
     visibility: visible !important;
   }
   html .zeus-topbar {
-    top: calc(var(--banner-height, 0px) + 36px);
+    top: calc(var(--banner-height, 0px) + 44px);
   }
 }
 @media (min-width: 641px) and (max-width: 900px) {
   html .zeus-logo-btn,
   html .zeus-settings-btn,
   html .zeus-header-actions {
-    top: calc(var(--zeus-safe-top, 0px) + 36px) !important;
+    top: calc(var(--zeus-safe-top, 0px) + 44px) !important;
     translate: 0 !important;
     opacity: 1 !important;
     visibility: visible !important;
   }
-}
-
-/* ============================================================
-   HOMEPAGE TOP FIX #3 (2026-12-03) — homepage only.
-   This file is concatenated AFTER style.css in
-   zeus-core.min.css, so this copy wins over every earlier
-   header-top rule at every viewport width. Same rules as
-   style.css §50; see there for the full root-cause note.
-   ============================================================ */
-body.zeus-home .home-hero {
-  margin-top: calc(var(--banner-height, 0px) + 96px);
-}
-body.zeus-home .zeus-logo-btn,
-body.zeus-home .zeus-settings-btn,
-body.zeus-home .zeus-header-actions,
-body.zeus-home .zeus-navpill {
-  top: calc(var(--zeus-safe-top, 0px) + 36px) !important;
-  translate: 0 !important;
-  opacity: 1 !important;
-  visibility: visible !important;
-}
-body.zeus-home .zeus-topbar {
-  top: calc(var(--banner-height, 0px) + 36px);
-}
-body.zeus-home .zeus-logo-btn,
-body.zeus-home .zeus-navpill,
-body.zeus-home .zeus-header-actions .zeus-action-btn {
-  background: rgba(10, 10, 16, 0.88) !important;
 }

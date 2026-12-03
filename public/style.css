@@ -8937,7 +8937,7 @@ html:has(main.home-main) {
      over a bright hero, so the top edge reads as cut off.
    Fix, header only:
    • ALL header pieces (logo, settings, actions, nav pill) move
-     to a clear 36px below the viewport top at >=901px, on ONE
+     to a clear 44px below the viewport top (raised from 36px in the #3 revert, 2026-12-03) at >=901px, on ONE
      row, pinned visible. The 60px second-row pill is kept only
      at <=900px, where a second row is genuinely needed.
    • The same override is appended to zeus-theme.css (last in
@@ -8953,20 +8953,20 @@ html:has(main.home-main) {
   .zeus-settings-btn,
   .zeus-header-actions,
   .zeus-navpill {
-    top: calc(var(--zeus-safe-top, 0px) + 36px) !important;
+    top: calc(var(--zeus-safe-top, 0px) + 44px) !important;
     translate: 0 !important;
     opacity: 1 !important;
     visibility: visible !important;
   }
   .zeus-topbar {
-    top: calc(var(--banner-height, 0px) + 36px);
+    top: calc(var(--banner-height, 0px) + 44px);
   }
 }
 @media (min-width: 641px) and (max-width: 900px) {
   .zeus-logo-btn,
   .zeus-settings-btn,
   .zeus-header-actions {
-    top: calc(var(--zeus-safe-top, 0px) + 36px) !important;
+    top: calc(var(--zeus-safe-top, 0px) + 44px) !important;
     translate: 0 !important;
     opacity: 1 !important;
     visibility: visible !important;
@@ -8974,56 +8974,35 @@ html:has(main.home-main) {
 }
 
 /* ============================================================
-   50. HOMEPAGE TOP FIX #3 — header fully visible on laptop
-       (2026-12-03, follow-up: user says the top is STILL cut
-       off, ONLY on the main page — other pages are fine)
+   51. REVERT OF FIX #3 + MINIMAL HOMEPAGE FIX (2026-12-03)
    ------------------------------------------------------------
-   Root cause (verified against the live site):
-   • The global 36px fix (#2, §49) only applies at >=901px
-     (and the nav pill only at >=901px, logo/actions at
-     641-900px). At narrower effective widths — a 1366px
-     laptop at 125-150% zoom, or with Chrome's side panel
-     open — the pill/logo fall back to the old 10-12px rules,
-     so the header sits ~10px below the viewport top and
-     reads as cut off. The user's laptop photo shows the
-     header at ~10px, not 36px.
-   • Homepage-only difference: inner pages start their
-     content 150px down (detail/browse padding-top) on a
-     dark, solid background, so the same header reads fine
-     there. The homepage hero starts at y=0, so the header
-     floats directly over bright hero art in translucent
-     frosted glass — over a bright hero it washes out and
-     its top edge disappears.
-   Fix, homepage only (body.zeus-home — index.html only):
-   • The hero is pushed down 96px (banner-aware), so the
-     header sits in a solid dark strip at the very top of
-     the page — exactly like the inner pages — instead of
-     floating over hero art. Hero size untouched (85vh).
-   • Header pieces are pinned at safe-top + 36px with NO
-     media query, so the rule applies at EVERY viewport
-     width, not just >=901px.
-   • Header pills get a solid dark background on the
-     homepage only, so they read over any hero art.
-   • No global header rule touched, no other page touched,
-     no playback / watch / party / Adsterra change.
+   Reverted: fix #3 (ee98a022) section 50 removed in full
+   from style.css and zeus-theme.css — no more pushed-down
+   hero, no solid dark header pills, no homepage-only
+   body-class rules; the homepage body class was removed
+   from index.html and
+   the bundle cache-bust moved v=4 -> v=5. Homepage is back
+   to the state after fix #2 (0ff1e481): header 36px -> 44px
+   (see §49), hero 85vh base, Continue Watching wash (§48)
+   and logo Santa untouched.
+   Minimal changes only:
+   1. Header 36px -> 44px (+8px) in §49, both CSS files:
+      logo, settings, actions, nav pill + topbar sit a little
+      lower so they clear the viewport top edge — still on
+      one row, still NO dark background/strip behind them.
+   2. Homepage hero a touch shorter on laptop/desktop only
+      (>=769px): .home-hero 85vh -> 78vh, min-height 600px ->
+      560px. Still big and cinematic: on an ~800px-tall
+      laptop viewport the hero is ~624px instead of ~680px,
+      so the top of Continue Watching peeks in below the
+      fold and the hero no longer fills the whole screen.
+      Mobile/tablet hero rules (74vh / 78vh) are untouched —
+      this rule is scoped to >=769px, so it only overrides
+      the desktop 85vh base rule.
    ============================================================ */
-body.zeus-home .home-hero {
-  margin-top: calc(var(--banner-height, 0px) + 96px);
-}
-body.zeus-home .zeus-logo-btn,
-body.zeus-home .zeus-settings-btn,
-body.zeus-home .zeus-header-actions,
-body.zeus-home .zeus-navpill {
-  top: calc(var(--zeus-safe-top, 0px) + 36px) !important;
-  translate: 0 !important;
-  opacity: 1 !important;
-  visibility: visible !important;
-}
-body.zeus-home .zeus-topbar {
-  top: calc(var(--banner-height, 0px) + 36px);
-}
-body.zeus-home .zeus-logo-btn,
-body.zeus-home .zeus-navpill,
-body.zeus-home .zeus-header-actions .zeus-action-btn {
-  background: rgba(10, 10, 16, 0.88) !important;
+@media (min-width: 769px) {
+  .home-hero {
+    height: 78vh;
+    min-height: 560px;
+  }
 }
