@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://zeus-self.vercel.app/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
+  <url><loc>https://zeus-self.vercel.app/anime</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://zeus-self.vercel.app/discover</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://zeus-self.vercel.app/search</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://zeus-self.vercel.app/watchlist</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://zeus-self.vercel.app/movie/inception-27205</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://zeus-self.vercel.app/discover?genre=28</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://zeus-self.vercel.app/discover?genre=12</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://zeus-self.vercel.app/discover?genre=16</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://zeus-self.vercel.app/discover?genre=35</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://zeus-self.vercel.app/discover?genre=80</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://zeus-self.vercel.app/discover?genre=99</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://zeus-self.vercel.app/discover?genre=18</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://zeus-self.vercel.app/discover?genre=10751</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://zeus-self.vercel.app/discover?genre=14</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://zeus-self.vercel.app/discover?genre=36</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://zeus-self.vercel.app/discover?genre=27</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://zeus-self.vercel.app/discover?genre=10402</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://zeus-self.vercel.app/discover?genre=9648</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://zeus-self.vercel.app/discover?genre=10749</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://zeus-self.vercel.app/discover?genre=878</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://zeus-self.vercel.app/discover?genre=53</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://zeus-self.vercel.app/discover?genre=10752</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://zeus-self.vercel.app/discover?genre=37</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+</urlset>
