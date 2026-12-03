@@ -8895,3 +8895,35 @@ html {
 .zeus-topbar {
   top: calc(var(--banner-height, 0px) + 32px);
 }
+
+/* ============================================================
+   54. CONTINUE WATCHING BACK + HEADER LOWERED MORE (2026-12-03)
+   ------------------------------------------------------------
+   ONLY two changes. (1) Continue Watching is visible again:
+   the `hidden` attribute was removed from #section-continue in
+   index.html and continue-watching.js no longer hides the
+   section when there is no saved progress yet (it shows a
+   one-line note instead of an empty row); with saved progress
+   the cards render exactly as before. Nothing was deleted.
+   (2) Header lowered further: ALL header pieces (logo,
+   settings, actions, nav pill) sit at safe-top + 56px on ONE
+   row, pinned visible — 24px lower than the 32px in SS53, so
+   the full logo and full nav sit clearly below the top edge
+   instead of half-hidden at it. No dark background behind the
+   logo/header, no hero push-down, no hero size change, no
+   wash, no Santa change. Playback, watch/party, Adsterra,
+   background and other pages untouched.
+   Bundle cache-bust: zeus-core.min.css v=7 -> v=8.
+   ============================================================ */
+.zeus-logo-btn,
+.zeus-settings-btn,
+.zeus-header-actions,
+.zeus-navpill {
+  top: calc(var(--zeus-safe-top, 0px) + 56px) !important;
+  translate: 0 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+.zeus-topbar {
+  top: calc(var(--banner-height, 0px) + 56px);
+}
