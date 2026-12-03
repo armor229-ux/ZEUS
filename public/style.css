@@ -8863,186 +8863,35 @@ html {
 }
 
 /* ============================================================
-   48. HOMEPAGE — hero-to-section blend + light translucent
-       wash below the hero (2026-12-03, user feedback)
+   53. ROLLBACK TO PRE-WASH + HEADER LOWERED A BIT (2026-12-03)
    ------------------------------------------------------------
-   Problem: the section under the hero ("Continue Watching")
-   sat on the dark, animated page background, while the hero
-   faded to solid #000 at its bottom — a hard, mismatched seam
-   between hero and section, and the hovered movie's colours
-   barely showed through.
-   Fix, homepage (.home-main) only:
-   • The hero's bottom fade no longer ends in solid black: the
-     homepage hero overlay now ends at rgba(0,0,0,0.82), so the
-     hero melts into the section instead of hitting a black wall.
-     Title/buttons readability is unchanged (the fade behind
-     them is the same until the last 12%).
-   • .home-main gets a light, translucent white wash that is
-     strongest at its top (0.10) and fades to fully transparent
-     by ~640px down: the top of "Continue Watching" is light and
-     clean, and because the wash is translucent the fixed
-     ambient art-wash behind it (the hovered movie's colours,
-     blurred) shows through it.
-   • On the homepage the hovered-movie art-wash is a little
-     stronger (0.20 instead of 0.11) so hovering a card visibly
-     tints the background with that movie's colours. Browsers
-     without :has() simply keep the old 0.11 — no breakage.
-   • Hero size/title untouched; nothing below the fold changes
-     (the wash is transparent past ~640px). No playback, player,
-     Adsterra, background-layer or colour-palette rule touched.
-   ============================================================ */
-.home-hero .hero-overlay {
-  background: linear-gradient(
-    180deg,
-    rgba(0, 0, 0, 0.42) 0%,
-    rgba(0, 0, 0, 0) 20%,
-    rgba(0, 0, 0, 0) 48%,
-    rgba(0, 0, 0, 0.5) 70%,
-    rgba(0, 0, 0, 0.72) 88%,
-    rgba(0, 0, 0, 0.82) 100%
-  );
-}
-.home-main {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.10) 0%,
-    rgba(255, 255, 255, 0.05) 240px,
-    rgba(255, 255, 255, 0.02) 480px,
-    rgba(255, 255, 255, 0) 640px
-  );
-}
-html:has(main.home-main) {
-  --zeus-art-strength: 0.20;
-}
-
-/* ============================================================
-   49. HOMEPAGE TOP FIX #2 — header fully visible on laptop
-       (2026-12-03, follow-up: user screenshot after the 20px
-       fix still shows the header cut off at the top edge)
-   ------------------------------------------------------------
-   Root cause found (verified against the live bundle
-   zeus-core.min.css = minify(style.css + zeus-theme.css)):
-   • The 20px offset was not the only problem. On a laptop
-     whose effective CSS viewport is 901-1100px (e.g. a 1366px
-     screen at 125% Windows scaling / browser zoom = ~1093px),
-     zeus-theme.css — bundled AFTER style.css — forces the nav
-     pill to top:60px !important (second row), while §47 only
-     set the pill to 20px at >=1101px and left logo/actions at
-     20px. So the header split across two rows: logo/actions
-     hugging the top edge at 20px, pill dropped 40px lower over
-     the hero — exactly the misaligned, half-cut header in the
-     screenshot (logo ~25px above the pill in the photo).
-   • 20px is also less than half the height of the 48-52px
-     header pills, which float with no solid strip behind them
-     over a bright hero, so the top edge reads as cut off.
-   Fix, header only:
-   • ALL header pieces (logo, settings, actions, nav pill) move
-     to a clear 44px below the viewport top (raised from 36px in the #3 revert, 2026-12-03) at >=901px, on ONE
-     row, pinned visible. The 60px second-row pill is kept only
-     at <=900px, where a second row is genuinely needed.
-   • The same override is appended to zeus-theme.css (last in
-     the bundle) with higher specificity, so it wins over the
-     60px tablet rule in the live bundle.
-   • Hero height/title, Continue Watching wash, playback,
-     watch/party, Adsterra, background and colours untouched.
-   • Bundle cache-bust: zeus-core.min.css v=2 -> v=3 in
-     index.html, so no cached bundle can keep serving 20px.
-   ============================================================ */
-@media (min-width: 901px) {
-  .zeus-logo-btn,
-  .zeus-settings-btn,
-  .zeus-header-actions,
-  .zeus-navpill {
-    top: calc(var(--zeus-safe-top, 0px) + 44px) !important;
-    translate: 0 !important;
-    opacity: 1 !important;
-    visibility: visible !important;
-  }
-  .zeus-topbar {
-    top: calc(var(--banner-height, 0px) + 44px);
-  }
-}
-@media (min-width: 641px) and (max-width: 900px) {
-  .zeus-logo-btn,
-  .zeus-settings-btn,
-  .zeus-header-actions {
-    top: calc(var(--zeus-safe-top, 0px) + 44px) !important;
-    translate: 0 !important;
-    opacity: 1 !important;
-    visibility: visible !important;
-  }
-}
-
-/* ============================================================
-   51. REVERT OF FIX #3 + MINIMAL HOMEPAGE FIX (2026-12-03)
-   ------------------------------------------------------------
-   Reverted: fix #3 (ee98a022) section 50 removed in full
-   from style.css and zeus-theme.css — no more pushed-down
-   hero, no solid dark header pills, no homepage-only
-   body-class rules; the homepage body class was removed
-   from index.html and
-   the bundle cache-bust moved v=4 -> v=5. Homepage is back
-   to the state after fix #2 (0ff1e481): header 36px -> 44px
-   (see §49), hero 85vh base, Continue Watching wash (§48)
-   and logo Santa untouched.
-   Minimal changes only:
-   1. Header 36px -> 44px (+8px) in §49, both CSS files:
-      logo, settings, actions, nav pill + topbar sit a little
-      lower so they clear the viewport top edge — still on
-      one row, still NO dark background/strip behind them.
-   2. Homepage hero a touch shorter on laptop/desktop only
-      (>=769px): .home-hero 85vh -> 78vh, min-height 600px ->
-      560px. Still big and cinematic: on an ~800px-tall
-      laptop viewport the hero is ~624px instead of ~680px,
-      so the top of Continue Watching peeks in below the
-      fold and the hero no longer fills the whole screen.
-      Mobile/tablet hero rules (74vh / 78vh) are untouched —
-      this rule is scoped to >=769px, so it only overrides
-      the desktop 85vh base rule.
-   ============================================================ */
-@media (min-width: 769px) {
-  .home-hero {
-    height: 78vh;
-    min-height: 560px;
-  }
-}
-
-/* ============================================================
-   52. HOMEPAGE TOP FIX #4 — one-row header at EVERY width
-       (2026-12-03, user screenshot in Chrome Incognito, so
-       cache is ruled out; header still split/cut at the top)
-   ------------------------------------------------------------
-   Proven bug in the live v5 bundle (see INSPECTION.md):
-   • 641-900px: logo/settings/actions = 44px, but the nav
-     pill = 60px second row (zeus-theme.css @max-width:900px).
-     §49's override omits .zeus-navpill in that band.
-   • <=640px: logo/settings/actions fall back to 10px, pill
-     stays 60px.
-   • A 1366px laptop with zoom / Chrome left sidebar open
-     lands in the <=900px band, so the header splits and the
-     logo hugs the top edge — exactly the screenshots.
-   Fix, header top only, NO media query so it applies at
-   every viewport width:
+   Rolled back to the state after commit 174237a (the first
+   homepage top fix, BEFORE the Continue Watching wash/fade
+   plan in d0453824): §48 removed in full — no white wash on
+   .home-main, hero overlay ends in solid #000 again (the
+   divider/line as it was), art-strength back to 0.11. Also
+   removed §49/§51/§52 (44px header, 78vh hero, every-width
+   44px) — hero is back to 85vh / 600px, header back to §47.
+   ONE change only, header top:
    • ALL header pieces (logo, settings, actions, nav pill)
-     sit at safe-top + 44px on ONE row, pinned visible.
-   • The same override is appended to zeus-theme.css (last
-     in the bundle) with higher specificity (html ...), so it
-     wins over both 60px second-row rules there.
-   • No dark background behind the logo/header (user rejected
-     that in fix #3). Hero (78vh), Continue Watching wash,
-     Santa, playback, watch/party, Adsterra, background and
-     other pages untouched.
-   • Bundle cache-bust: zeus-core.min.css v=5 -> v=6.
+     sit at safe-top + 32px on ONE row, pinned visible —
+     12px lower than the pre-wash 20px, so they are not up
+     at the top edge and not cut off.
+   • No dark background behind the logo/header, no hero
+     push-down, no hero size change, no wash, no Santa
+     change. Playback, watch/party, Adsterra, background
+     and other pages untouched.
+   • Bundle cache-bust: zeus-core.min.css v=6 -> v=7.
    ============================================================ */
 .zeus-logo-btn,
 .zeus-settings-btn,
 .zeus-header-actions,
 .zeus-navpill {
-  top: calc(var(--zeus-safe-top, 0px) + 44px) !important;
+  top: calc(var(--zeus-safe-top, 0px) + 32px) !important;
   translate: 0 !important;
   opacity: 1 !important;
   visibility: visible !important;
 }
 .zeus-topbar {
-  top: calc(var(--banner-height, 0px) + 44px);
+  top: calc(var(--banner-height, 0px) + 32px);
 }

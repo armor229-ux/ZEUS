@@ -745,58 +745,21 @@ html[data-reduce-motion="1"] #zeus-seasonal-canvas { display: none !important; }
 }
 
 /* ============================================================
-   HOMEPAGE TOP FIX #2 (2026-12-03) — header fully visible
-   on laptop. This file is concatenated AFTER style.css in
-   zeus-core.min.css, so this override wins over the 60px
-   second-row nav-pill rule above (901-1100px band). At
-   >=901px ALL header pieces sit at 44px on ONE row (raised from 36px in the #3 revert, 2026-12-03); the
-   60px second row is kept only at <=900px. Hero, playback,
-   Adsterra and colours untouched.
-   ============================================================ */
-@media (min-width: 901px) {
-  html .zeus-logo-btn,
-  html .zeus-settings-btn,
-  html .zeus-header-actions,
-  html .zeus-navpill {
-    top: calc(var(--zeus-safe-top, 0px) + 44px) !important;
-    translate: 0 !important;
-    opacity: 1 !important;
-    visibility: visible !important;
-  }
-  html .zeus-topbar {
-    top: calc(var(--banner-height, 0px) + 44px);
-  }
-}
-@media (min-width: 641px) and (max-width: 900px) {
-  html .zeus-logo-btn,
-  html .zeus-settings-btn,
-  html .zeus-header-actions {
-    top: calc(var(--zeus-safe-top, 0px) + 44px) !important;
-    translate: 0 !important;
-    opacity: 1 !important;
-    visibility: visible !important;
-  }
-}
-
-/* ============================================================
-   HOMEPAGE TOP FIX #4 (2026-12-03) — one-row header at EVERY
-   width. This file is concatenated AFTER style.css in
-   zeus-core.min.css, so this override wins over both 60px
-   second-row nav-pill rules above (<=900px and 901-1100px).
-   At every width ALL header pieces (logo, settings, actions,
-   nav pill) sit at safe-top + 44px on ONE row, pinned visible.
-   No dark background behind the logo/header. Hero, playback,
-   Adsterra and colours untouched.
+   ROLLBACK TO PRE-WASH + HEADER LOWERED A BIT (2026-12-03)
+   Same §53 as style.css, here with html specificity and
+   last in the bundle so it wins over the 60px second-row
+   nav-pill rules. All header pieces at safe-top + 32px,
+   one row, every width. No dark background, no other change.
    ============================================================ */
 html .zeus-logo-btn,
 html .zeus-settings-btn,
 html .zeus-header-actions,
 html .zeus-navpill {
-  top: calc(var(--zeus-safe-top, 0px) + 44px) !important;
+  top: calc(var(--zeus-safe-top, 0px) + 32px) !important;
   translate: 0 !important;
   opacity: 1 !important;
   visibility: visible !important;
 }
 html .zeus-topbar {
-  top: calc(var(--banner-height, 0px) + 44px);
+  top: calc(var(--banner-height, 0px) + 32px);
 }
