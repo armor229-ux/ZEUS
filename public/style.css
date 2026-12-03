@@ -8861,3 +8861,56 @@ html {
     padding-top: 40px;
   }
 }
+
+/* ============================================================
+   48. HOMEPAGE — hero-to-section blend + light translucent
+       wash below the hero (2026-12-03, user feedback)
+   ------------------------------------------------------------
+   Problem: the section under the hero ("Continue Watching")
+   sat on the dark, animated page background, while the hero
+   faded to solid #000 at its bottom — a hard, mismatched seam
+   between hero and section, and the hovered movie's colours
+   barely showed through.
+   Fix, homepage (.home-main) only:
+   • The hero's bottom fade no longer ends in solid black: the
+     homepage hero overlay now ends at rgba(0,0,0,0.82), so the
+     hero melts into the section instead of hitting a black wall.
+     Title/buttons readability is unchanged (the fade behind
+     them is the same until the last 12%).
+   • .home-main gets a light, translucent white wash that is
+     strongest at its top (0.10) and fades to fully transparent
+     by ~640px down: the top of "Continue Watching" is light and
+     clean, and because the wash is translucent the fixed
+     ambient art-wash behind it (the hovered movie's colours,
+     blurred) shows through it.
+   • On the homepage the hovered-movie art-wash is a little
+     stronger (0.20 instead of 0.11) so hovering a card visibly
+     tints the background with that movie's colours. Browsers
+     without :has() simply keep the old 0.11 — no breakage.
+   • Hero size/title untouched; nothing below the fold changes
+     (the wash is transparent past ~640px). No playback, player,
+     Adsterra, background-layer or colour-palette rule touched.
+   ============================================================ */
+.home-hero .hero-overlay {
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.42) 0%,
+    rgba(0, 0, 0, 0) 20%,
+    rgba(0, 0, 0, 0) 48%,
+    rgba(0, 0, 0, 0.5) 70%,
+    rgba(0, 0, 0, 0.72) 88%,
+    rgba(0, 0, 0, 0.82) 100%
+  );
+}
+.home-main {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.10) 0%,
+    rgba(255, 255, 255, 0.05) 240px,
+    rgba(255, 255, 255, 0.02) 480px,
+    rgba(255, 255, 255, 0) 640px
+  );
+}
+html:has(main.home-main) {
+  --zeus-art-strength: 0.20;
+}

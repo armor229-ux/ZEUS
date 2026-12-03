@@ -298,6 +298,14 @@
     var snowCaps = [], collisionPass = 0;
     var bats = [], sparkles = [], lastSparkleAt = 0;
     var sleigh = { active: false, x: -260, y: 80, next: 14 + Math.random() * 12 };
+    /* Logo Santa (Christmas only, same engine as the sleigh): a small
+       Santa who pops up above the ZEUS logo once in a while, peeks for
+       a few seconds, then ducks back up. Occasional, never constant:
+       first peek ~26-44s after snow mode starts, then every ~45-70s.
+       Drawn on this same canvas, so no new layer, no new loop, and it
+       only ever runs while mode is 'snow' (Dec-Jan auto, or Christmas
+       setting) — off / reduced-motion / other seasons never see it. */
+    var logoSanta = { active: false, t: 0, next: 26 + Math.random() * 18 };
     var geometryTimer = 0, geometryFrame = 0, lastGeometryAt = 0;
     var intersectionObserver = null, resizeObserver = null, mutationObserver = null;
     var observedControls = new Set(), hasIntersectionSnapshot = false, geometryTracking = false;
@@ -684,6 +692,69 @@
       context.fill();
       context.restore();
     }
+    /* Small Santa above the ZEUS logo. Canvas-drawn, same palette as
+       the sleigh's Santa (red suit/hat, white beard). He slides down
+       from above the logo, bobs gently while peeking, then slides
+       back up. Position is read from the live logo button each
+       frame, so banner/resize shifts are followed automatically. */
+    function drawLogoSanta() {
+      if (!logoSanta.active) return;
+      var logo = document.querySelector('.zeus-logo-btn');
+      if (!logo) return;
+      var rect = logo.getBoundingClientRect();
+      if (!rect || rect.width <= 0) return;
+      var cx = rect.left + rect.width / 2;
+      var top = rect.top;
+      /* t: 0-0.7s slide in, 0.7-4.8s peek, 4.8-5.5s slide out. */
+      var lift;
+      if (logoSanta.t < 0.7) lift = 46 * (1 - logoSanta.t / 0.7);
+      else if (logoSanta.t <= 4.8) lift = 0;
+      else lift = 46 * ((logoSanta.t - 4.8) / 0.7);
+      var bob = logoSanta.t > 0.7 && logoSanta.t <= 4.8
+        ? Math.sin(elapsed * 2.6) * 1.5 : 0;
+      var x = cx, y = top + 4 - lift + bob;
+      context.save();
+      context.globalAlpha = 0.97;
+      /* Shoulders / red suit, just peeking over the logo's top edge. */
+      context.fillStyle = '#b02a2a';
+      context.beginPath();
+      context.ellipse(x, y + 16, 17, 12, 0, Math.PI, 0);
+      context.fill();
+      context.fillStyle = '#ffffff';
+      context.beginPath();
+      context.ellipse(x, y + 10, 15, 4, 0, 0, Math.PI * 2);
+      context.fill();
+      /* Face. */
+      context.fillStyle = '#f2c9a0';
+      context.beginPath();
+      context.arc(x, y - 2, 10, 0, Math.PI * 2);
+      context.fill();
+      /* White beard. */
+      context.fillStyle = '#ffffff';
+      context.beginPath();
+      context.arc(x, y + 5, 8, 0, Math.PI);
+      context.fill();
+      /* Eyes. */
+      context.fillStyle = '#2b1d16';
+      context.beginPath();
+      context.arc(x - 3.5, y - 3, 1.1, 0, Math.PI * 2);
+      context.arc(x + 3.5, y - 3, 1.1, 0, Math.PI * 2);
+      context.fill();
+      /* Red hat with white brim and pompom. */
+      context.fillStyle = '#b02a2a';
+      context.beginPath();
+      context.moveTo(x - 10, y - 8);
+      context.quadraticCurveTo(x - 2, y - 22, x + 9, y - 16);
+      context.lineTo(x + 6, y - 8);
+      context.closePath();
+      context.fill();
+      context.fillStyle = '#ffffff';
+      context.fillRect(x - 10, y - 10, 19, 4);
+      context.beginPath();
+      context.arc(x + 10, y - 16, 2.6, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
+    }
     function drawSparkles() {
       for (var i = 0; i < sparkles.length; i++) {
         var sparkle = sparkles[i];
@@ -710,6 +781,7 @@
         for (var i = 0; i < particles.length; i++) drawSnowParticle(particles[i]);
         drawSnowCaps();
         drawSleigh();
+        drawLogoSanta();
       } else if (mode === 'summer') {
         for (var k = 0; k < particles.length; k++) {
           var firefly = particles[k];
@@ -848,6 +920,15 @@
       sleigh.x += 190 * delta;
       if (sleigh.x > width + 280) { sleigh.active = false; sleigh.next = 24 + Math.random() * 18; }
     }
+    function updateLogoSanta(delta) {
+      if (!logoSanta.active) {
+        logoSanta.next -= delta;
+        if (logoSanta.next <= 0) { logoSanta.active = true; logoSanta.t = 0; }
+        return;
+      }
+      logoSanta.t += delta;
+      if (logoSanta.t > 5.5) { logoSanta.active = false; logoSanta.next = 45 + Math.random() * 25; }
+    }
     function updateSparkles(delta) {
       for (var i = sparkles.length - 1; i >= 0; i--) {
         var sparkle = sparkles[i];
@@ -874,9 +955,10 @@
     function update(delta) {
       elapsed += delta;
       updateSparkles(delta);
-      if (mode === 'snow') { updateSnow(delta); updateSleigh(delta); }
+      if (mode === 'snow') { updateSnow(delta); updateSleigh(delta); updateLogoSanta(delta); }
       else if (mode === 'summer') updateSummer(delta);
       else updateLeaves(delta);
+      if (mode !== 'snow') logoSanta.active = false;
       if (mode === 'halloween') updateBats(delta);
     }
     function animate(timestamp) {
