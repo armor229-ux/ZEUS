@@ -35,6 +35,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initGenreCardFocus();
   loadHero();
   loadHomeRows();
+  loadWatchlistRow();
   initGenreSectionNavigation();
   initHomeSectionNavigation('#section-collections');
 });
@@ -130,6 +131,24 @@ function initHomeSectionNavigation(hash) {
   });
   const navigation = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
   if (location.hash === hash && (!navigation || navigation.type !== 'back_forward')) trackJump(true);
+}
+
+
+/* My Watchlist row for returning visitors: same card components as the
+   other rows, shown only when localStorage actually holds saved titles. */
+function loadWatchlistRow() {
+  const section = $('#section-watchlist');
+  const row = $('#wl-row');
+  if (!section || !row || typeof getWatchlist !== 'function' ||
+      typeof createMovieCard !== 'function') return;
+  let items = [];
+  try { items = getWatchlist(); } catch (error) { items = []; }
+  if (!items.length) return;
+  section.hidden = false;
+  row.innerHTML = '';
+  const fragment = document.createDocumentFragment();
+  items.slice(0, 18).forEach((item) => fragment.appendChild(createMovieCard(item)));
+  row.appendChild(fragment);
 }
 
 /* ============================================================
@@ -442,7 +461,7 @@ async function loadHero() {
       .slice(0, CONFIG.heroSlideCount);
 
     if (!results.length) {
-      showHeroError('No featured titles could be loaded.');
+      showHeroError('Couldn\'t load titles — tap Try Again to retry.');
       return;
     }
 
@@ -473,7 +492,7 @@ function showHeroError(message) {
     <div class="container">
       <div class="hero-text">
         <h1 class="hero-title">Watch Movies &amp; TV Shows Online Free</h1>
-        <p class="hero-overview">Failed to load featured titles. ${escapeHtml(message)}</p>
+        <p class="hero-overview">Couldn't load titles — tap Try Again to retry. ${escapeHtml(message)}</p>
         <div class="hero-buttons">
           <button class="btn btn-primary" id="hero-retry">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>

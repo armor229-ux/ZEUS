@@ -19,7 +19,7 @@ let isSearching = false;
 let requestToken = 0;          // guards against stale responses
 
 /* ---------------- Elements ---------------- */
-let searchInput, clearButton, resultsCount, searchGrid, loadMoreWrap, loadMoreBtn;
+let searchInput, clearButton, resultsCount, searchGrid, loadMoreWrap, loadMoreBtn, suggestionsBox;
 
 document.addEventListener('DOMContentLoaded', () => {
   initCommonUI();
@@ -30,6 +30,7 @@ document.addEventListener('DOMContentLoaded', () => {
   searchGrid = $('#search-grid');
   loadMoreWrap = $('#load-more-wrap');
   loadMoreBtn = $('#load-more');
+  suggestionsBox = $('#search-suggestions');
 
   // Live search (debounced)
   searchInput.addEventListener('input', debounce(() => {
@@ -42,6 +43,15 @@ document.addEventListener('DOMContentLoaded', () => {
       event.preventDefault();
       handleSearchInput(searchInput.value.trim(), true);
     }
+  });
+
+  // Hide suggestions on Escape or an outside click
+  searchInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') hideSuggestions();
+  });
+  document.addEventListener('click', (event) => {
+    if (suggestionsBox && !suggestionsBox.hidden &&
+        !event.target.closest('.search-box')) hideSuggestions();
   });
 
   // Clear button
@@ -80,6 +90,7 @@ function handleSearchInput(value, immediate = false) {
     searchQuery = '';
     results = [];
     currentPage = 1;
+    hideSuggestions();
     window.history.replaceState(null, '', 'search.html');
     showTrendingFallback();
     return;
@@ -149,9 +160,11 @@ async function performSearch(query) {
     totalResults = data.total_results || 0;
 
     renderResults();
+    renderSuggestions(results.slice(0, 6));
   } catch (error) {
     if (token !== requestToken) return;
     searchGrid.innerHTML = '';
+    hideSuggestions();
     showErrorState(searchGrid, error.message, () => performSearch(query));
   } finally {
     if (token === requestToken) isSearching = false;
@@ -258,4 +271,42 @@ function showTrendingFallback() {
     label.innerHTML = '<strong>Trending</strong> this week — or search for something specific above';
     searchGrid.parentNode.insertBefore(label, searchGrid);
   }
+}
+
+/* ============================================================
+   AUTOCOMPLETE SUGGESTIONS
+   Top 6 matches from the same debounced TMDB search; picking one
+   opens the title's detail page. No extra network request.
+   ============================================================ */
+function hideSuggestions() {
+  if (suggestionsBox) suggestionsBox.hidden = true;
+}
+
+function renderSuggestions(items) {
+  if (!suggestionsBox) return;
+  const query = (searchInput && searchInput.value.trim()) || '';
+  if (!query || !items.length) { hideSuggestions(); return; }
+  suggestionsBox.innerHTML = '';
+  items.forEach((item) => {
+    const type = getMediaType(item);
+    const title = getMediaTitle(item);
+    const year = getMediaYear(item);
+    const rating = Number.isFinite(item.vote_average) && item.vote_average > 0
+      ? item.vote_average.toFixed(1) : '';
+    const poster = item.poster_path
+      ? IMAGE_BASE_URL + POSTER_CARD_SIZE + item.poster_path : FALLBACK_POSTER;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'search-suggestion';
+    btn.setAttribute('role', 'option');
+    btn.innerHTML = `<img src="${poster}" alt="" loading="lazy" decoding="async">
+      <span><span class="sugg-title">${escapeHtml(title)}</span><br>
+      <span class="sugg-meta">${type === 'tv' ? 'TV Show' : 'Movie'}${year ? ' · ' + escapeHtml(year) : ''}${rating ? ' · ★ ' + rating : ''}</span></span>`;
+    btn.addEventListener('click', () => {
+      hideSuggestions();
+      window.location.href = `${type === 'tv' ? 'tv' : 'movie'}.html?id=${item.id}`;
+    });
+    suggestionsBox.appendChild(btn);
+  });
+  suggestionsBox.hidden = false;
 }

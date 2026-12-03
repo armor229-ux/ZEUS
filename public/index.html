@@ -30,6 +30,7 @@
   <!-- Favicon -->
   <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
   <link rel="apple-touch-icon" href="favicon.svg?v=2">
+  <link rel="manifest" href="/manifest.json">
 
 
   <!-- Performance: warm connections to external origins -->
@@ -46,7 +47,7 @@
 
 
   <!-- Styles -->
-  <link rel="stylesheet" href="style.css?v=2.42">
+  <link rel="stylesheet" href="zeus-core.min.css?v=1">
 
   <!-- First-visit intro: returning visitors skip the overlay before first paint -->
   <script>
@@ -85,10 +86,7 @@
   </script>
   <!-- Subtitle colour + timing preferences (saved locally, applied globally) -->
   <script src="subtitle-prefs.js?v=1.4" defer></script>
-  <link rel="stylesheet" href="zeus-theme.css?v=10">
-  <link rel="stylesheet" href="collections.css?v=1">
-  <link rel="stylesheet" href="catalog-browse.css?v=2">
-  <link rel="stylesheet" href="studios.css?v=1">
+  <link rel="stylesheet" href="zeus-sections.min.css?v=1">
   <script src="zeus-theme.js?v=7"></script>
 </head>
 <body>
@@ -205,7 +203,7 @@
         <div class="section-header">
           <div class="section-heading">
             <h2 class="section-title" id="cw-title"><span class="title-bar"></span>Continue Watching</h2>
-            <p class="section-subtitle">Pick up right where you left off</p>
+            <p class="section-subtitle">Pick up right where you left off · Updated 3 December 2026</p>
           </div>
           <div class="section-controls">
             <button class="scroll-btn prev" data-target="#cw-row" aria-label="Scroll continue watching left">
@@ -220,13 +218,39 @@
       </div>
     </section>
 
+
+    <!-- My Watchlist — saved titles for returning visitors.
+         hidden until watchlist.js finds saved items (localStorage only). -->
+    <section class="content-section cw-section" id="section-watchlist" aria-labelledby="wl-title" hidden>
+      <div class="container">
+        <div class="section-header">
+          <div class="section-heading">
+            <h2 class="section-title" id="wl-title"><span class="title-bar"></span>My Watchlist</h2>
+            <p class="section-subtitle">Your saved movies &amp; shows · Updated 3 December 2026</p>
+          </div>
+          <div class="section-controls">
+            <a href="watchlist.html" class="see-all">See All
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z"/></svg>
+            </a>
+            <button class="scroll-btn prev" data-target="#wl-row" aria-label="Scroll watchlist left">
+              <svg viewBox="0 0 24 24"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+            </button>
+            <button class="scroll-btn next" data-target="#wl-row" aria-label="Scroll watchlist right">
+              <svg viewBox="0 0 24 24"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="movies-row" id="wl-row"></div>
+      </div>
+    </section>
+
     <!-- NEW: TOP 10 Today (directly below the hero) -->
     <section class="content-section" aria-labelledby="top10-title">
       <div class="container">
         <div class="section-header">
           <div class="section-heading">
             <h2 class="section-title" id="top10-title"><span class="title-bar"></span>TOP 10 Today</h2>
-            <p class="section-subtitle">The most watched titles right now</p>
+            <p class="section-subtitle">The most watched titles right now · Updated 3 December 2026</p>
           </div>
           <div class="section-controls">
             <button class="scroll-btn prev" data-target="#top10-row" aria-label="Scroll top 10 left">
@@ -246,6 +270,7 @@
       <div class="container">
         <div class="section-header">
           <h2 class="section-title" id="trending-title"><span class="title-bar"></span>Trending Now</h2>
+            <p class="section-subtitle">Updated 3 December 2026</p>
           <div class="section-controls">
             <a href="browse.html?type=trending" class="see-all">See All
               <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z"/></svg>
@@ -365,6 +390,7 @@
       <div class="container">
         <div class="section-header">
           <h2 class="section-title" id="popular-title"><span class="title-bar"></span>Popular Movies</h2>
+            <p class="section-subtitle">Updated 3 December 2026</p>
           <div class="section-controls">
             <a href="browse.html?type=movie" class="see-all">See All
               <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z"/></svg>
@@ -387,6 +413,7 @@
         <div class="section-header">
           <div class="section-heading">
             <h2 class="section-title" id="tv-upcoming-title"><span class="title-bar"></span>Current &amp; upcoming TV shows</h2>
+            <p class="section-subtitle">Updated 3 December 2026</p>
             <p class="section-subtitle">New episodes and premieres on the way</p>
           </div>
           <div class="section-controls">
@@ -407,6 +434,7 @@
       <div class="container">
         <div class="section-header">
           <h2 class="section-title" id="top-rated-title"><span class="title-bar"></span>Top Rated</h2>
+            <p class="section-subtitle">Updated 3 December 2026</p>
           <div class="section-controls">
             <a href="browse.html?type=top" class="see-all">See All
               <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z"/></svg>
@@ -429,6 +457,7 @@
         <div class="section-header">
           <div class="section-heading">
             <h2 class="section-title" id="recent-4k-title"><span class="title-bar"></span>Recently Added</h2>
+            <p class="section-subtitle">Updated 3 December 2026</p>
             <p class="section-subtitle">Recently released movies</p>
           </div>
           <div class="section-controls">
@@ -449,6 +478,7 @@
       <div class="container">
         <div class="section-header">
           <h2 class="section-title" id="latest-tv-title"><span class="title-bar"></span>Latest TV Shows</h2>
+            <p class="section-subtitle">Updated 3 December 2026</p>
           <div class="section-controls">
             <a href="browse.html?type=tv" class="see-all">See All
               <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z"/></svg>
@@ -707,15 +737,15 @@
   <script src="api.js?v=2.21"></script>
   <script src="watchlist.js?v=2.7"></script>
   <script src="continue-watching.js?v=1.3"></script>
-  <script src="genre-cards.js?v=1"></script>
-  <script src="collections.js?v=1"></script>
-  <script src="studios.js?v=1"></script>
-  <script src="catalog-browse.js?v=2"></script>
+  <script src="genre-cards.js?v=1" defer></script>
+  <script src="collections.js?v=1" defer></script>
+  <script src="studios.js?v=1" defer></script>
+  <script src="catalog-browse.js?v=2" defer></script>
   <script src="index.js?v=2.17"></script>
-  <script src="auth.js?v=3.1"></script>
-  <script src="library.js?v=3.1"></script>
-  <script src="header-autohide.js?v=2.3"></script>
-  <script src="zeus-modals.js?v=1.4"></script>
+  <script src="auth.js?v=3.1" defer></script>
+  <script src="library.js?v=3.1" defer></script>
+  <script src="header-autohide.js?v=2.3" defer></script>
+  <script src="zeus-modals.js?v=1.4" defer></script>
   <!-- Adsterra Social Bar + Popunder (end of body: ads never block first paint) -->
   <script src="https://pl31074978.profitableratecpmnetwork.com/5b/7f/22/5b7f22ede7d8a6ba8985f7ae6f0fee5d.js"></script>
   <script src="https://pl31074980.profitableratecpmnetwork.com/53/a6/6e/53a66e7f76455d567a95800c6705deda.js"></script>
