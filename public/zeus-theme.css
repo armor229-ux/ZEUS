@@ -777,3 +777,26 @@ html[data-reduce-motion="1"] #zeus-seasonal-canvas { display: none !important; }
     visibility: visible !important;
   }
 }
+
+/* ============================================================
+   HOMEPAGE TOP FIX #4 (2026-12-03) — one-row header at EVERY
+   width. This file is concatenated AFTER style.css in
+   zeus-core.min.css, so this override wins over both 60px
+   second-row nav-pill rules above (<=900px and 901-1100px).
+   At every width ALL header pieces (logo, settings, actions,
+   nav pill) sit at safe-top + 44px on ONE row, pinned visible.
+   No dark background behind the logo/header. Hero, playback,
+   Adsterra and colours untouched.
+   ============================================================ */
+html .zeus-logo-btn,
+html .zeus-settings-btn,
+html .zeus-header-actions,
+html .zeus-navpill {
+  top: calc(var(--zeus-safe-top, 0px) + 44px) !important;
+  translate: 0 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+html .zeus-topbar {
+  top: calc(var(--banner-height, 0px) + 44px);
+}

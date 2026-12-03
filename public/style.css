@@ -9006,3 +9006,43 @@ html:has(main.home-main) {
     min-height: 560px;
   }
 }
+
+/* ============================================================
+   52. HOMEPAGE TOP FIX #4 — one-row header at EVERY width
+       (2026-12-03, user screenshot in Chrome Incognito, so
+       cache is ruled out; header still split/cut at the top)
+   ------------------------------------------------------------
+   Proven bug in the live v5 bundle (see INSPECTION.md):
+   • 641-900px: logo/settings/actions = 44px, but the nav
+     pill = 60px second row (zeus-theme.css @max-width:900px).
+     §49's override omits .zeus-navpill in that band.
+   • <=640px: logo/settings/actions fall back to 10px, pill
+     stays 60px.
+   • A 1366px laptop with zoom / Chrome left sidebar open
+     lands in the <=900px band, so the header splits and the
+     logo hugs the top edge — exactly the screenshots.
+   Fix, header top only, NO media query so it applies at
+   every viewport width:
+   • ALL header pieces (logo, settings, actions, nav pill)
+     sit at safe-top + 44px on ONE row, pinned visible.
+   • The same override is appended to zeus-theme.css (last
+     in the bundle) with higher specificity (html ...), so it
+     wins over both 60px second-row rules there.
+   • No dark background behind the logo/header (user rejected
+     that in fix #3). Hero (78vh), Continue Watching wash,
+     Santa, playback, watch/party, Adsterra, background and
+     other pages untouched.
+   • Bundle cache-bust: zeus-core.min.css v=5 -> v=6.
+   ============================================================ */
+.zeus-logo-btn,
+.zeus-settings-btn,
+.zeus-header-actions,
+.zeus-navpill {
+  top: calc(var(--zeus-safe-top, 0px) + 44px) !important;
+  translate: 0 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+.zeus-topbar {
+  top: calc(var(--banner-height, 0px) + 44px);
+}
