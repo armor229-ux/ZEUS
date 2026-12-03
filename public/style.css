@@ -8972,3 +8972,58 @@ html:has(main.home-main) {
     visibility: visible !important;
   }
 }
+
+/* ============================================================
+   50. HOMEPAGE TOP FIX #3 — header fully visible on laptop
+       (2026-12-03, follow-up: user says the top is STILL cut
+       off, ONLY on the main page — other pages are fine)
+   ------------------------------------------------------------
+   Root cause (verified against the live site):
+   • The global 36px fix (#2, §49) only applies at >=901px
+     (and the nav pill only at >=901px, logo/actions at
+     641-900px). At narrower effective widths — a 1366px
+     laptop at 125-150% zoom, or with Chrome's side panel
+     open — the pill/logo fall back to the old 10-12px rules,
+     so the header sits ~10px below the viewport top and
+     reads as cut off. The user's laptop photo shows the
+     header at ~10px, not 36px.
+   • Homepage-only difference: inner pages start their
+     content 150px down (detail/browse padding-top) on a
+     dark, solid background, so the same header reads fine
+     there. The homepage hero starts at y=0, so the header
+     floats directly over bright hero art in translucent
+     frosted glass — over a bright hero it washes out and
+     its top edge disappears.
+   Fix, homepage only (body.zeus-home — index.html only):
+   • The hero is pushed down 96px (banner-aware), so the
+     header sits in a solid dark strip at the very top of
+     the page — exactly like the inner pages — instead of
+     floating over hero art. Hero size untouched (85vh).
+   • Header pieces are pinned at safe-top + 36px with NO
+     media query, so the rule applies at EVERY viewport
+     width, not just >=901px.
+   • Header pills get a solid dark background on the
+     homepage only, so they read over any hero art.
+   • No global header rule touched, no other page touched,
+     no playback / watch / party / Adsterra change.
+   ============================================================ */
+body.zeus-home .home-hero {
+  margin-top: calc(var(--banner-height, 0px) + 96px);
+}
+body.zeus-home .zeus-logo-btn,
+body.zeus-home .zeus-settings-btn,
+body.zeus-home .zeus-header-actions,
+body.zeus-home .zeus-navpill {
+  top: calc(var(--zeus-safe-top, 0px) + 36px) !important;
+  translate: 0 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+body.zeus-home .zeus-topbar {
+  top: calc(var(--banner-height, 0px) + 36px);
+}
+body.zeus-home .zeus-logo-btn,
+body.zeus-home .zeus-navpill,
+body.zeus-home .zeus-header-actions .zeus-action-btn {
+  background: rgba(10, 10, 16, 0.88) !important;
+}

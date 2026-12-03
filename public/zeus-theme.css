@@ -777,3 +777,31 @@ html[data-reduce-motion="1"] #zeus-seasonal-canvas { display: none !important; }
     visibility: visible !important;
   }
 }
+
+/* ============================================================
+   HOMEPAGE TOP FIX #3 (2026-12-03) — homepage only.
+   This file is concatenated AFTER style.css in
+   zeus-core.min.css, so this copy wins over every earlier
+   header-top rule at every viewport width. Same rules as
+   style.css §50; see there for the full root-cause note.
+   ============================================================ */
+body.zeus-home .home-hero {
+  margin-top: calc(var(--banner-height, 0px) + 96px);
+}
+body.zeus-home .zeus-logo-btn,
+body.zeus-home .zeus-settings-btn,
+body.zeus-home .zeus-header-actions,
+body.zeus-home .zeus-navpill {
+  top: calc(var(--zeus-safe-top, 0px) + 36px) !important;
+  translate: 0 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+body.zeus-home .zeus-topbar {
+  top: calc(var(--banner-height, 0px) + 36px);
+}
+body.zeus-home .zeus-logo-btn,
+body.zeus-home .zeus-navpill,
+body.zeus-home .zeus-header-actions .zeus-action-btn {
+  background: rgba(10, 10, 16, 0.88) !important;
+}
