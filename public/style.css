@@ -8811,3 +8811,53 @@ html {
 @media (max-width: 480px) {
   .external-provider-links { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ============================================================
+   47. HOMEPAGE TOP FIX — header clearance + space below hero
+       (2026-12-03, user screenshot: laptop, zeus-self.vercel.app)
+   ------------------------------------------------------------
+   Problem: on a laptop the fixed header (ZEUS logo left, nav
+   pill centre, Login/Settings right) sat only 12px below the
+   viewport top, so it read as cut off at the very top edge,
+   half-hidden behind the browser chrome, while the big hero
+   filled the rest of the screen.
+   Fix, homepage header only, design otherwise untouched:
+   • Header pieces move down to a clear 20px below the viewport
+     top (banner-aware, same --zeus-safe-top as before), and are
+     pinned visible (translate 0) so no slide/fade can ever lift
+     them off the top edge. Desktop nav pill only: the tablet
+     second-row pill (<=1100px, top 60px in zeus-theme.css) is
+     NOT touched — that rule comes later in the bundle and wins
+     there, as before.
+   • Hero is NOT shrunk: height 85vh, min-height 600px and the
+     hero-title clamp are all left exactly as they were.
+   • Space BELOW the hero instead: .home-main (homepage only)
+     gets 40px of top padding on desktop/laptop, so "Continue
+     Watching" and everything under the hero is pushed down and
+     the hero has room to breathe and look big.
+   • No playback, watch/party, player, Adsterra, background or
+     colour rule is touched. This section is appended last so it
+     wins the cascade over the earlier 12px header offsets.
+   ============================================================ */
+.zeus-logo-btn,
+.zeus-settings-btn,
+.zeus-header-actions {
+  top: calc(var(--zeus-safe-top, 0px) + 20px) !important;
+  translate: 0 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+.zeus-topbar {
+  top: calc(var(--banner-height, 0px) + 20px);
+}
+@media (min-width: 1101px) {
+  .zeus-navpill {
+    top: calc(var(--zeus-safe-top, 0px) + 20px) !important;
+    translate: 0 !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+  }
+  .home-main {
+    padding-top: 40px;
+  }
+}
