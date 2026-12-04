@@ -81,6 +81,22 @@
       "destination": "/dmca.html"
     },
     {
+      "source": "/collections",
+      "destination": "/collections.html"
+    },
+    {
+      "source": "/browse",
+      "destination": "/browse.html"
+    },
+    {
+      "source": "/about",
+      "destination": "/about.html"
+    },
+    {
+      "source": "/contact",
+      "destination": "/about.html"
+    },
+    {
       "source": "/",
       "destination": "/index.html"
     }

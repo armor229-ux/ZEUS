@@ -98,7 +98,12 @@ function renderMovieDetails(movie, requestedId) {
   if (movie.release_date) facts.push({ label: 'Release date', value: formatDate(movie.release_date) });
   if (runtime) facts.push({ label: 'Runtime', value: runtime });
   if (movie.original_language) facts.push({ label: 'Original language', value: getLanguageName(movie.original_language) });
-  if (typeof movie.status === 'string' && movie.status.trim()) facts.push({ label: 'Status', value: movie.status.trim() });
+  // TMDB can list a future-dated title as "Released" (Dune: Part Three:
+  // release 2026-12-15, status "Released" on 2026-12-04) — the date wins.
+  const today = new Date().toISOString().slice(0, 10);
+  const isUnreleased = typeof movie.release_date === 'string' && movie.release_date > today;
+  const displayStatus = isUnreleased ? 'Coming Soon' : (typeof movie.status === 'string' ? movie.status.trim() : '');
+  if (displayStatus) facts.push({ label: 'Status', value: displayStatus });
   if (Number(movie.budget) > 0) facts.push({ label: 'Budget', value: formatMoney(Number(movie.budget)) });
   if (Number(movie.revenue) > 0) facts.push({ label: 'Revenue', value: formatMoney(Number(movie.revenue)) });
   if (studios.length) facts.push({ label: 'Production', value: studios.join(', ') });
@@ -112,10 +117,10 @@ function renderMovieDetails(movie, requestedId) {
       ${movie.tagline ? `<p class="movie-tagline">${escapeHtml(movie.tagline)}</p>` : ''}
       ${genres.length ? `<p class="movie-genres">${genres.map(escapeHtml).join('<span aria-hidden="true"> · </span>')}</p>` : ''}
       <div class="detail-meta" aria-label="Movie information">
-        ${rating ? `<span class="movie-score" aria-label="TMDB rating ${rating} out of 10${votes ? `, ${votes} votes` : ''}">
+        <span class="movie-score" aria-label="${rating ? `TMDB rating ${rating} out of 10${votes ? `, ${votes} votes` : ''}` : 'No TMDB rating yet'}">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
-          <span>TMDB</span><strong>${rating}</strong>${votes ? `<span class="movie-votes">${escapeHtml(votes)} votes</span>` : ''}
-        </span>` : ''}
+          <span>TMDB</span><strong>${rating || 'N/A'}</strong><span class="movie-votes">${votes ? `${escapeHtml(votes)} votes` : 'No votes yet'}</span>
+        </span>
         ${year ? `<span class="movie-meta-value">${escapeHtml(year)}</span>` : ''}
         ${runtime ? `<span class="movie-meta-value">${escapeHtml(runtime)}</span>` : ''}
       </div>
@@ -137,6 +142,7 @@ function renderMovieDetails(movie, requestedId) {
       </div>
     </div>
     ${facts.length ? `<aside class="movie-facts" aria-labelledby="movie-facts-title">
+      ${movie.poster_path ? `<img class="movie-facts-poster" src="${imageUrl(movie.poster_path, POSTER_SIZE)}" alt="${escapeHtml(title)} poster" loading="lazy" decoding="async">` : ''}
       <div class="movie-facts-heading"><span class="movie-facts-mark" aria-hidden="true"></span><h2 id="movie-facts-title">Film details</h2></div>
       <dl>${facts.map((fact) => `<div class="movie-fact"><dt>${escapeHtml(fact.label)}</dt><dd>${escapeHtml(String(fact.value))}</dd></div>`).join('')}</dl>
     </aside>` : ''}

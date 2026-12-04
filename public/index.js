@@ -17,6 +17,7 @@ let heroFocused = false;
 let heroLifecycleBound = false;
 let currentSlide = 0;
 let heroTimer = null;
+let heroPaused = false;  /* hero pause button (2026-12-04 fix-all) */
 
 /* Hero trailer state */
 let heroTrailerHandle = null;  // the single shared <video> player handle
@@ -246,7 +247,9 @@ function loadFilmShelves() {
   ];
   shelves.forEach(({ row, fetcher, offset }) => {
     const fetchFilms = async () => {
-      const data = await fetcher();
+      let data;
+      try { data = await fetcher(); }
+      catch (error) { data = await getPopularMovies(); }  /* Keep Exploring fallback (2026-12-04 fix-all): a failed/short discover call left the shelf empty */
       const seen = new Set();
       const films = ((data && data.results) || []).filter((item) => {
         if (!item || !item.id || !item.poster_path || seen.has(item.id)) return false;
@@ -257,6 +260,15 @@ function loadFilmShelves() {
       // If the catalogue page is short, fill from its beginning without
       // repeating a title inside the shelf or inventing any film data.
       if (chosen.length < 8) chosen.push(...films.slice(0, Math.min(offset, 8 - chosen.length)));
+      // Still short (e.g. the discover call returned almost nothing):
+      // fill the rest from Popular Movies, which is already cached.
+      if (chosen.length < 8) {
+        try {
+          const fallback = await getPopularMovies();
+          const extra = ((fallback && fallback.results) || []).filter((item) => item && item.id && item.poster_path && !seen.has(item.id));
+          extra.forEach((item) => { seen.add(item.id); chosen.push(item); });
+        } catch (error) { /* keep whatever we have */ }
+      }
       return { results: chosen.map((item) => ({ ...item, media_type: 'movie' })) };
     };
     loadSection($(row), fetchFilms, {
@@ -533,6 +545,20 @@ function heroArtwork(item) {
   return imageUrl(item.backdrop_path, HERO_BACKDROP_SIZE, FALLBACK_STILL);
 }
 
+/* Hero synopsis ends at a sentence boundary (2026-12-04 fix-all): the
+   3-line clamp cut overviews mid-sentence ("Jay com..."). Trim to ~200
+   chars at the last sentence end inside that window; only fall back to
+   a word boundary + ellipsis when no sentence end is near. */
+function heroOverviewText(text) {
+  const clean = (text || '').trim();
+  if (!clean) return 'No description available.';
+  if (clean.length <= 200) return clean;
+  const cut = clean.slice(0, 200);
+  const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+  if (end > 80) return cut.slice(0, end + 1);
+  return cut.replace(/\s+\S*$/, '') + '…';
+}
+
 function renderHeroSlides() {
   const hero = $('#hero');
   if (!hero) return;
@@ -541,6 +567,7 @@ function renderHeroSlides() {
   const staleError = $('#hero-error');
   if (staleError) staleError.remove();
   $$('.hero-slide', hero).forEach((slide) => slide.remove());
+  $$('.hero-dots, .hero-arrow, .hero-pause-btn', hero).forEach((el) => el.remove());
   currentSlide = 0;
 
   const slidesHtml = heroSlides.map((item, index) => {
@@ -548,7 +575,7 @@ function renderHeroSlides() {
     const year = getMediaYear(item);
     const rating = Number.isFinite(item.vote_average) && item.vote_average > 0 ? item.vote_average.toFixed(1) : '';
     const studio = getProductionName(item);
-    const overview = item.overview || 'No description available.';
+    const overview = heroOverviewText(item.overview);
     return `
       <div class="hero-slide ${index === 0 ? 'active' : ''}" aria-hidden="${index !== 0}" ${index === 0 ? '' : 'inert'}>
         <div class="hero-backdrop"></div>
@@ -570,6 +597,29 @@ function renderHeroSlides() {
       </div>`;
   }).join('');
   hero.insertAdjacentHTML('afterbegin', slidesHtml);
+  /* Hero controls (2026-12-04 fix-all): the .hero-dots / .hero-arrow CSS
+     already existed, but nothing ever created the elements — so the hero
+     rotated with no dots, arrows or pause control. Build them here. */
+  const controlsHtml = `
+    <button class="hero-arrow prev" type="button" aria-label="Previous featured title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
+    <button class="hero-arrow next" type="button" aria-label="Next featured title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>
+    <div class="hero-dots" role="tablist" aria-label="Featured titles">${heroSlides.map((_, i) => `<button class="hero-dot${i === 0 ? ' active' : ''}" type="button" role="tab" aria-label="Featured title ${i + 1}" data-hero-dot="${i}"></button>`).join('')}</div>
+    <button class="hero-pause-btn" type="button" aria-label="Pause hero rotation" aria-pressed="false"><svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg><svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true" style="display:none"><path d="M8 5v14l11-7z"/></svg></button>`;
+  hero.insertAdjacentHTML('beforeend', controlsHtml);
+  hero.querySelector('.hero-arrow.prev').addEventListener('click', () => { goToSlide(currentSlide - 1); });
+  hero.querySelector('.hero-arrow.next').addEventListener('click', () => { goToSlide(currentSlide + 1); });
+  hero.querySelectorAll('[data-hero-dot]').forEach((dot) => {
+    dot.addEventListener('click', () => { goToSlide(Number(dot.getAttribute('data-hero-dot'))); });
+  });
+  hero.querySelector('.hero-pause-btn').addEventListener('click', (event) => {
+    const btn = event.currentTarget;
+    heroPaused = !heroPaused;
+    btn.setAttribute('aria-pressed', String(heroPaused));
+    btn.setAttribute('aria-label', heroPaused ? 'Play hero rotation' : 'Pause hero rotation');
+    btn.querySelector('.icon-pause').style.display = heroPaused ? 'none' : '';
+    btn.querySelector('.icon-play').style.display = heroPaused ? '' : 'none';
+    if (heroPaused) stopAutoSlide(); else startAutoSlide();
+  });
   setHeroArtwork(0);
   preloadNextHeroArtwork();
   loadHeroStudio(heroSlides[0], $$('.hero-slide', hero)[0]);
@@ -675,11 +725,12 @@ function goToSlide(index) {
   preloadNextHeroArtwork();
   loadHeroStudio(heroSlides[currentSlide], slides[currentSlide]);
   syncHeroTrailer();
+  $$('.hero-dot').forEach((dot, i) => dot.classList.toggle('active', i === currentSlide));
 }
 
 function startAutoSlide() {
   stopAutoSlide();
-  if (heroSlides.length < 2 || document.hidden || heroHovered || heroFocused || heroReducedMotion()) return;
+  if (heroSlides.length < 2 || document.hidden || heroHovered || heroFocused || heroPaused || heroReducedMotion()) return;
   heroTimer = setInterval(() => goToSlide(currentSlide + 1), CONFIG.heroAutoPlayInterval);
 }
 

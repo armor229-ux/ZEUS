@@ -829,6 +829,12 @@ function getUrlParam(name) {
  */
 /* element -> TMDB item, read by the desktop hover-trailer system */
 const cardItemData = new WeakMap();
+/* One rating per title per page load (2026-12-04 fix-all §63): TMDB list
+   endpoints return slightly different vote_average snapshots for the same
+   title (e.g. 6.065 trending vs 6.0 popular), so the first rating seen
+   wins and every later card reuses it — the same title never shows two
+   different ratings in different sections. */
+const zeusRatingCache = new Map();
 const TV_GENRE_NAMES = {
   10759: 'Action & Adventure', 10762: 'Kids', 10763: 'News',
   10764: 'Reality', 10765: 'Sci-Fi & Fantasy', 10766: 'Soap',
@@ -838,7 +844,18 @@ const TV_GENRE_NAMES = {
 function createMovieCard(item, { wide = false, rank = null, badge = null, metaNote = null } = {}) {
   const title = getMediaTitle(item);
   const year = getMediaYear(item);
-  const rating = Number.isFinite(item.vote_average) && item.vote_average > 0 ? item.vote_average.toFixed(1) : '';
+  const ratingKey = (item && item.id) ? `${item.media_type || ''}:${item.id}:${getMediaTitle(item)}` : '';
+  let rating = '';
+  if (ratingKey && zeusRatingCache.has(ratingKey)) rating = zeusRatingCache.get(ratingKey);
+  else if (Number.isFinite(item.vote_average) && item.vote_average > 0) {
+    rating = item.vote_average.toFixed(1);
+    if (ratingKey) zeusRatingCache.set(ratingKey, rating);
+  }
+  /* Unreleased titles have vote_average 0 (nobody can have voted yet) —
+     that is not an invented rating, so show "Coming Soon" instead of a
+     blank where the star sits. */
+  const releaseDate = item.release_date || item.first_air_date || '';
+  const isUnreleased = typeof releaseDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(releaseDate) && releaseDate > new Date().toISOString().slice(0, 10);
   const studio = getProductionName(item);
   const href = getMediaHref(item);
 
@@ -874,7 +891,7 @@ function createMovieCard(item, { wide = false, rank = null, badge = null, metaNo
     if (!genre || typeof genre.name !== 'string' || !genre.name.trim() || seenGenres.has(genre.name)) return false;
     seenGenres.add(genre.name);
     return true;
-  }).slice(0, 2);
+  }).slice(0, 1);  /* one genre chip only: two long chips (e.g. Science Fiction + Adventure) cannot fit a 165px card and truncate */
   const genresHtml = genreBadges.length
     ? `<div class="card-genres" aria-label="Genres">${genreBadges.map((genre, index) => {
         const number = Number(genre.id);
@@ -921,6 +938,7 @@ function createMovieCard(item, { wide = false, rank = null, badge = null, metaNo
           <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
         </span>
         <span>${rating}</span>` : ''}
+        ${!rating && isUnreleased ? `<span class="dot"></span><span class="meta-note">Coming Soon</span>` : ''}
         ${metaNote ? `<span class="dot"></span><span class="meta-note">${escapeHtml(metaNote)}</span>` : ''}
       </p>
       ${studio ? `<p class="card-caption-meta caption-studio" title="${escapeHtml(studio)}">${escapeHtml(studio)}</p>` : ''}

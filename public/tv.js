@@ -70,6 +70,9 @@ function renderTVDetails(show) {
   const totalSeasons = show.number_of_seasons || (show.seasons || []).length;
   const totalEpisodes = show.number_of_episodes ||
     (show.seasons || []).reduce((sum, s) => sum + (s.episode_count || 0), 0);
+  const genres = (Array.isArray(show.genres) ? show.genres : [])
+    .filter((genre) => genre && typeof genre.name === 'string' && genre.name.trim())
+    .slice(0, 3).map((genre) => genre.name.trim());
   const firstSeasonNumber = tvFirstSeasonNumber(show);
 
   // SEO + Open Graph
@@ -122,6 +125,7 @@ function renderTVDetails(show) {
       ${show.original_name && show.original_name !== show.name
         ? `<p class="original-title">Original title: ${escapeHtml(show.original_name)}</p>` : ''}
       ${show.tagline ? `<p class="tagline">"${escapeHtml(show.tagline)}"</p>` : ''}
+      ${genres.length ? `<div class="genre-chips">${genres.map((genre) => `<span class="genre-chip">${escapeHtml(genre)}</span>`).join('')}</div>` : ''}
 
       <div class="detail-meta">
         <span class="rating-circle" title="TMDB user score">
@@ -185,8 +189,10 @@ function renderSeasons(seasons) {
   const select = $('#season-select');
   if (!section || !row || !select) return;
 
-  // Filter out specials (season 0)
-  tvSeasons = seasons.filter((s) => s.season_number > 0);
+  // Filter out specials (season 0) and placeholder seasons TMDB lists with
+  // no episodes, no poster and no air date (e.g. an announced future
+  // season) — they render as a broken empty card.
+  tvSeasons = seasons.filter((s) => s.season_number > 0 && (Number(s.episode_count) > 0 || s.poster_path || s.air_date));
   if (!tvSeasons.length) {
     section.hidden = true;
     $('#episodes-section').hidden = true;
