@@ -253,7 +253,7 @@ html .wp-stage-tools button:hover { background-color: rgba(var(--zeus-glass-rgb)
    60px rule below was neutralised — it split the header into two
    rows on laptops at 125-150% zoom. */
 @media (max-width: 900px) {
-  .zeus-navpill { top: calc(var(--zeus-safe-top, 0px) + 12px) !important; left: 50% !important; width: max-content; max-width: calc(100vw - 20px) !important; }
+  .zeus-navpill { top: calc(var(--zeus-safe-top, 0px) + 0px) !important; left: 50% !important; width: max-content; max-width: calc(100vw - 20px) !important; }
   .zeus-navpill .zeus-nav-item { min-height: 40px; padding-inline: 11px; }
   /* Give page headings and the player clearance below the second row,
      preserving any larger existing page-specific top padding. */
@@ -624,7 +624,7 @@ html:not([data-glass="solid"]) body:not([data-scroll-fast="1"]) .zeus-topbar .ze
   .zeus-navpill [data-nav-icon] { gap: 0; }
 }
 @media (min-width: 901px) and (max-width: 1100px) {
-  .zeus-navpill { top: calc(var(--zeus-safe-top, 0px) + 12px) !important; left: 50% !important; width: max-content; max-width: calc(100vw - 20px) !important; }
+  .zeus-navpill { top: calc(var(--zeus-safe-top, 0px) + 0px) !important; left: 50% !important; width: max-content; max-width: calc(100vw - 20px) !important; }
   .zeus-navpill .zeus-nav-item { padding-inline: 11px; }
   .browse-page { padding-top: max(calc(var(--nav-height) + var(--banner-height) + 56px), calc(var(--zeus-safe-top, 0px) + 128px)); }
   .search-page { padding-top: max(calc(var(--nav-height) + var(--banner-height) + 64px), calc(var(--zeus-safe-top, 0px) + 128px)); }
@@ -761,23 +761,26 @@ html[data-reduce-motion="1"] #zeus-seasonal-canvas { display: none !important; }
 }
 
 /* ============================================================
-   GLOBAL HEADER FIX — ONE ROW, BANNER-AWARE TOP, ALL PAGES
+   GLOBAL HEADER FIX — ONE ROW, FLUSH WITH BANNER, SMOOTH SLIDE, ALL PAGES
    Same SS59 as style.css, here with html specificity and
    last in the bundle so it wins over every older header
    rule, at every width. All header pieces at
-   calc(var(--zeus-safe-top, 0px) + 12px): 64px with the
-   banner open, 12px with it dismissed. One row.
-   No other change.
+   calc(var(--zeus-safe-top, 0px) + 0px): 52px with the
+   banner open (touching it, no gap), 0px with it dismissed.
+   transition: top 0.3s ease — the header slides smoothly.
+   One row. No other change.
    ============================================================ */
 html .zeus-logo-btn,
 html .zeus-settings-btn,
 html .zeus-header-actions,
 html .zeus-navpill {
-  top: calc(var(--zeus-safe-top, 0px) + 12px) !important;
+  top: calc(var(--zeus-safe-top, 0px) + 0px) !important;
+  transition: top 0.3s ease;
   translate: 0 !important;
   opacity: 1 !important;
   visibility: visible !important;
 }
 html .zeus-topbar {
-  top: calc(var(--zeus-safe-top, 0px) + 12px);
+  top: calc(var(--zeus-safe-top, 0px) + 0px);
+  transition: top 0.3s ease;
 }
