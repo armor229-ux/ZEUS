@@ -8986,3 +8986,31 @@ html {
 .zeus-topbar {
   top: 88px;
 }
+
+/* ============================================================
+   57. HEADER PULLED UP TO 76PX (2026-12-04)
+   ------------------------------------------------------------
+   ONLY change in this commit: the whole header line (ZEUS
+   logo, nav pill, Settings, header actions) pulled UP a
+   little bit, from a fixed 88px to a fixed 76px, so it fits
+   properly. Still a FIXED top, independent of the disclaimer
+   banner (no safe-top, no jump when the banner closes).
+   One row, every viewport width (no media query). No dark
+   background behind the logo/header, no disclaimer change,
+   no hero size/picture change, no Continue Watching change,
+   no wash, no Santa, no playback/watch/party/Adsterra/
+   background/other-page change. Nothing deleted.
+   Bundle cache-bust: zeus-core.min.css v=10 -> v=11.
+   ============================================================ */
+.zeus-logo-btn,
+.zeus-settings-btn,
+.zeus-header-actions,
+.zeus-navpill {
+  top: 76px !important;
+  translate: 0 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+.zeus-topbar {
+  top: 76px;
+}

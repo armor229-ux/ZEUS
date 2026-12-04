@@ -825,3 +825,24 @@ html .zeus-navpill {
 html .zeus-topbar {
   top: 88px;
 }
+
+/* ============================================================
+   HEADER PULLED UP TO 76PX (2026-12-04)
+   Same SS57 as style.css, here with html specificity and
+   last in the bundle so it wins over the 60px second-row
+   nav-pill rules and the 88px SS56 rules. All header pieces
+   at a fixed 76px top, independent of the disclaimer banner,
+   one row, every width. No other change.
+   ============================================================ */
+html .zeus-logo-btn,
+html .zeus-settings-btn,
+html .zeus-header-actions,
+html .zeus-navpill {
+  top: 76px !important;
+  translate: 0 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+html .zeus-topbar {
+  top: 76px;
+}
