@@ -2147,12 +2147,15 @@ function initFooterYear() {
 /* ============================================================
    7. DISCLAIMER BANNER (dismissible, remembered in localStorage)
    ============================================================ */
-const DISCLAIMER_STORAGE_KEY = 'streamverse_disclaimer_dismissed';
+const DISCLAIMER_STORAGE_KEY = 'streamverse_disclaimer_dismissed_v2';
 
 /**
  * Show the top disclaimer banner unless the user dismissed it
  * before. Dismissal is persisted in localStorage and shared by
  * every page, so it only ever appears once per browser.
+ * Key versioned to _v2 (2026-12-04) so the banner shows again
+ * once after an earlier dismissal; dismissing it again stores
+ * the new key and hides it as before.
  */
 function initDisclaimerBanner() {
   const banner = $('#disclaimer-banner');
