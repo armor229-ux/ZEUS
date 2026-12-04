@@ -10,7 +10,7 @@
     ambientTint: ['accent', 'violet', 'blue', 'rose', 'custom'],
     glass: ['soft', 'clear', 'solid'],
     logo: ['original', 'monochrome'],
-    seasonalEffect: ['auto', 'snow', 'leaves', 'off', 'christmas', 'halloween', 'spring', 'summer', 'autumn']
+    seasonalEffect: ['auto', 'snow', 'leaves', 'off']
   };
   var defaults = { accent: 'violet', theme: 'dark', ambient: 'subtle', ambientTint: 'accent', glass: 'soft', logo: 'original', seasonalEffect: 'auto', reduceMotion: false };
   var accentColors = { violet: '#beaaff', gold: '#f2d782', crimson: '#ff9da8', emerald: '#83e1c0' };
@@ -296,16 +296,6 @@
     var controls = [], visibleControls = new Set(), targetControls = new Set();
     var controlRects = [], controlByElement = new Map(), collisionGrid = Object.create(null);
     var snowCaps = [], collisionPass = 0;
-    var bats = [], sparkles = [], lastSparkleAt = 0;
-    var sleigh = { active: false, x: -260, y: 80, next: 14 + Math.random() * 12 };
-    /* Logo Santa (Christmas only, same engine as the sleigh): a small
-       Santa who pops up above the ZEUS logo once in a while, peeks for
-       a few seconds, then ducks back up. Occasional, never constant:
-       first peek ~26-44s after snow mode starts, then every ~45-70s.
-       Drawn on this same canvas, so no new layer, no new loop, and it
-       only ever runs while mode is 'snow' (Dec-Jan auto, or Christmas
-       setting) — off / reduced-motion / other seasons never see it. */
-    var logoSanta = { active: false, t: 0, next: 26 + Math.random() * 18 };
     var geometryTimer = 0, geometryFrame = 0, lastGeometryAt = 0;
     var intersectionObserver = null, resizeObserver = null, mutationObserver = null;
     var observedControls = new Set(), hasIntersectionSnapshot = false, geometryTracking = false;
@@ -315,16 +305,11 @@
 
     function selectedMode() {
       var setting = current ? current.seasonalEffect : defaults.seasonalEffect;
-      if (setting === 'christmas' || setting === 'snow') return 'snow';
-      if (setting === 'autumn' || setting === 'leaves') return 'leaves';
-      if (setting === 'halloween' || setting === 'spring' || setting === 'summer') return setting;
-      if (setting === 'off') return 'off';
+      if (setting !== 'auto') return setting;
       var month = new Date().getMonth();
-      if (month === 9) return 'halloween';
       if (month === 11 || month <= 1) return 'snow';
-      if (month >= 2 && month <= 4) return 'spring';
-      if (month >= 5 && month <= 7) return 'summer';
-      return 'leaves';
+      if (month >= 8 && month <= 10) return 'leaves';
+      return 'off';
     }
     function motionIsReduced() {
       return root.hasAttribute('data-reduce-motion') || !!(motionQuery && motionQuery.matches);
@@ -343,27 +328,20 @@
         return Math.max(lowPower ? 12 : 20, Math.min(lowPower ? 32 : 88,
           Math.ceil(area / (lowPower ? 19000 : 16000))));
       }
-      if (mode === 'summer') {
-        return Math.max(lowPower ? 8 : 14, Math.min(lowPower ? 22 : 40,
-          Math.ceil(area / 32000)));
-      }
       var minimum = lowPower ? 10 : 18;
       var maximum = lowPower ? 30 : 68;
       var divisor = lowPower ? 24000 : 18000;
       return Math.max(minimum, Math.min(maximum, Math.ceil(area / divisor)));
     }
     function createParticle() {
-      var leaf = mode === 'leaves' || mode === 'spring' || mode === 'halloween';
+      var leaf = mode === 'leaves';
       var depth = leaf ? 0 : Math.random();
-      var palette = mode === 'spring' ? ['#f7c6d9', '#f9e3ec', '#ffffff', '#f2b8c6']
-        : mode === 'halloween' ? ['#ff8c1a', '#e86a10', '#7a4a9e', '#3a2b4d']
-        : ['#d6a574', '#c98b70', '#b6bd8b'];
       var snowSize = 0.72 + depth * 1.72;
       return {
         x: Math.random() * width,
         y: leaf ? Math.random() * height : Math.random() * (height * 1.18) - height * 0.18,
-        size: leaf ? 2.2 + Math.random() * 1.6 : (mode === 'summer' ? 0.9 + Math.random() * 1.2 : snowSize),
-        speed: leaf ? 9 + Math.random() * 11 : (mode === 'summer' ? 4 + Math.random() * 6 : 17 + depth * 42),
+        size: leaf ? 2.2 + Math.random() * 1.6 : snowSize,
+        speed: leaf ? 9 + Math.random() * 11 : 17 + depth * 42,
         drift: (Math.random() - 0.5) * (leaf ? 11 : 7),
         sway: leaf ? 2 + Math.random() * 5 : 1.2 + Math.random() * 3.8,
         phase: Math.random() * Math.PI * 2,
@@ -371,7 +349,7 @@
         angle: Math.random() * Math.PI * 2,
         spin: (Math.random() - 0.5) * 0.7,
         alpha: leaf ? 0.13 + Math.random() * 0.09 : 0.19 + depth * 0.25,
-        color: palette[Math.floor(Math.random() * palette.length)],
+        color: ['#d6a574', '#c98b70', '#b6bd8b'][Math.floor(Math.random() * 3)],
         depth: depth,
         crystal: !leaf && depth > 0.72 && Math.random() < 0.17,
         resting: 0,
@@ -383,12 +361,6 @@
       var count = particleLimit();
       for (var i = 0; i < count; i++) particles.push(createParticle());
       snowCaps = [];
-      bats = [];
-      if (mode === 'halloween') {
-        for (var b = 0; b < 3; b++) bats.push({ x: Math.random() * width,
-          baseY: 40 + Math.random() * 90, speed: 55 + Math.random() * 45,
-          phase: Math.random() * Math.PI * 2, size: 7 + Math.random() * 4 });
-      }
     }
     function resizeCanvas() {
       if (!canvas || !context) return false;
@@ -638,164 +610,12 @@
         context.fill();
       }
     }
-    function drawBat(bat) {
-      var flap = Math.sin(elapsed * 9 + bat.phase) * 0.55;
-      var y = bat.baseY + Math.sin(elapsed * 1.3 + bat.phase) * 18;
-      context.save();
-      context.translate(bat.x, y);
-      context.globalAlpha = 0.85;
-      context.fillStyle = '#241a30';
-      context.beginPath();
-      context.moveTo(0, 0);
-      context.quadraticCurveTo(-bat.size * 0.7, -bat.size * (0.9 + flap), -bat.size * 1.5, -bat.size * 0.2);
-      context.quadraticCurveTo(-bat.size * 0.8, bat.size * 0.25, -bat.size * 0.5, 0);
-      context.quadraticCurveTo(0, bat.size * 0.45, bat.size * 0.5, 0);
-      context.quadraticCurveTo(bat.size * 0.8, bat.size * 0.25, bat.size * 1.5, -bat.size * 0.2);
-      context.quadraticCurveTo(bat.size * 0.7, -bat.size * (0.9 + flap), 0, 0);
-      context.fill();
-      context.restore();
-    }
-    function drawSleigh() {
-      if (!sleigh.active) return;
-      var x = sleigh.x, y = sleigh.y;
-      context.save();
-      context.globalAlpha = 0.95;
-      context.strokeStyle = '#2b1d16';
-      context.lineWidth = 2;
-      context.lineCap = 'round';
-      for (var r = 0; r < 2; r++) {
-        var rx = x + 52 + r * 26, ry = y - 2;
-        context.fillStyle = '#2b1d16';
-        context.beginPath();
-        context.ellipse(rx, ry, 7, 4.5, 0, 0, Math.PI * 2);
-        context.fill();
-        context.beginPath();
-        context.moveTo(rx - 3, ry - 4); context.lineTo(rx - 6, ry - 10);
-        context.moveTo(rx + 2, ry - 4); context.lineTo(rx + 5, ry - 10);
-        context.stroke();
-      }
-      context.fillStyle = '#b02a2a';
-      context.beginPath();
-      context.moveTo(x, y - 6);
-      context.lineTo(x + 34, y - 6);
-      context.lineTo(x + 30, y + 8);
-      context.quadraticCurveTo(x + 15, y + 13, x + 2, y + 8);
-      context.closePath();
-      context.fill();
-      context.fillStyle = '#d23b3b';
-      context.beginPath();
-      context.arc(x + 12, y - 10, 5, 0, Math.PI * 2);
-      context.fill();
-      context.fillStyle = '#ffffff';
-      context.beginPath();
-      context.arc(x + 12, y - 6, 3, 0, Math.PI * 2);
-      context.fill();
-      context.restore();
-    }
-    /* Small Santa above the ZEUS logo. Canvas-drawn, same palette as
-       the sleigh's Santa (red suit/hat, white beard). He slides down
-       from above the logo, bobs gently while peeking, then slides
-       back up. Position is read from the live logo button each
-       frame, so banner/resize shifts are followed automatically. */
-    function drawLogoSanta() {
-      if (!logoSanta.active) return;
-      var logo = document.querySelector('.zeus-logo-btn');
-      if (!logo) return;
-      var rect = logo.getBoundingClientRect();
-      if (!rect || rect.width <= 0) return;
-      var cx = rect.left + rect.width / 2;
-      var top = rect.top;
-      /* t: 0-0.7s slide in, 0.7-4.8s peek, 4.8-5.5s slide out. */
-      var lift;
-      if (logoSanta.t < 0.7) lift = 46 * (1 - logoSanta.t / 0.7);
-      else if (logoSanta.t <= 4.8) lift = 0;
-      else lift = 46 * ((logoSanta.t - 4.8) / 0.7);
-      var bob = logoSanta.t > 0.7 && logoSanta.t <= 4.8
-        ? Math.sin(elapsed * 2.6) * 1.5 : 0;
-      var x = cx, y = top + 4 - lift + bob;
-      context.save();
-      context.globalAlpha = 0.97;
-      /* Shoulders / red suit, just peeking over the logo's top edge. */
-      context.fillStyle = '#b02a2a';
-      context.beginPath();
-      context.ellipse(x, y + 16, 17, 12, 0, Math.PI, 0);
-      context.fill();
-      context.fillStyle = '#ffffff';
-      context.beginPath();
-      context.ellipse(x, y + 10, 15, 4, 0, 0, Math.PI * 2);
-      context.fill();
-      /* Face. */
-      context.fillStyle = '#f2c9a0';
-      context.beginPath();
-      context.arc(x, y - 2, 10, 0, Math.PI * 2);
-      context.fill();
-      /* White beard. */
-      context.fillStyle = '#ffffff';
-      context.beginPath();
-      context.arc(x, y + 5, 8, 0, Math.PI);
-      context.fill();
-      /* Eyes. */
-      context.fillStyle = '#2b1d16';
-      context.beginPath();
-      context.arc(x - 3.5, y - 3, 1.1, 0, Math.PI * 2);
-      context.arc(x + 3.5, y - 3, 1.1, 0, Math.PI * 2);
-      context.fill();
-      /* Red hat with white brim and pompom. */
-      context.fillStyle = '#b02a2a';
-      context.beginPath();
-      context.moveTo(x - 10, y - 8);
-      context.quadraticCurveTo(x - 2, y - 22, x + 9, y - 16);
-      context.lineTo(x + 6, y - 8);
-      context.closePath();
-      context.fill();
-      context.fillStyle = '#ffffff';
-      context.fillRect(x - 10, y - 10, 19, 4);
-      context.beginPath();
-      context.arc(x + 10, y - 16, 2.6, 0, Math.PI * 2);
-      context.fill();
-      context.restore();
-    }
-    function drawSparkles() {
-      for (var i = 0; i < sparkles.length; i++) {
-        var sparkle = sparkles[i];
-        var fade = Math.max(0, sparkle.life / sparkle.duration);
-        var arm = sparkle.size * (0.6 + fade * 0.6);
-        context.save();
-        context.translate(sparkle.x, sparkle.y);
-        context.globalAlpha = fade;
-        context.strokeStyle = sparkle.color;
-        context.lineWidth = 1.1;
-        context.lineCap = 'round';
-        context.beginPath();
-        context.moveTo(-arm, 0); context.lineTo(arm, 0);
-        context.moveTo(0, -arm); context.lineTo(0, arm);
-        context.stroke();
-        context.restore();
-      }
-      context.globalAlpha = 1;
-    }
     function draw() {
       if (!context) return;
       context.clearRect(0, 0, width, height);
       if (mode === 'snow') {
         for (var i = 0; i < particles.length; i++) drawSnowParticle(particles[i]);
         drawSnowCaps();
-        drawSleigh();
-        drawLogoSanta();
-      } else if (mode === 'summer') {
-        for (var k = 0; k < particles.length; k++) {
-          var firefly = particles[k];
-          var glow = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(elapsed * firefly.rate * 2 + firefly.phase));
-          context.globalAlpha = Math.min(0.9, firefly.alpha + glow * 0.5);
-          context.fillStyle = '#ffe066';
-          context.beginPath();
-          context.arc(firefly.x, firefly.y, firefly.size, 0, Math.PI * 2);
-          context.fill();
-          context.globalAlpha = glow * 0.22;
-          context.beginPath();
-          context.arc(firefly.x, firefly.y, firefly.size * 3, 0, Math.PI * 2);
-          context.fill();
-        }
       } else {
         for (var j = 0; j < particles.length; j++) {
           var particle = particles[j];
@@ -809,9 +629,7 @@
           context.fill();
           context.restore();
         }
-        if (mode === 'halloween') for (var b = 0; b < bats.length; b++) drawBat(bats[b]);
       }
-      drawSparkles();
       context.globalAlpha = 1;
     }
     function respawnSnowParticle(particle, fromTop) {
@@ -894,72 +712,10 @@
         else if (particle.x > width + 10) particle.x = -10;
       }
     }
-    function updateSummer(delta) {
-      for (var i = 0; i < particles.length; i++) {
-        var particle = particles[i];
-        particle.x += (particle.drift * 0.4 + Math.sin(elapsed * particle.rate + particle.phase) * 6) * delta;
-        particle.y += Math.cos(elapsed * particle.rate * 0.7 + particle.phase) * 5 * delta - 2 * delta;
-        if (particle.y < -8) particle.y = height + 8;
-        if (particle.x < -10) particle.x = width + 10;
-        else if (particle.x > width + 10) particle.x = -10;
-      }
-    }
-    function updateBats(delta) {
-      for (var i = 0; i < bats.length; i++) {
-        var bat = bats[i];
-        bat.x += bat.speed * delta;
-        if (bat.x > width + 60) { bat.x = -60; bat.baseY = 40 + Math.random() * 90; }
-      }
-    }
-    function updateSleigh(delta) {
-      if (!sleigh.active) {
-        sleigh.next -= delta;
-        if (sleigh.next <= 0) { sleigh.active = true; sleigh.x = -260; sleigh.y = 54 + Math.random() * 70; }
-        return;
-      }
-      sleigh.x += 190 * delta;
-      if (sleigh.x > width + 280) { sleigh.active = false; sleigh.next = 24 + Math.random() * 18; }
-    }
-    function updateLogoSanta(delta) {
-      if (!logoSanta.active) {
-        logoSanta.next -= delta;
-        if (logoSanta.next <= 0) { logoSanta.active = true; logoSanta.t = 0; }
-        return;
-      }
-      logoSanta.t += delta;
-      if (logoSanta.t > 5.5) { logoSanta.active = false; logoSanta.next = 45 + Math.random() * 25; }
-    }
-    function updateSparkles(delta) {
-      for (var i = sparkles.length - 1; i >= 0; i--) {
-        var sparkle = sparkles[i];
-        sparkle.life -= delta;
-        sparkle.x += sparkle.vx * delta;
-        sparkle.y += sparkle.vy * delta;
-        sparkle.vy += 10 * delta;
-        if (sparkle.life <= 0) sparkles.splice(i, 1);
-      }
-    }
-    function spawnButtonSparkles(element) {
-      if (!canvas || !context || mode === 'off') return;
-      var now = performance.now();
-      if (now - lastSparkleAt < 320) return;
-      lastSparkleAt = now;
-      var rect = element.getBoundingClientRect();
-      for (var i = 0; i < 8; i++) sparkles.push({ x: rect.left + Math.random() * rect.width,
-        y: rect.top + Math.random() * Math.min(rect.height, 10),
-        vx: (Math.random() - 0.5) * 14, vy: -8 - Math.random() * 16,
-        life: 0.7, duration: 0.7, size: 1.2 + Math.random() * 1.8,
-        color: mode === 'halloween' ? '#ffb347' : '#ffe9a8' });
-      if (sparkles.length > 120) sparkles.splice(0, sparkles.length - 120);
-    }
     function update(delta) {
       elapsed += delta;
-      updateSparkles(delta);
-      if (mode === 'snow') { updateSnow(delta); updateSleigh(delta); updateLogoSanta(delta); }
-      else if (mode === 'summer') updateSummer(delta);
+      if (mode === 'snow') updateSnow(delta);
       else updateLeaves(delta);
-      if (mode !== 'snow') logoSanta.active = false;
-      if (mode === 'halloween') updateBats(delta);
     }
     function animate(timestamp) {
       frameId = 0;
@@ -1041,10 +797,6 @@
       } else configure();
     }
 
-    document.addEventListener('mouseover', function (event) {
-      var target = event.target && event.target.closest ? event.target.closest(controlSelector) : null;
-      if (target) spawnButtonSparkles(target);
-    }, { passive: true });
     window.addEventListener('zeus-theme-change', configure);
     window.addEventListener('resize', onLayoutHint, { passive: true });
     window.addEventListener('orientationchange', onLayoutHint, { passive: true });
@@ -1067,44 +819,4 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initSeasonalEffect, { once: true });
   else initSeasonalEffect();
-
-  // Season toggle: cycles Auto -> Christmas -> Halloween -> Spring -> Summer
-  // -> Autumn -> Off. Added only; no existing markup is edited.
-  var SEASON_CYCLE = ['auto', 'christmas', 'halloween', 'spring', 'summer', 'autumn', 'off'];
-  var SEASON_LABEL = { auto: ['\u2728', 'Auto'], christmas: ['\u{1F385}', 'Christmas'],
-    halloween: ['\u{1F383}', 'Halloween'], spring: ['\u{1F338}', 'Spring'],
-    summer: ['\u2600\uFE0F', 'Summer'], autumn: ['\u{1F342}', 'Autumn'], off: ['\u{1F6AB}', 'Off'] };
-  function initSeasonToggle() {
-    var actions = document.querySelector('.zeus-header-actions');
-    if (!actions || actions.querySelector('.zeus-season-toggle')) return;
-    var button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'zeus-season-toggle zeus-action-btn zeus-glass';
-    button.setAttribute('aria-label', 'Seasonal effect: change season');
-    var label = document.createElement('span');
-    button.appendChild(label);
-    function sync() {
-      var value = 'auto';
-      try { value = (window.ZeusTheme ? window.ZeusTheme.current().seasonalEffect : 'auto') || 'auto'; } catch (error) {}
-      if (value === 'snow') value = 'christmas';
-      if (value === 'leaves') value = 'autumn';
-      var item = SEASON_LABEL[value] || SEASON_LABEL.auto;
-      label.textContent = item[0] + ' ' + item[1];
-      button.title = 'Season: ' + item[1] + ' — tap to change';
-    }
-    button.addEventListener('click', function () {
-      var settings = window.ZeusTheme ? window.ZeusTheme.read() : { seasonalEffect: 'auto' };
-      var index = SEASON_CYCLE.indexOf(settings.seasonalEffect);
-      settings.seasonalEffect = SEASON_CYCLE[(index + 1) % SEASON_CYCLE.length];
-      try { localStorage.setItem('zeus_settings', JSON.stringify(settings)); } catch (error) {}
-      if (window.ZeusTheme) window.ZeusTheme.apply(settings);
-      sync();
-    });
-    window.addEventListener('zeus-theme-change', sync);
-    window.addEventListener('storage', sync);
-    actions.appendChild(button);
-    sync();
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initSeasonToggle, { once: true });
-  else initSeasonToggle();
 })();

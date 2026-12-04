@@ -172,12 +172,8 @@
     var items = visibleEntries();
 
     if (!items.length) {
-      // Continue Watching stays visible even with no saved progress
-      // yet (user asked for it back): heading + a one-line note
-      // instead of an empty row. Real cards appear as soon as
-      // something has been watched for 30s or more.
-      row.innerHTML = '<p class="section-subtitle cw-empty">Nothing here yet — watch something and it will appear here, ready to resume.</p>';
-      if (section) section.hidden = false;
+      row.innerHTML = '';
+      if (section) section.hidden = true;
       return;
     }
 

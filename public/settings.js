@@ -18,7 +18,7 @@
        theme: 'dark' | 'bright',   // applied live via <html data-theme>
        accent: 'gold' | 'crimson' | 'emerald' | 'violet',
        reduceMotion: bool,        // applied live via <html data-reduce-motion>
-       seasonalEffect: 'auto' | 'christmas' | 'halloween' | 'spring' | 'summer' | 'autumn' | 'snow' | 'leaves' | 'off',
+       seasonalEffect: 'auto' | 'snow' | 'leaves' | 'off',
        notifyNewEpisodes: bool,
        notifyWatchlist: bool,
        notifyParty: bool,
