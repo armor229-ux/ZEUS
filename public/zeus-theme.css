@@ -792,15 +792,17 @@ html .zeus-topbar {
    IS DISMISSED (2026-12-04; homepage only)
    Same §60 as style.css, here last in the bundle so it wins
    over every older header rule. Homepage header at a FIXED
-   32px when the banner is dismissed (clear space above it,
-   like the movie page); banner open keeps +12px (64px).
+   18px when the banner is dismissed (moved up a little
+   from 32px, closer to the top edge, still fully visible —
+   0px half-cut it, 12px was verified fully visible, so
+   18px keeps clearance); banner open keeps +12px (64px).
    Scoped with html:has(.home-hero): other pages untouched.
    ============================================================ */
 html:has(.home-hero) body:not(.banner-visible) .zeus-logo-btn,
 html:has(.home-hero) body:not(.banner-visible) .zeus-settings-btn,
 html:has(.home-hero) body:not(.banner-visible) .zeus-header-actions,
 html:has(.home-hero) body:not(.banner-visible) .zeus-navpill {
-  top: 32px !important;
+  top: 18px !important;
   transition: top 0.3s ease;
 }
 
