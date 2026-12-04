@@ -1,9 +1,16 @@
 # ZEUS CineSrc Watch Party
 
+> Update 2026-12-04: the party page now also offers VidSrc and VidSpark,
+> with CineSrc still the default — see
+> [Watch Party servers](watch-party-servers.md). This document still
+> describes the CineSrc behaviour, which is unchanged.
+
 **Implementation status:** this repository contains a CineSrc-only party
 client, but its real two-browser operation against CineSrc and Supabase has
 **not** been verified in this sandbox. Do not treat local fixture tests as proof
-of live synchronization. This client requires no additional database migration.
+of live synchronization. CineSrc and VidSpark rooms require no additional
+database migration; VidSrc needs the migration described in
+[Watch Party servers](watch-party-servers.md) before it can be used live.
 
 ## What is active
 

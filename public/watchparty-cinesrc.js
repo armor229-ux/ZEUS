@@ -1,10 +1,10 @@
-/* Separate CineSrc-only Watch Party using the existing ZEUS Supabase room RPCs.
+/* Watch Party (CineSrc, VidSrc, VidSpark) using the existing ZEUS Supabase room RPCs.
    The browser uses a publishable key, not a privileged service credential.
    The database checks membership and the persistent host identity. */
 (function () {
   'use strict';
 
-  const playerApi = window.ZeusCineSrcParty;
+  const playerApi = window.ZeusPartyProviders;
   if (!playerApi) return;
 
   const PROJECT_URL = 'https://gqjgmniwvqcpsurzmbet.supabase.co';
@@ -30,7 +30,8 @@
     error: byId('form-message'), screen: byId('screen'), empty: byId('screen-empty'),
     player: byId('party-player'), videoTitle: byId('video-title'), videoSubtitle: byId('video-subtitle'),
     notice: byId('player-notice'), resync: byId('resync-button'), back: byId('back-to-viewing'),
-    vidyLink: byId('party-vidy-link'),
+    vidyLink: byId('party-vidy-link'), provider: byId('party-provider'), roomProvider: byId('room-provider'),
+    providerChip: byId('provider-chip-label'),
     roomTitle: byId('room-title'), role: byId('room-role'), connection: byId('connection-text'),
     connectionDot: byId('connection-dot'), roomCode: byId('room-code'), copy: byId('copy-invite'),
     count: byId('member-count'), members: byId('members'), messages: byId('messages'),
@@ -39,7 +40,7 @@
   const state = {
     client: null, channel: null, retiredChannels: new Set(), channelCleanup: Promise.resolve(true), channelAttempt: 0,
     code: '', name: '', snapshot: null, isHost: false, generation: 0,
-    busy: false, refreshing: false, refreshAgain: false, serverOffset: 0, lastSnapshotAt: 0,
+    busy: false, refreshing: false, refreshAgain: false, serverOffset: 0, lastSnapshotAt: 0, loadedProvider: '',
     pollTimer: null, heartbeatTimer: null, playerTimer: null, retryTimer: null, retryDelay: 2000,
     realtime: false, awaitingFreshState: false, player: null, blocked: false, episodeChanged: false,
     exiting: false, resyncing: false, initialApplied: false, lastSeek: 0, lastPlayCommand: 0, playAttempts: 0, lastHostSync: 0,
@@ -76,6 +77,12 @@
     ui.joinButton.disabled = busy;
     ui.createButton.firstElementChild.textContent = busy && label ? label : 'Start a party';
     ui.joinButton.firstElementChild.textContent = busy && label ? label : 'Join the party';
+  }
+  function roomProvider() {
+    return state.snapshot && state.snapshot.room ? state.snapshot.room.provider : playerApi.DEFAULT_PROVIDER;
+  }
+  function providerLabel(provider) {
+    return playerApi.LABELS[provider] || playerApi.LABELS[playerApi.DEFAULT_PROVIDER];
   }
   function connection(text, kind) {
     ui.connection.textContent = text;
@@ -133,11 +140,12 @@
     const type = ui.mediaType.value;
     const season = type === 'tv' ? Number(ui.season.value) : 1;
     const episode = type === 'tv' ? Number(ui.episode.value) : 1;
-    const room = { provider: 'cinesrc', media_type: type, tmdb_id: id, season, episode };
+    const provider = ui.provider && playerApi.hasProvider(ui.provider.value) ? ui.provider.value : playerApi.DEFAULT_PROVIDER;
+    const room = { provider, media_type: type, tmdb_id: id, season, episode };
     if (!title) throw new Error('Enter a title for the party.');
     if (!playerApi.validRoom(room)) throw new Error('Enter a valid TMDB ID and, for TV, season and episode.');
     if (!ui.rights.checked) throw new Error('Confirm that you are authorized to watch and share this title.');
-    return { p_name: '', p_provider: 'cinesrc', p_media_type: type, p_tmdb_id: id,
+    return { p_name: '', p_provider: provider, p_media_type: type, p_tmdb_id: id,
       p_season: season, p_episode: episode, p_title: title };
   }
 
@@ -206,7 +214,11 @@
       }
       recordClock(snapshot, start, finish);
       enterRoom(snapshot, name, finish);
-    } catch (error) { message(readableError(error)); }
+    } catch (error) {
+      if (details && details.p_provider === 'vidsrc' && /invalid party/i.test(String(error && error.message || error))) {
+        message('VidSrc is not enabled on the party service yet — its database update has not been applied. Try CineSrc or VidSpark.');
+      } else message(readableError(error));
+    }
     finally { setBusy(false); }
   }
   async function joinRoom(event, automatic) {
@@ -224,11 +236,11 @@
       const finish = Date.now();
       if (!snapshot || !snapshot.room || snapshot.room.code !== code || !playerApi.validRoom(snapshot.room)) {
         await discardIncompatibleJoin(client, snapshot);
-        throw new Error('This invite is not a CineSrc party. No other player was loaded.');
+        throw new Error('This invite is not a CineSrc, VidSrc or VidSpark party. No other player was loaded.');
       }
       recordClock(snapshot, start, finish);
       enterRoom(snapshot, name, finish);
-      if (automatic) ui.notice.textContent = 'Rejoined with the same session. Waiting for CineSrc and the latest room state.';
+      if (automatic) ui.notice.textContent = 'Rejoined with the same session. Waiting for ' + providerLabel(roomProvider()) + ' and the latest room state.';
     } catch (error) { message(readableError(error)); }
     finally { setBusy(false); }
   }
@@ -320,6 +332,11 @@
       resetRoom(); message('This party has ended or expired.', 'info'); return;
     }
     updateOtherProviderLinks(snapshot.room);
+    if (ui.providerChip) ui.providerChip.textContent = providerLabel(snapshot.room.provider).toUpperCase();
+    if (ui.roomProvider) {
+      ui.roomProvider.value = snapshot.room.provider;
+      ui.roomProvider.disabled = !state.isHost;
+    }
     ui.roomTitle.textContent = String(snapshot.room.title || 'Watch party');
     ui.videoTitle.textContent = String(snapshot.room.title || 'Party video');
     ui.videoSubtitle.textContent = state.isHost ? 'You control playback for the room' : 'Following the host’s playback';
@@ -332,13 +349,16 @@
       state.blocked = true;
       destroyPlayer();
       ui.resync.disabled = true;
-      ui.notice.textContent = 'This room is not using CineSrc. Playback stopped; leave the party. No other player will be loaded.';
+      ui.notice.textContent = 'This room is not using CineSrc, VidSrc or VidSpark. Playback stopped; leave the party. No other player will be loaded.';
       return;
     }
     setBackLink(snapshot.room);
     ui.resync.disabled = false;
     if (state.blocked || !state.player) {
       state.blocked = false;
+      loadPlayer(snapshot.room);
+    } else if (state.loadedProvider && state.loadedProvider !== snapshot.room.provider) {
+      // The host switched servers: reload the player on the new server.
       loadPlayer(snapshot.room);
     } else if (!state.isHost) followHost(false);
   }
@@ -422,9 +442,9 @@
     connection('Connection interrupted · retrying', 'retry');
     if (state.player && ui.player && !state.blocked) {
       state.player.suppressedUntil = Date.now() + 1500;
-      playerApi.send(ui.player, 'pause');
+      playerApi.send(ui.player, roomProvider(), 'pause');
     }
-    ui.notice.textContent = 'Trying to pause until the room reconnects. If it keeps playing, pause it in CineSrc.';
+    ui.notice.textContent = 'Trying to pause until the room reconnects. If it keeps playing, pause it in ' + providerLabel(roomProvider()) + '.';
   }
   async function refresh() {
     if (!state.code || !state.client) return;
@@ -454,7 +474,7 @@
         // Do not resume a host from stale state after a disconnect. Pause the
         // current player and publish that pause; the host can press play again.
         state.player.suppressedUntil = Date.now() + 1500;
-        playerApi.send(ui.player, 'pause');
+        playerApi.send(ui.player, roomProvider(), 'pause');
         const position = state.player.time ?? playerApi.targetTime(state.snapshot.room, state.serverOffset);
         queueHost('pause', position);
       } else if (wasReconnecting && !state.isHost) followHost(true);
@@ -489,12 +509,13 @@
     // Removing the browsing context, rather than merely hiding it, stops any
     // previous player's audio. A replacement is created only after removal.
     if (ui.player) {
-      if (state.player) playerApi.send(ui.player, 'pause');
+      if (state.player) playerApi.send(ui.player, state.loadedProvider || roomProvider(), 'pause');
       ui.player.src = 'about:blank';
       ui.player.remove();
       ui.player = null;
     }
     state.player = null;
+    state.loadedProvider = '';
     state.initialApplied = false;
     ui.empty.hidden = false;
   }
@@ -502,11 +523,11 @@
     if (!state.code || !playerApi.validRoom(room)) return;
     let src;
     try { src = playerApi.buildUrl(room, playerApi.targetTime(room, state.serverOffset)); }
-    catch (error) { ui.notice.textContent = 'This CineSrc player could not be loaded.'; return; }
+    catch (error) { ui.notice.textContent = 'This ' + providerLabel(room.provider) + ' player could not be loaded.'; return; }
     destroyPlayer();
     const frame = document.createElement('iframe');
     frame.id = 'party-player';
-    frame.title = 'CineSrc party player';
+    frame.title = providerLabel(room.provider) + ' party player';
     frame.setAttribute('allow', 'autoplay; encrypted-media; fullscreen; picture-in-picture');
     frame.setAttribute('allowfullscreen', '');
     frame.setAttribute('referrerpolicy', 'no-referrer');
@@ -519,7 +540,8 @@
     ui.empty.hidden = true;
     ui.screen.appendChild(frame);
     frame.src = src;
-    ui.notice.textContent = 'Waiting for CineSrc. If playback is blocked, click inside the player and use Resync.';
+    state.loadedProvider = room.provider;
+    ui.notice.textContent = 'Waiting for ' + providerLabel(room.provider) + '. If playback is blocked, click inside the player and use Resync.';
   }
   function followHost(force) {
     if (!state.code || !state.snapshot || !state.player || state.isHost || state.blocked || state.episodeChanged ||
@@ -527,7 +549,7 @@
     const now = Date.now();
     if (!hostOnline()) {
       if (state.player.paused !== true && now - state.lastPlayCommand > 2800) {
-        playerApi.send(ui.player, 'pause'); state.lastPlayCommand = now;
+        playerApi.send(ui.player, roomProvider(), 'pause'); state.lastPlayCommand = now;
       }
       ui.notice.textContent = 'The host is away. Playback waits for the same host to return.';
       return;
@@ -538,17 +560,17 @@
       (state.player.paused === false ? Math.min(4, Math.max(0, (now - state.player.lastTimeAt) / 1000)) : 0);
     const drift = local === null ? Infinity : Math.abs(local - target);
     if ((force || drift > DRIFT_SECONDS) && now - state.lastSeek > 2500) {
-      playerApi.send(ui.player, 'seek', target); state.lastSeek = now;
+      playerApi.send(ui.player, roomProvider(), 'seek', target); state.lastSeek = now;
     }
     const needsAction = state.player.paused === null || state.player.paused === room.playing;
     if ((force || needsAction) && now - state.lastPlayCommand > 2800) {
-      playerApi.send(ui.player, room.playing ? 'play' : 'pause');
+      playerApi.send(ui.player, roomProvider(), room.playing ? 'play' : 'pause');
       state.lastPlayCommand = now;
       if (room.playing && needsAction) state.playAttempts += 1;
     }
     if (state.player.errorNotice) ui.notice.textContent = state.player.errorNotice;
     else if (room.playing && state.playAttempts >= 3 && state.player.paused !== false) {
-      ui.notice.textContent = 'Playback may be blocked. Click inside CineSrc, then use Resync.';
+      ui.notice.textContent = 'Playback may be blocked. Click inside ' + providerLabel(roomProvider()) + ', then use Resync.';
     } else if (state.player.lastEventAt) {
       ui.notice.textContent = 'Following the host when the player allows it. Use Resync if timing drifts.';
     }
@@ -578,12 +600,12 @@
     const now = Date.now();
     if (force || now - state.player.episodePauseAt > 1500) {
       state.player.episodePauseAt = now;
-      playerApi.send(ui.player, 'pause');
+      playerApi.send(ui.player, roomProvider(), 'pause');
     }
   }
   function onPlayerMessage(event) {
     if (!state.code || !state.player || !state.snapshot || state.blocked || !ui.player || state.exiting || state.resyncing) return;
-    const received = playerApi.readEvent(event, ui.player);
+    const received = playerApi.readEvent(event, ui.player, roomProvider(), state.snapshot && state.snapshot.room);
     if (!received) return;
     const player = state.player;
     const now = Date.now();
@@ -592,11 +614,11 @@
       player.suppressedUntil = now + 1500;
       pauseChangedEpisode(true);
       if (state.isHost) queueHost('pause', player.time ?? playerApi.targetTime(state.snapshot.room, state.serverOffset, now));
-      ui.notice.textContent = 'CineSrc changed episodes locally. Use Resync to return to the room’s episode; pause in CineSrc if it keeps playing.';
+      ui.notice.textContent = providerLabel(roomProvider()) + ' changed episodes locally. Use Resync to return to the room’s episode; pause in ' + providerLabel(roomProvider()) + ' if it keeps playing.';
       return;
     }
     if (state.episodeChanged) {
-      // CineSrc may navigate internally after emitting nextepisode. A pause sent
+      // A player may navigate internally after emitting nextepisode. A pause sent
       // to the previous document is not enough; pause the newly ready/playing
       // document too, without replacing the iframe during internal navigation.
       if (received.paused !== null) player.paused = received.paused;
@@ -607,12 +629,12 @@
     if (received.kind === 'error') {
       const detail = String(received.error || 'Player error').replace(/https?:\/\/\S+/gi, '[link omitted]')
         .replace(/\s+/g, ' ').trim().slice(0, 140);
-      player.errorNotice = 'CineSrc: ' + detail + '. Use Resync to retry. ZEUS will not switch players.';
+      player.errorNotice = providerLabel(roomProvider()) + ': ' + detail + '. Use Resync to retry. ZEUS will not switch players.';
       ui.notice.textContent = player.errorNotice;
       return;
     }
     if (received.kind === 'ready') {
-      playerApi.send(ui.player, 'status');
+      playerApi.send(ui.player, roomProvider(), 'status');
       return; // Ready alone is not proof that a source is playable.
     }
     if (player.errorNotice && (received.kind === 'play' || (received.kind === 'timeupdate' && received.time !== null && received.time > 0))) {
@@ -630,13 +652,13 @@
         player.suppressedUntil = now + 1200;
         // The getter may describe the player before the initial seek.
         player.time = null; player.lastTimeAt = 0;
-        playerApi.send(ui.player, 'seek', target);
+        playerApi.send(ui.player, roomProvider(), 'seek', target);
         if (received.kind === 'play' && !room.playing) {
           // A host may click play before the first getter response arrives.
           player.suppressedUntil = 0;
           queueHost('play', target);
-        } else playerApi.send(ui.player, room.playing ? 'play' : 'pause');
-        if (!player.errorNotice) ui.notice.textContent = 'You control playback for the room. Click inside CineSrc to start.';
+        } else playerApi.send(ui.player, roomProvider(), room.playing ? 'play' : 'pause');
+        if (!player.errorNotice) ui.notice.textContent = 'You control playback for the room. Click inside ' + providerLabel(roomProvider()) + ' to start.';
       } else followHost(true);
       return;
     }
@@ -652,7 +674,7 @@
       }
       if (['play', 'pause', 'seeked'].includes(action)) {
         if (action === 'seeked' && received.time === null) return;
-        // CineSrc's play/pause events have no position. Use a recent getter or
+        // A play/pause event may carry no position. Use a recent getter or
         // the room clock rather than resetting a resumed room to zero.
         const recent = player.time !== null && now - player.lastTimeAt < 5000 ? player.time : null;
         const position = received.time ?? recent ?? playerApi.targetTime(state.snapshot.room, state.serverOffset, now);
@@ -673,10 +695,10 @@
     if (state.awaitingFreshState) return;
     if (state.episodeChanged) {
       if (state.player.paused !== true) pauseChangedEpisode(false);
-      playerApi.send(ui.player, 'status');
+      playerApi.send(ui.player, roomProvider(), 'status');
       return;
     }
-    playerApi.send(ui.player, 'status');
+    playerApi.send(ui.player, roomProvider(), 'status');
     if (state.isHost && state.initialApplied && state.player.time !== null && now - state.player.lastTimeAt < 5000 &&
         now - state.lastHostSync > HOST_SYNC_MS && now > state.player.suppressedUntil) {
       if (state.player.paused === false) queueHost('sync_play', state.player.time);
@@ -686,7 +708,7 @@
     }
     if (!state.isHost && state.initialApplied) followHost(false);
     if (!state.player.errorNotice && !state.player.lastEventAt && now - state.player.startedAt > 14000) {
-      ui.notice.textContent = 'CineSrc has not sent playback events. Click inside the player or use Resync; no other player will be loaded.';
+      ui.notice.textContent = providerLabel(roomProvider()) + ' has not sent playback events. Click inside the player or use Resync; no other player will be loaded.';
     }
   }
 
@@ -723,9 +745,9 @@
     ui.resync.disabled = true;
     if (ui.player) {
       ui.player.setAttribute('inert', '');
-      playerApi.send(ui.player, 'pause');
+      playerApi.send(ui.player, roomProvider(), 'pause');
     }
-    ui.notice.textContent = 'Retrying CineSrc. The host can press play when the room is ready.';
+    ui.notice.textContent = 'Retrying ' + providerLabel(roomProvider()) + '. The host can press play when the room is ready.';
     try {
       if (state.isHost) {
         await state.hostQueue;
@@ -739,7 +761,7 @@
       }
       if (state.code !== code || state.generation !== generation || state.exiting || state.blocked || state.awaitingFreshState) return;
       loadPlayer(state.snapshot.room);
-      if (state.isHost) ui.notice.textContent = 'CineSrc restarted. Press play when you are ready.';
+      if (state.isHost) ui.notice.textContent = providerLabel(roomProvider()) + ' restarted. Press play when you are ready.';
       refresh();
     } catch (error) {
       if (state.code === code && state.generation === generation) { pauseForReconnect(); refresh(); }
@@ -752,6 +774,25 @@
     }
   }
 
+  async function switchProvider() {
+    if (!state.code || !state.isHost || !state.client || !state.snapshot) return;
+    const next = ui.roomProvider && playerApi.hasProvider(ui.roomProvider.value) ? ui.roomProvider.value : '';
+    if (!next || next === roomProvider()) return;
+    const previous = roomProvider();
+    const position = state.player && state.player.time !== null
+      ? state.player.time : playerApi.targetTime(state.snapshot.room, state.serverOffset);
+    ui.roomProvider.disabled = true;
+    try {
+      await rpc(state.client, 'zeus_party_set_provider', { p_code: state.code, p_provider: next, p_time: position });
+      refresh();
+    } catch (error) {
+      if (ui.roomProvider) ui.roomProvider.value = previous;
+      if (next === 'vidsrc' && /invalid player/i.test(String(error && error.message || error))) {
+        message('VidSrc is not enabled on the party service yet — its database update has not been applied. Try CineSrc or VidSpark.', 'error');
+      } else message(readableError(error));
+      if (ui.roomProvider) ui.roomProvider.disabled = false;
+    }
+  }
   async function sendChat(event) {
     event.preventDefault();
     const body = ui.chatInput.value.trim();
@@ -794,7 +835,9 @@
     state.episodeChanged = false; state.exiting = false; state.resyncing = false; state.hostQueue = Promise.resolve();
     state.lastSnapshotAt = 0; state.lastMessageKey = null;
     ui.resync.hidden = true; ui.resync.disabled = false;
-    ui.videoTitle.textContent = 'Nothing playing yet'; ui.videoSubtitle.textContent = 'CineSrc opens after you create or join';
+    ui.videoTitle.textContent = 'Nothing playing yet'; ui.videoSubtitle.textContent = 'The chosen server opens after you create or join';
+    if (ui.providerChip) ui.providerChip.textContent = 'CINESRC';
+    if (ui.roomProvider) ui.roomProvider.value = playerApi.DEFAULT_PROVIDER;
     ui.notice.textContent = 'Only the host changes the room’s playback. Autoplay and timing depend on each browser and stream.';
     ui.room.hidden = true; ui.lobby.hidden = false;
     updateOtherProviderLinks();
@@ -806,7 +849,7 @@
     const code = state.code, generation = state.generation, wasHost = state.isHost;
     state.exiting = true;
     ui.leave.disabled = true; ui.end.disabled = true; ui.resync.disabled = true;
-    if (state.player && ui.player) playerApi.send(ui.player, 'pause');
+    if (state.player && ui.player) playerApi.send(ui.player, roomProvider(), 'pause');
     try {
       // Finish already queued host updates before the server-side leave/end.
       // New player events are ignored while exiting, so a late play cannot
@@ -856,6 +899,7 @@
   ui.leave.addEventListener('click', () => leaveRoom(false));
   ui.end.addEventListener('click', () => leaveRoom(true));
   ui.resync.addEventListener('click', resyncPlayer);
+  if (ui.roomProvider) ui.roomProvider.addEventListener('change', switchProvider);
   window.addEventListener('message', onPlayerMessage);
   window.addEventListener('offline', pauseForReconnect);
   window.addEventListener('online', () => {
@@ -892,6 +936,7 @@
   });
 
   function init() {
+    if (ui.provider) ui.provider.value = playerApi.DEFAULT_PROVIDER;
     ui.name.value = savedName();
     const params = new URLSearchParams(location.search);
     const id = params.get('id') || '';

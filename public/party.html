@@ -6,14 +6,14 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#10100e">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gqjgmniwvqcpsurzmbet.supabase.co wss://gqjgmniwvqcpsurzmbet.supabase.co; frame-src 'self' https://cinesrc.st; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gqjgmniwvqcpsurzmbet.supabase.co wss://gqjgmniwvqcpsurzmbet.supabase.co; frame-src 'self' https://cinesrc.st https://vidsrc.sh https://vidspark.to; object-src 'none'; base-uri 'none'; form-action 'self'">
   <title>Watch Party · ZEUS</title>
   <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
   <link rel="stylesheet" href="watchparty-cinesrc.css?v=5">
   <script defer src="external-provider-links.js?v=2"></script>
   <script defer src="vendor/supabase-2.119.2.js"></script>
-  <script defer src="watchparty-cinesrc-player.js?v=1"></script>
-  <script defer src="watchparty-cinesrc.js?v=2"></script>
+  <script defer src="watchparty-providers.js?v=1"></script>
+  <script defer src="watchparty-cinesrc.js?v=3"></script>
   <link rel="stylesheet" href="settings.css?v=1.1">
   <link rel="stylesheet" href="zeus-party-dialog.css?v=1">
   <link rel="stylesheet" href="zeus-theme.css?v=10">
@@ -45,20 +45,20 @@
 
     <div class="layout">
       <section class="stage-column" aria-labelledby="stage-heading">
-        <div class="stage-heading"><div><p class="section-label">THE SCREEN</p><h2 id="stage-heading">Your shared screen</h2></div><span class="chip"><span class="dot"></span> CINESRC</span></div>
+        <div class="stage-heading"><div><p class="section-label">THE SCREEN</p><h2 id="stage-heading">Your shared screen</h2></div><span class="chip" id="provider-chip"><span class="dot"></span> <span id="provider-chip-label">CINESRC</span></span></div>
         <div class="screen" id="screen">
           <div class="screen-empty" id="screen-empty">
             <div class="screen-orbit"><span class="screen-play" aria-hidden="true">▶</span></div>
             <p class="screen-overline">READY WHEN YOU ARE</p>
             <h3>Your next favorite moment<br>starts here.</h3>
-            <p>Create or join a party to load the CineSrc player.</p>
+            <p>Create or join a party to load the chosen player.</p>
           </div>
           <iframe id="party-player" title="CineSrc party player" src="about:blank" hidden
                   allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen
                   referrerpolicy="no-referrer"></iframe>
         </div>
         <div class="screen-bottom">
-          <div class="screen-meta"><span class="screen-meta-icon" aria-hidden="true">◫</span><div><strong id="video-title">Nothing playing yet</strong><span id="video-subtitle">CineSrc opens after you create or join</span></div></div>
+          <div class="screen-meta"><span class="screen-meta-icon" aria-hidden="true">◫</span><div><strong id="video-title">Nothing playing yet</strong><span id="video-subtitle">The chosen server opens after you create or join</span></div></div>
           <div class="screen-actions"><button type="button" class="subtle-button" id="resync-button" hidden>↻ &nbsp;Resync</button></div>
         </div>
         <p class="player-notice" id="player-notice" role="status">Only the host changes the room’s playback. Autoplay and timing depend on each browser and stream.</p>
@@ -66,7 +66,7 @@
 
       <aside class="panel" aria-label="Watch party controls">
         <div id="lobby">
-          <div class="panel-top"><div><p class="section-label">YOUR WATCH PARTY</p><h2>Watch party</h2><p class="panel-description">CineSrc is the only party player.</p></div></div>
+          <div class="panel-top"><div><p class="section-label">YOUR WATCH PARTY</p><h2>Watch party</h2><p class="panel-description">CineSrc, VidSrc and VidSpark all sync playback for the room.</p></div></div>
           <div class="tabs" role="tablist" aria-label="Party action">
             <button type="button" id="create-tab" role="tab" aria-selected="true" aria-controls="create-form">Create a party</button>
             <button type="button" id="join-tab" role="tab" aria-selected="false" aria-controls="join-form">Join a party</button>
@@ -75,6 +75,7 @@
           <form id="create-form" role="tabpanel" aria-labelledby="create-tab" novalidate>
             <div class="field"><label for="video-name">TITLE</label><input id="video-name" type="text" maxlength="200" placeholder="Movie or show title"></div>
             <div class="field"><label for="media-type">MEDIA TYPE</label><select id="media-type"><option value="movie">Movie</option><option value="tv">TV show</option></select></div>
+            <div class="field"><label for="party-provider">SERVER <span>SYNCED FOR EVERYONE</span></label><select id="party-provider"><option value="cinesrc" selected>CineSrc — default</option><option value="vidsrc">VidSrc</option><option value="vidspark">VidSpark</option></select><p class="field-hint">All three sync play, pause and seek for the room. CineSrc is the default.</p></div>
             <div class="field"><label for="tmdb-id">TMDB ID</label><input id="tmdb-id" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="off" placeholder="For example, 12345"><p class="field-hint">When you open Watch Party from a ZEUS title, these details are filled in for you.</p></div>
             <div id="episode-fields" class="episode-fields" hidden>
               <div class="field"><label for="season">SEASON</label><input id="season" type="number" min="1" max="999" value="1"></div>
@@ -92,6 +93,7 @@
 
         <div id="room" hidden>
           <div class="room-heading"><div><p class="section-label">YOU’RE IN THE PARTY</p><h2 id="room-title">Watch party</h2></div><span id="room-role" class="role-chip">GUEST</span></div>
+          <div class="field"><label for="room-provider">SERVER <span>HOST ONLY</span></label><select id="room-provider"><option value="cinesrc">CineSrc — default</option><option value="vidsrc">VidSrc</option><option value="vidspark">VidSpark</option></select></div>
           <div class="room-connection"><span class="dot" id="connection-dot"></span><span id="connection-text">Connecting…</span></div>
           <div class="invite-box"><div><span class="tiny-label">PARTY CODE</span><strong id="room-code"></strong></div><button id="copy-invite" type="button" class="copy-button">Copy invite ↗</button></div>
           <div class="room-section-heading"><span>People <span id="member-count" class="count">0</span></span><span class="tiny-label">IN THIS ROOM</span></div>
@@ -105,7 +107,7 @@
         <section class="other-providers" aria-labelledby="other-providers-title">
           <p class="section-label">OTHER PROVIDERS</p>
           <h3 id="other-providers-title">Open another provider</h3>
-          <p class="other-providers-copy">This link leaves ZEUS. CineSrc remains the synchronized party player; the room, chat, and playback controls do not sync video on another site.</p>
+          <p class="other-providers-copy">This link leaves ZEUS. The server you chose is the synchronized party player; the room, chat, and playback controls do not sync video on another site.</p>
           <div class="other-provider-links">
             <a class="other-provider-link" id="party-vidy-link" href="https://www.vidy.st/" target="_blank" rel="noopener noreferrer">
               <span class="other-provider-name">Open on Vidy <span aria-hidden="true">↗</span></span>
