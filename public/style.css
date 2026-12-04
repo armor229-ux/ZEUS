@@ -8936,32 +8936,51 @@ html:has(.home-hero) body:not(.banner-visible) .zeus-navpill {
 }
 
 /* ============================================================
-   62. FROSTED SECTIONS AREA — BRIGHT WHITE FOGGY GLASS
-   (2026-12-04; homepage .home-main only)
-   The sections below the hero (Continue Watching, TOP 10
-   Today, Trending Now, and everything below) had no
-   background of their own, so they showed the black page
-   canvas. Fix: a white, transparent, foggy frosted-glass
-   sheet over the whole sections area only.
-   - .home-main is the <main> that holds every section
-     below the hero; the hero is before it, the footer
-     after it, the header is fixed outside it — so none of
-     those are touched by this rule.
-   - White stays TRANSLUCENT (alpha 0.10-0.16), never
-     opaque: the section titles and poster captions are
-     white and must stay exactly as they are, and a solid
-     white sheet would make them invisible. The dark
-     gradient behind still shows through faintly, foggy,
-     while the white veil brightens the area.
-   - backdrop-filter blur(20px) frosts the fixed ambient
-     gradient behind the sheet; on browsers without
-     backdrop-filter the translucent white still shows.
+   62. SECTIONS AREA — TRANSPARENT FROSTED GLASS, FADED TOP
+   (2026-12-04; homepage .home-main only; REVISED same day)
+   §62 as first shipped put a white sheet directly on
+   .home-main starting at alpha 0.16 at its top edge, plus a
+   1px solid top border. Against the hero bottom (which fades
+   to solid #000) that read as a solid light-gray sheet with
+   a hard horizontal line at its top — exactly what the user
+   showed in his screenshot. This revision removes both:
+   - .home-main itself: background transparent, NO border,
+     NO backdrop-filter on the element — no sheet, no edge.
+   - The frost lives only on .home-main::before (absolute,
+     inset 0, z-index -1, behind the content): a very light
+     white gradient that starts fully transparent (alpha 0)
+     at the top and only reaches 0.03 by 160px / 0.07 at 45%,
+     with blur(14px) frost, and a mask-image fade
+     (transparent -> black over the first 180px) so the frost
+     itself fades in gradually and blends into the hero's
+     black fade — no visible line, no border, not gray, not
+     solid. The mask is on the ::before layer only, so titles
+     and posters are NOT faded, only the background is.
+   - .home-main gets position:relative + z-index:0 so the
+     ::before stays behind its content but above the canvas.
+   White titles/captions stay exactly as they are: the frost
+   is far lighter than before (max alpha 0.07 vs 0.16), so
+   white text stays legible on the dark showing through.
    No hero/header/footer change, no poster/title/layout
    change, no JS change, nothing deleted.
    ============================================================ */
 .home-main {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.10) 45%, rgba(255, 255, 255, 0.13) 100%);
-  -webkit-backdrop-filter: blur(20px) saturate(1.25);
-  backdrop-filter: blur(20px) saturate(1.25);
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  position: relative;
+  z-index: 0;
+  background: transparent;
+  border-top: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.home-main::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.03) 160px, rgba(255, 255, 255, 0.07) 45%, rgba(255, 255, 255, 0.05) 100%);
+  -webkit-backdrop-filter: blur(14px) saturate(1.15);
+  backdrop-filter: blur(14px) saturate(1.15);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 180px);
+  mask-image: linear-gradient(180deg, transparent 0, #000 180px);
 }
