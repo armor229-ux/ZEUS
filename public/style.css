@@ -8954,3 +8954,35 @@ html {
 .zeus-topbar {
   top: calc(var(--banner-height, 0px) + 68px);
 }
+
+/* ============================================================
+   56. HEADER FIXED TOP 88PX, BANNER-INDEPENDENT (2026-12-04)
+   ------------------------------------------------------------
+   ONLY change in this commit. Root cause (user: closing the
+   disclaimer banner makes the header look cut off): the header
+   top was banner-dependent (safe-top + 68px), so banner OPEN
+   put it at 52+68 = 120px but banner CLOSED jumped it up to
+   0+68 = 68px, into the cut-off zone. Now the whole header
+   line (ZEUS logo, nav pill, Settings, header actions) is
+   pinned to a FIXED top of 88px, independent of the banner,
+   one row, every viewport width (no media query). Banner
+   open: header at 88px sits 36px below the 52px banner.
+   Banner closed: header stays at 88px, no jump. Fully
+   visible in both states. No dark background behind the
+   logo/header, no hero size/picture change, no Continue
+   Watching change, no wash, no Santa, no playback/watch/
+   party/Adsterra/background/other-page change. Nothing
+   deleted. Bundle cache-bust: zeus-core.min.css v=9 -> v=10.
+   ============================================================ */
+.zeus-logo-btn,
+.zeus-settings-btn,
+.zeus-header-actions,
+.zeus-navpill {
+  top: 88px !important;
+  translate: 0 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+.zeus-topbar {
+  top: 88px;
+}
