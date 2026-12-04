@@ -8908,3 +8908,29 @@ html:has(.home-hero) body:not(.banner-visible) .zeus-navpill {
   top: 32px !important;
   transition: top 0.3s ease;
 }
+
+/* ============================================================
+   61. POSTER TITLES VISIBLE — POPULAR / TOP RATED / LATEST TV
+   (2026-12-04; homepage only, these three rows only)
+   Root cause: createMovieCard() renders the caption (title,
+   year, rating) in every card, but the base CSS keeps
+   .card-caption-title/.card-caption-meta at opacity: 0 until
+   hover/focus (or touch devices). The film-shelf rows already
+   override that with opacity: 1; transform: none — so their
+   titles are always visible. Popular Movies (#popular-row),
+   Top Rated (#top-rated-row) and Latest TV Shows
+   (#latest-tv-row) are plain rows with no such override, so
+   on desktop their titles never showed, leaving an empty
+   black gap below each poster. Fix: the exact same
+   film-shelf override, scoped by row id to ONLY these three
+   rows. No colour/size/layout/hover change; no JS change.
+   ============================================================ */
+#popular-row .card-caption-title,
+#popular-row .card-caption-meta,
+#top-rated-row .card-caption-title,
+#top-rated-row .card-caption-meta,
+#latest-tv-row .card-caption-title,
+#latest-tv-row .card-caption-meta {
+  opacity: 1;
+  transform: none;
+}
