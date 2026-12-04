@@ -8835,23 +8835,28 @@ html {
 }
 
 /* ============================================================
-   59. GLOBAL HEADER FIX — ONE ROW, FLUSH WITH BANNER, SMOOTH SLIDE, ALL PAGES
+   59. GLOBAL HEADER FIX — ONE ROW, BANNER HEIGHT + 12PX, SMOOTH SLIDE, ALL PAGES
       (2026-12-04; pulled up 2026-12-04: fixed 76px -> banner-aware;
-       flush 2026-12-04: +12px gap -> +0px, transition added)
+       flush 2026-12-04: +12px -> +0px (BROKE IT: banner-open header
+       invisible, banner-closed header half-cut at 0px);
+       restored 2026-12-04: +0px -> +12px, transition kept)
    ------------------------------------------------------------
    Single source of truth for the header position, on EVERY
    page (homepage, movie/tv/genre pages, search, watch,
    browse, login, settings, anime, collections, watchlist).
    ZEUS logo, nav pill, Settings, header actions: all at a
-   BANNER-AWARE top: calc(var(--zeus-safe-top, 0px) + 0px),
+   BANNER-AWARE top: calc(var(--zeus-safe-top, 0px) + 12px),
    one row, every viewport width (no media query).
    --zeus-safe-top = banner height (52px when the disclaimer
-   banner shows, 0px when dismissed), so: banner open -> 52px
-   (header TOUCHES the banner — disclaimer and nav bar
-   together in one place, NO gap); banner closed -> 0px
-   (header at the very top edge, fully visible).
+   banner shows, 0px when dismissed), so: banner open -> 64px
+   (header directly below the banner, fully visible);
+   banner closed -> 12px (header fully visible at the top
+   edge, NOT half-cut — 0px put its top half off-screen).
    transition: top 0.3s ease makes the header SLIDE up/down
    smoothly when the banner opens/closes, instead of jumping.
+   This is the v=4 geometry a real browser verified as fully
+   visible (logo y82-115, pill y78-125); the +0px flush
+   geometry was browser-proven broken in both states.
    This also neutralises the old <=900px and 901-1100px
    second-row pill rules (60px) in zeus-theme.css, which
    split the header into two rows on the user's laptop.
@@ -8859,19 +8864,19 @@ html {
    (75vh stays), no Continue Watching change (stays first),
    no seasonal effects, no playback/Adsterra/background/
    other-page change. Nothing deleted.
-   Bundle cache-bust: zeus-core.min.css v=4 -> v=5 (header flush + smooth slide).
+   Bundle cache-bust: zeus-core.min.css v=5 -> v=6 (header +12px restored).
    ============================================================ */
 .zeus-logo-btn,
 .zeus-settings-btn,
 .zeus-header-actions,
 .zeus-navpill {
-  top: calc(var(--zeus-safe-top, 0px) + 0px) !important;
+  top: calc(var(--zeus-safe-top, 0px) + 12px) !important;
   transition: top 0.3s ease;
   translate: 0 !important;
   opacity: 1 !important;
   visibility: visible !important;
 }
 .zeus-topbar {
-  top: calc(var(--zeus-safe-top, 0px) + 0px);
+  top: calc(var(--zeus-safe-top, 0px) + 12px);
   transition: top 0.3s ease;
 }
