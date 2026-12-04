@@ -248,10 +248,12 @@ html .wp-stage-tools button:hover { background-color: rgba(var(--zeus-glass-rgb)
   }
 }
 
-/* The restored Genres link needs a little more room. At tablet widths,
-   put the pill below the logo/actions rather than clipping its links. */
+/* Header fix 2026-12-04 (§59): the nav pill stays in ONE row with the
+   logo/actions at a fixed 76px at every width. The old second-row
+   60px rule below was neutralised — it split the header into two
+   rows on laptops at 125-150% zoom. */
 @media (max-width: 900px) {
-  .zeus-navpill { top: calc(var(--zeus-safe-top, 0px) + 60px) !important; left: 50% !important; width: max-content; max-width: calc(100vw - 20px) !important; }
+  .zeus-navpill { top: 76px !important; left: 50% !important; width: max-content; max-width: calc(100vw - 20px) !important; }
   .zeus-navpill .zeus-nav-item { min-height: 40px; padding-inline: 11px; }
   /* Give page headings and the player clearance below the second row,
      preserving any larger existing page-specific top padding. */
@@ -622,7 +624,7 @@ html:not([data-glass="solid"]) body:not([data-scroll-fast="1"]) .zeus-topbar .ze
   .zeus-navpill [data-nav-icon] { gap: 0; }
 }
 @media (min-width: 901px) and (max-width: 1100px) {
-  .zeus-navpill { top: calc(var(--zeus-safe-top, 0px) + 60px) !important; left: 50% !important; width: max-content; max-width: calc(100vw - 20px) !important; }
+  .zeus-navpill { top: 76px !important; left: 50% !important; width: max-content; max-width: calc(100vw - 20px) !important; }
   .zeus-navpill .zeus-nav-item { padding-inline: 11px; }
   .browse-page { padding-top: max(calc(var(--nav-height) + var(--banner-height) + 56px), calc(var(--zeus-safe-top, 0px) + 128px)); }
   .search-page { padding-top: max(calc(var(--nav-height) + var(--banner-height) + 64px), calc(var(--zeus-safe-top, 0px) + 128px)); }
@@ -756,4 +758,25 @@ html[data-reduce-motion="1"] #zeus-seasonal-canvas { display: none !important; }
     height: 75vh;
     min-height: 560px;
   }
+}
+
+/* ============================================================
+   GLOBAL HEADER FIX — ONE ROW, FIXED 76PX, ALL PAGES
+   Same SS59 as style.css, here with html specificity and
+   last in the bundle so it wins over every older header
+   rule, at every width. All header pieces at a fixed
+   76px top, independent of the disclaimer banner, one row.
+   No other change.
+   ============================================================ */
+html .zeus-logo-btn,
+html .zeus-settings-btn,
+html .zeus-header-actions,
+html .zeus-navpill {
+  top: 76px !important;
+  translate: 0 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+html .zeus-topbar {
+  top: 76px;
 }

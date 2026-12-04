@@ -8833,3 +8833,37 @@ html {
     min-height: 560px;
   }
 }
+
+/* ============================================================
+   59. GLOBAL HEADER FIX — ONE ROW, FIXED 76PX, ALL PAGES
+      (2026-12-04, approved root-cause fix)
+   ------------------------------------------------------------
+   Single source of truth for the header position, on EVERY
+   page (homepage, movie/tv/genre pages, search, watch,
+   browse, login, settings, anime, collections, watchlist).
+   ZEUS logo, nav pill, Settings, header actions: all at a
+   FIXED top: 76px, one row, every viewport width (no media
+   query). Fixed — NOT banner-dependent — so the header does
+   NOT jump when the disclaimer banner is closed (banner
+   0-52px, header at 76px, no overlap, banner open or closed).
+   This also neutralises the old <=900px and 901-1100px
+   second-row pill rules (60px) in zeus-theme.css, which
+   split the header into two rows on the user's laptop.
+   No dark background behind the header. No hero change
+   (75vh stays), no Continue Watching change (stays first),
+   no seasonal effects, no playback/Adsterra/background/
+   other-page change. Nothing deleted.
+   Bundle cache-bust: zeus-core.min.css v=2 -> v=3.
+   ============================================================ */
+.zeus-logo-btn,
+.zeus-settings-btn,
+.zeus-header-actions,
+.zeus-navpill {
+  top: 76px !important;
+  translate: 0 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+.zeus-topbar {
+  top: 76px;
+}
