@@ -8835,17 +8835,20 @@ html {
 }
 
 /* ============================================================
-   59. GLOBAL HEADER FIX — ONE ROW, FIXED 76PX, ALL PAGES
-      (2026-12-04, approved root-cause fix)
+   59. GLOBAL HEADER FIX — ONE ROW, BANNER-AWARE TOP, ALL PAGES
+      (2026-12-04; pulled up 2026-12-04: fixed 76px -> banner-aware)
    ------------------------------------------------------------
    Single source of truth for the header position, on EVERY
    page (homepage, movie/tv/genre pages, search, watch,
    browse, login, settings, anime, collections, watchlist).
    ZEUS logo, nav pill, Settings, header actions: all at a
-   FIXED top: 76px, one row, every viewport width (no media
-   query). Fixed — NOT banner-dependent — so the header does
-   NOT jump when the disclaimer banner is closed (banner
-   0-52px, header at 76px, no overlap, banner open or closed).
+   BANNER-AWARE top: calc(var(--zeus-safe-top, 0px) + 12px),
+   one row, every viewport width (no media query).
+   --zeus-safe-top = banner height (52px when the disclaimer
+   banner shows, 0px when dismissed), so: banner open -> 64px
+   (sits immediately below the 52px banner, 12px gap); banner
+   closed -> 12px from the top edge. No big empty gap, no
+   cut-off, no jump beyond the banner itself.
    This also neutralises the old <=900px and 901-1100px
    second-row pill rules (60px) in zeus-theme.css, which
    split the header into two rows on the user's laptop.
@@ -8853,17 +8856,17 @@ html {
    (75vh stays), no Continue Watching change (stays first),
    no seasonal effects, no playback/Adsterra/background/
    other-page change. Nothing deleted.
-   Bundle cache-bust: zeus-core.min.css v=2 -> v=3.
+   Bundle cache-bust: zeus-core.min.css v=3 -> v=4 (header pulled up).
    ============================================================ */
 .zeus-logo-btn,
 .zeus-settings-btn,
 .zeus-header-actions,
 .zeus-navpill {
-  top: 76px !important;
+  top: calc(var(--zeus-safe-top, 0px) + 12px) !important;
   translate: 0 !important;
   opacity: 1 !important;
   visibility: visible !important;
 }
 .zeus-topbar {
-  top: 76px;
+  top: calc(var(--zeus-safe-top, 0px) + 12px);
 }
