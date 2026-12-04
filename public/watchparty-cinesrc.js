@@ -142,7 +142,7 @@
     const episode = type === 'tv' ? Number(ui.episode.value) : 1;
     const provider = ui.provider && playerApi.hasProvider(ui.provider.value) ? ui.provider.value : playerApi.DEFAULT_PROVIDER;
     const room = { provider, media_type: type, tmdb_id: id, season, episode };
-    if (!title) throw new Error('Enter a title for the party.');
+    if (!title) throw new Error('Open Watch Party from a movie or TV title to start a party.');
     if (!playerApi.validRoom(room)) throw new Error('Enter a valid TMDB ID and, for TV, season and episode.');
     if (!ui.rights.checked) throw new Error('Confirm that you are authorized to watch and share this title.');
     return { p_name: '', p_provider: provider, p_media_type: type, p_tmdb_id: id,

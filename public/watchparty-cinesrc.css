@@ -2,7 +2,7 @@
 :root {
   color-scheme: dark;
   --bg: #08080b;
-  --surface: rgba(25, 25, 29, .76);
+  --surface: rgba(255, 255, 255, .05);
   --surface-raised: rgba(255, 255, 255, .065);
   --inset: rgba(10, 10, 13, .62);
   --line: rgba(255, 255, 255, .14);
@@ -131,7 +131,6 @@ h1, h2, h3, p { margin: 0; }
   background: var(--surface);
   -webkit-backdrop-filter: blur(20px) saturate(1.2);
   backdrop-filter: blur(20px) saturate(1.2);
-  box-shadow: inset 0 1px rgba(255, 255, 255, .04), 0 16px 40px rgba(0, 0, 0, .2);
 }
 .panel-top { display: flex; justify-content: space-between; gap: 10px; }
 .panel h2 { margin-top: 4px; font-size: 19px; font-weight: 650; letter-spacing: -.025em; line-height: 1.25; }
@@ -303,3 +302,14 @@ h1, h2, h3, p { margin: 0; }
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
+
+/* § minimal — clean transparent Watch Party (2026-12-04). */
+.is-hidden-field { display: none !important; }
+.topbar { background: rgba(12, 12, 15, .45); border-bottom-color: var(--line-soft); }
+.stage-heading { justify-content: flex-end; margin-bottom: 10px; }
+.panel { padding: 16px; border-color: var(--line-soft); }
+.tabs { margin: 0 0 14px; }
+.panel-footnote { margin-top: 12px; padding-top: 10px; }
+.screen-bottom { background: rgba(255, 255, 255, .04); }
+.messages { background: rgba(255, 255, 255, .03); }
+.check-row { margin-bottom: 12px; }
