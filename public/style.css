@@ -8893,11 +8893,11 @@ html {
    check showed the dismissed-banner homepage header half-cut
    across its full width. Fix: in the dismissed state
    (body lacks .banner-visible) the homepage header sits at a
-   FIXED 18px — a little up from the earlier 32px, closer to
-   the top edge of the browser as the user asked, but still
-   fully visible: 0px half-cut the header and 12px was
-   browser-verified fully visible, so 18px keeps 6px more
-   clearance than the proven-safe 12px and cannot be clipped. Banner open keeps
+   FIXED 12px — matched to the movie page exactly (movie
+   page header is §59: banner height + 12px, so 12px with the
+   banner dismissed; 12px was browser-verified fully visible,
+   0px half-cut the header, so 12px is the proven-safe floor
+   and cannot be clipped). Banner open keeps
    the proven +12px geometry (64px, directly below the
    banner). Scoped with html:has(.home-hero): movie/TV/genre/
    search/watch pages are untouched. transition kept so the
@@ -8907,7 +8907,7 @@ html:has(.home-hero) body:not(.banner-visible) .zeus-logo-btn,
 html:has(.home-hero) body:not(.banner-visible) .zeus-settings-btn,
 html:has(.home-hero) body:not(.banner-visible) .zeus-header-actions,
 html:has(.home-hero) body:not(.banner-visible) .zeus-navpill {
-  top: 18px !important;
+  top: 12px !important;
   transition: top 0.3s ease;
 }
 
