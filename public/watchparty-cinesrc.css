@@ -89,7 +89,7 @@ h1, h2, h3, p { margin: 0; }
 
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(310px, 350px); gap: 20px; align-items: start; }
 .stage-column, .panel { min-width: 0; }
-.stage-heading { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin: 0 0 10px; }
+/* .stage-heading row removed 2026-12-04: it pushed the screen below the panel top. */
 .stage-heading h2 { margin-top: 3px; font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
 .chip { flex: none; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255, 255, 255, .035); color: #dcdce2; font-size: 10px; font-weight: 700; letter-spacing: .09em; white-space: nowrap; }
 .chip .dot { width: 5px; height: 5px; margin-right: 5px; background: var(--accent); }
@@ -306,7 +306,7 @@ h1, h2, h3, p { margin: 0; }
 /* § minimal — clean transparent Watch Party (2026-12-04). */
 .is-hidden-field { display: none !important; }
 .topbar { background: rgba(12, 12, 15, .45); border-bottom-color: var(--line-soft); }
-.stage-heading { justify-content: flex-end; margin-bottom: 10px; }
+
 .panel { padding: 16px; border-color: var(--line-soft); }
 .tabs { margin: 0 0 14px; }
 .panel-footnote { margin-top: 12px; padding-top: 10px; }
@@ -322,3 +322,9 @@ h1, h2, h3, p { margin: 0; }
 .message-avatar--host { box-shadow: 0 0 0 2px #d1b374; }
 .message-body { min-width: 0; flex: 1; }
 .message-body strong { margin-right: 6px; }
+
+/* § alignment — server chip on the player, not above it (2026-12-04).
+   The chip row used to push the screen down while the panel started
+   directly, so the two columns did not share a top line. Now the screen
+   and the panel both start at the same top line. */
+.chip--on-screen { position: absolute; top: 10px; right: 10px; z-index: 3; pointer-events: none; background: rgba(12, 12, 15, .72); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
