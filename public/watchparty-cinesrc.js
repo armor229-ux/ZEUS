@@ -277,6 +277,31 @@
     state.playerTimer = setInterval(checkPlayer, PLAYER_POLL_MS);
   }
 
+
+  // § fun avatars — deterministic per display name, no external service.
+  const PARTY_AVATAR_EMOJIS = ['\u{1F98A}', '\u{1F43C}', '\u{1F981}', '\u{1F438}', '\u{1F984}', '\u{1F419}', '\u{1F989}', '\u{1F42F}', '\u{1F433}', '\u{1F996}', '\u{1F355}', '\u{1F680}'];
+  const PARTY_AVATAR_COLOURS = ['rgba(255, 159, 67, .55)', 'rgba(72, 201, 176, .55)', 'rgba(88, 166, 255, .55)', 'rgba(255, 107, 159, .55)', 'rgba(255, 209, 102, .55)', 'rgba(155, 89, 182, .55)', 'rgba(46, 204, 113, .55)', 'rgba(231, 76, 60, .55)'];
+  function partyAvatarFor(name) {
+    const key = String(name || 'Guest').trim().toLowerCase() || 'guest';
+    let hash = 0;
+    for (let i = 0; i < key.length; i++) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+    return { emoji: PARTY_AVATAR_EMOJIS[hash % PARTY_AVATAR_EMOJIS.length], colour: PARTY_AVATAR_COLOURS[hash % PARTY_AVATAR_COLOURS.length] };
+  }
+  function partyAvatarSpan(name, className) {
+    const avatar = document.createElement('span');
+    avatar.className = className;
+    const pick = partyAvatarFor(name);
+    avatar.textContent = pick.emoji;
+    avatar.style.background = pick.colour;
+    avatar.setAttribute('aria-hidden', 'true');
+    return avatar;
+  }
+  function partyIsHostName(name) {
+    if (!state.snapshot || !Array.isArray(state.snapshot.members)) return false;
+    const key = String(name || '').trim().toLowerCase();
+    return state.snapshot.members.some(member => member.host && String(member.name || '').trim().toLowerCase() === key);
+  }
+
   function renderMembers(members) {
     ui.members.replaceChildren();
     const list = Array.isArray(members) ? members : [];
@@ -284,8 +309,8 @@
     list.forEach(member => {
       const item = document.createElement('li');
       item.className = 'member' + (member.online ? '' : ' offline');
-      const avatar = document.createElement('span'); avatar.className = 'member-avatar';
-      avatar.textContent = String(member.name || '?').trim().slice(0, 1).toUpperCase() || '?';
+      const avatar = partyAvatarSpan(member.name, 'member-avatar' + (member.host ? ' member-avatar--host' : ''));
+      avatar.title = member.host ? 'Host' : '';
       const name = document.createElement('span'); name.className = 'member-name';
       name.textContent = String(member.name || 'Guest') + (state.snapshot && member.id === state.snapshot.you ? ' (you)' : '');
       item.append(avatar, name);
@@ -312,9 +337,13 @@
     }
     list.forEach(entry => {
       const item = document.createElement('div'); item.className = 'message';
-      const name = document.createElement('strong'); name.textContent = String(entry.name || 'Guest');
+      const isHost = partyIsHostName(entry.name);
+      const avatar = partyAvatarSpan(entry.name, 'message-avatar' + (isHost ? ' message-avatar--host' : ''));
+      if (isHost) avatar.title = 'Host';
+      const wrap = document.createElement('div'); wrap.className = 'message-body';
+      const name = document.createElement('strong'); name.textContent = String(entry.name || 'Guest') + (isHost ? ' \u{1F451}' : '');
       const body = document.createElement('span'); body.textContent = String(entry.body || '');
-      item.append(name, body); ui.messages.appendChild(item);
+      wrap.append(name, body); item.append(avatar, wrap); ui.messages.appendChild(item);
     });
     if (nearBottom) ui.messages.scrollTop = ui.messages.scrollHeight;
   }
