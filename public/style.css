@@ -8880,3 +8880,31 @@ html {
   top: calc(var(--zeus-safe-top, 0px) + 12px);
   transition: top 0.3s ease;
 }
+
+/* ============================================================
+   60. HOMEPAGE HEADER — CLEAR SPACE ABOVE IT WHEN THE BANNER
+   IS DISMISSED (2026-12-04; homepage only)
+   Root cause: homepage and movie page share identical header
+   markup and identical +12px top rules, but the movie page's
+   content starts 150px down over a solid dark background, so
+   its header is never contested — while the homepage hero
+   starts at y=0 and the header's only clearance is 12px via
+   the --zeus-safe-top measurement chain, and the browser
+   check showed the dismissed-banner homepage header half-cut
+   across its full width. Fix: in the dismissed state
+   (body lacks .banner-visible) the homepage header sits at a
+   FIXED 32px — clear space above it, exactly like the movie
+   page — independent of the safe-top chain, so its top half
+   cannot be clipped by the viewport edge. Banner open keeps
+   the proven +12px geometry (64px, directly below the
+   banner). Scoped with html:has(.home-hero): movie/TV/genre/
+   search/watch pages are untouched. transition kept so the
+   header still slides smoothly when the banner opens/closes.
+   ============================================================ */
+html:has(.home-hero) body:not(.banner-visible) .zeus-logo-btn,
+html:has(.home-hero) body:not(.banner-visible) .zeus-settings-btn,
+html:has(.home-hero) body:not(.banner-visible) .zeus-header-actions,
+html:has(.home-hero) body:not(.banner-visible) .zeus-navpill {
+  top: 32px !important;
+  transition: top 0.3s ease;
+}

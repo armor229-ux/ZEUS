@@ -786,3 +786,20 @@ html .zeus-topbar {
   top: calc(var(--zeus-safe-top, 0px) + 12px);
   transition: top 0.3s ease;
 }
+
+/* ============================================================
+   60. HOMEPAGE HEADER — CLEAR SPACE ABOVE IT WHEN THE BANNER
+   IS DISMISSED (2026-12-04; homepage only)
+   Same §60 as style.css, here last in the bundle so it wins
+   over every older header rule. Homepage header at a FIXED
+   32px when the banner is dismissed (clear space above it,
+   like the movie page); banner open keeps +12px (64px).
+   Scoped with html:has(.home-hero): other pages untouched.
+   ============================================================ */
+html:has(.home-hero) body:not(.banner-visible) .zeus-logo-btn,
+html:has(.home-hero) body:not(.banner-visible) .zeus-settings-btn,
+html:has(.home-hero) body:not(.banner-visible) .zeus-header-actions,
+html:has(.home-hero) body:not(.banner-visible) .zeus-navpill {
+  top: 32px !important;
+  transition: top 0.3s ease;
+}
