@@ -8811,3 +8811,25 @@ html {
 @media (max-width: 480px) {
   .external-provider-links { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ============================================================
+   58. HERO SIZE 75VH — NETFLIX-STYLE (2026-12-04)
+   ------------------------------------------------------------
+   ONLY change in this commit: the homepage hero section
+   height, desktop only. Base was 85vh / min-height 600px,
+   which filled the whole screen on a 1366x768 laptop.
+   Now 75vh / min-height 560px: big and cinematic, but
+   TOP 10 Today clearly peeks in below the hero, like a
+   real movie website (Netflix). Scoped to .home-hero
+   (homepage only). Title, buttons, description, hero
+   pictures, layout and hero-content padding are unchanged.
+   No seasonal effects, no header change, no Continue
+   Watching change, no playback/Adsterra/other-page change.
+   Nothing deleted. Bundle: zeus-core.min.css v=1 -> v=2.
+   ============================================================ */
+@media (min-width: 769px) {
+  .home-hero {
+    height: 75vh;
+    min-height: 560px;
+  }
+}

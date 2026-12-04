@@ -743,3 +743,17 @@ html[data-reduce-motion="1"] #zeus-seasonal-canvas { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   #zeus-seasonal-canvas { display: none !important; }
 }
+
+/* ============================================================
+   HERO SIZE 75VH — NETFLIX-STYLE (2026-12-04)
+   Same SS58 as style.css, here with html specificity and
+   last in the bundle so it wins over the base 85vh rule.
+   Desktop only (min-width: 769px), homepage only
+   (.home-hero). No other change.
+   ============================================================ */
+@media (min-width: 769px) {
+  html .home-hero {
+    height: 75vh;
+    min-height: 560px;
+  }
+}
