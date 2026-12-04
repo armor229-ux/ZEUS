@@ -829,3 +829,34 @@ html:has(.home-hero) body:not(.banner-visible) .zeus-navpill {
   opacity: 1;
   transform: none;
 }
+
+/* ============================================================
+   62. FROSTED SECTIONS AREA — BRIGHT WHITE FOGGY GLASS
+   (2026-12-04; homepage .home-main only)
+   The sections below the hero (Continue Watching, TOP 10
+   Today, Trending Now, and everything below) had no
+   background of their own, so they showed the black page
+   canvas. Fix: a white, transparent, foggy frosted-glass
+   sheet over the whole sections area only.
+   - .home-main is the <main> that holds every section
+     below the hero; the hero is before it, the footer
+     after it, the header is fixed outside it — so none of
+     those are touched by this rule.
+   - White stays TRANSLUCENT (alpha 0.10-0.16), never
+     opaque: the section titles and poster captions are
+     white and must stay exactly as they are, and a solid
+     white sheet would make them invisible. The dark
+     gradient behind still shows through faintly, foggy,
+     while the white veil brightens the area.
+   - backdrop-filter blur(20px) frosts the fixed ambient
+     gradient behind the sheet; on browsers without
+     backdrop-filter the translucent white still shows.
+   No hero/header/footer change, no poster/title/layout
+   change, no JS change, nothing deleted.
+   ============================================================ */
+.home-main {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.10) 45%, rgba(255, 255, 255, 0.13) 100%);
+  -webkit-backdrop-filter: blur(20px) saturate(1.25);
+  backdrop-filter: blur(20px) saturate(1.25);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
