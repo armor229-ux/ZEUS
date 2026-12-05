@@ -10,7 +10,7 @@ CineSrc is the default.
 | --- | --- | --- | --- |
 | CineSrc (default) | `https://cinesrc.st/embed/movie/{id}`, `/embed/tv/{id}` (`s`/`e` params) | `cinesrc:command` play/pause/seek/getCurrentTime/getPaused | https://cinesrc.st/docs |
 | VidSrc | `https://vidsrc.sh/embed/movie/{id}`, `/embed/tv/{id}/{s}/{e}` (`startAt` param) | `{ player: true, action }` — play/pause, `seekN` (absolute seconds); no status getter, state arrives via `PLAYER_EVENT` | https://vsembed.ru/vidsrc/docs/ |
-| VidSpark | `https://vidspark.to/movie/{id}`, `/tv/{id}/{s}/{e}` (`t` param) | `{ action }` — play/pause/seek (with `time`)/getStatus; events tagged `source: 'vidspark-player'` | https://vidspark.to/ |
+| BingeAPI | `https://bingeapi.st/embed/movie/{id}`, `/embed/tv/{id}/{s}/{e}` (`autoplay=0&resume=0&autonext=0&next=0&episodes=0&servers=80,94,87,84,88&color=00d4ff`) | `{ source: 'bingeapi_player_command', command, value }` — play/pause/seek (value = seconds); no status getter, state arrives via `time` events; events tagged `source: 'bingeapi_player'` | https://bingeapi.com/docs/ |
 
 Implementation: `public/watchparty-providers.js` (`ZeusPartyProviders`)
 holds one adapter per server with the same interface (validRoom, buildUrl,
@@ -21,14 +21,14 @@ party page does not load them.
 
 ## VidSrc needs a database update before it works live
 
-The party service lists allowed providers explicitly. VidSpark was already
-allowed; VidSrc was not. Until the migration
+The party service lists allowed providers explicitly. BingeAPI was already
+allowed (it was in the provider check from the start); VidSrc was not. Until the migration
 `supabase/migrations/20261204120000_watch_party_vidsrc.sql` is applied to the
 live Supabase project (SQL editor or Supabase CLI — shipping the file in the
 repo does not apply it), creating a VidSrc room fails with "Invalid party
 details" and switching to VidSrc fails with "Invalid player selection". The
-client catches both and tells the host to use CineSrc or VidSpark instead.
-CineSrc and VidSpark rooms work without any database change.
+client catches both and tells the host to use CineSrc or BingeAPI instead.
+CineSrc and BingeAPI rooms work without any database change.
 
 ## Domains can change
 
@@ -40,11 +40,26 @@ postMessage. If VidSrc stops loading, check its docs/announcements for the
 current mirror before changing the origin in `watchparty-providers.js` and
 the `frame-src` list in `party.html`.
 
+## VidSpark is dead — replaced by BingeAPI on 2026-12-05
+
+VidSpark (vidspark.to) shut down on 2026-11-30 together with MoviesAPI
+(same team, same player). Its server now returns an empty reply, so every
+VidSpark embed failed — that was the "not found" failure reported on
+2026-12-05. There is no VidSpark domain to fix: it is closed.
+BingeAPI (`bingeapi.st`) is its documented successor (same TMDB ids, 12
+servers with automatic failover) and replaced VidSpark in the party page
+on 2026-12-05: adapter in `watchparty-providers.js`, server picker and
+`frame-src` in `party.html`, labels in `watchparty-cinesrc.js`, tests in
+`tests/watchparty-providers.test.mjs`. No Supabase migration was needed —
+`bingeapi` was already in the provider check. Old VidSpark rooms saved
+in the database can no longer load (the adapter rejects the provider);
+their hosts should create a new party on CineSrc, VidSrc or BingeAPI.
+
 ## Not verified in a real browser
 
-Embed pages for all three servers returned 200 on 2026-12-04 and their
-control APIs are documented, but no stream was actually played and no
-two-browser sync test was run from this sandbox. Before relying on a new
-server, test it in two real browsers: create a party on that server, join
-from a second profile, and confirm the guest follows host play, pause and
-seek. See `docs/cinesrc-watch-party.md` for the manual test steps.
+Embed pages for CineSrc, VidSrc and BingeAPI returned 200 on 2026-12-05
+and their control APIs are documented, but no stream was actually played
+and no two-browser sync test was run from this sandbox. Before relying on
+a new server, test it in two real browsers: create a party on that server,
+join from a second profile, and confirm the guest follows host play, pause
+and seek. See `docs/cinesrc-watch-party.md` for the manual test steps.

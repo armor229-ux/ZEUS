@@ -6,14 +6,14 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#10100e">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gqjgmniwvqcpsurzmbet.supabase.co wss://gqjgmniwvqcpsurzmbet.supabase.co; frame-src 'self' https://cinesrc.st https://vidsrc.sh https://vidspark.to; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gqjgmniwvqcpsurzmbet.supabase.co wss://gqjgmniwvqcpsurzmbet.supabase.co; frame-src 'self' https://cinesrc.st https://vidsrc.sh https://bingeapi.st; object-src 'none'; base-uri 'none'; form-action 'self'">
   <title>Watch Party · ZEUS</title>
   <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
   <link rel="stylesheet" href="watchparty-cinesrc.css?v=8">
   <script defer src="external-provider-links.js?v=2"></script>
   <script defer src="vendor/supabase-2.119.2.js"></script>
-  <script defer src="watchparty-providers.js?v=1"></script>
-  <script defer src="watchparty-cinesrc.js?v=5"></script>
+  <script defer src="watchparty-providers.js?v=2"></script>
+  <script defer src="watchparty-cinesrc.js?v=6"></script>
   <link rel="stylesheet" href="settings.css?v=1.1">
   <link rel="stylesheet" href="zeus-party-dialog.css?v=1">
   <link rel="stylesheet" href="zeus-theme.css?v=10">
@@ -63,7 +63,7 @@
           <form id="create-form" role="tabpanel" aria-labelledby="create-tab" novalidate>
             <div class="field is-hidden-field"><label for="video-name">TITLE</label><input id="video-name" type="text" maxlength="200" placeholder="Movie or show title"></div>
             <div class="field is-hidden-field"><label for="media-type">MEDIA TYPE</label><select id="media-type"><option value="movie">Movie</option><option value="tv">TV show</option></select></div>
-            <div class="field"><label for="party-provider">SERVER <span>SYNCED FOR EVERYONE</span></label><select id="party-provider"><option value="cinesrc" selected>CineSrc — default</option><option value="vidsrc">VidSrc</option><option value="vidspark">VidSpark</option></select><p class="field-hint">All three sync for the room. CineSrc is the default.</p></div>
+            <div class="field"><label for="party-provider">SERVER <span>SYNCED FOR EVERYONE</span></label><select id="party-provider"><option value="cinesrc" selected>CineSrc — default</option><option value="vidsrc">VidSrc</option><option value="bingeapi">BingeAPI</option></select><p class="field-hint">All three sync for the room. CineSrc is the default.</p></div>
             <div class="field is-hidden-field"><label for="tmdb-id">TMDB ID</label><input id="tmdb-id" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="off" placeholder="For example, 12345"><p class="field-hint">When you open Watch Party from a ZEUS title, these details are filled in for you.</p></div>
             <div id="episode-fields" class="episode-fields is-hidden-field" hidden>
               <div class="field"><label for="season">SEASON</label><input id="season" type="number" min="1" max="999" value="1"></div>
@@ -81,7 +81,7 @@
 
         <div id="room" hidden>
           <div class="room-heading"><div><h2 id="room-title">Watch party</h2></div><span id="room-role" class="role-chip">GUEST</span></div>
-          <div class="field"><label for="room-provider">SERVER <span>HOST ONLY</span></label><select id="room-provider"><option value="cinesrc">CineSrc — default</option><option value="vidsrc">VidSrc</option><option value="vidspark">VidSpark</option></select></div>
+          <div class="field"><label for="room-provider">SERVER <span>HOST ONLY</span></label><select id="room-provider"><option value="cinesrc">CineSrc — default</option><option value="vidsrc">VidSrc</option><option value="bingeapi">BingeAPI</option></select></div>
           <div class="room-connection"><span class="dot" id="connection-dot"></span><span id="connection-text">Connecting…</span></div>
           <div class="invite-box"><div><span class="tiny-label">PARTY CODE</span><strong id="room-code"></strong></div><button id="copy-invite" type="button" class="copy-button">Copy invite ↗</button></div>
           <div class="room-section-heading"><span>People <span id="member-count" class="count">0</span></span></div>

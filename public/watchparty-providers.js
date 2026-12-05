@@ -7,8 +7,18 @@
      redirects there; vsembed.ru is the docs-canonical domain but returned a
      Cloudflare block to non-browser clients that day, so the verified
      vidsrc.sh origin is used for both the embed and postMessage).
-   VidSpark: https://vidspark.to/ — postMessage { action } play/pause/seek
-     (with `time`)/getStatus; events tagged source 'vidspark-player'.
+   BingeAPI: https://bingeapi.com/docs/ — postMessage
+     { source: 'bingeapi_player_command', command, value } — play/pause/
+     toggle/seek (value = seconds)/volume/mute/unmute; events tagged source
+     'bingeapi_player' (play/pause/ended/time/duration/seek/error/...).
+     No status getter is documented; playback state arrives through the
+     `time` events (at most once a second), like VidSrc.
+     VidSpark (vidspark.to) SHUT DOWN on 2026-11-30 with MoviesAPI — its
+     server now returns an empty reply, so every VidSpark embed fails.
+     BingeAPI is the documented successor for the same team/player family
+     (same TMDB ids, 12 servers with automatic failover) and its embed
+     returned 200 live on 2026-12-05. 'bingeapi' was already in the
+     Supabase provider check, so no database migration is needed.
    The room coordinates state; this module never fetches or relays video.
    No iframe load event is treated as proof that video is playable. */
 (function (root, factory) {
@@ -22,10 +32,10 @@
   const ORIGINS = {
     cinesrc: 'https://cinesrc.st',
     vidsrc: 'https://vidsrc.sh',
-    vidspark: 'https://vidspark.to'
+    bingeapi: 'https://bingeapi.st'
   };
-  const LABELS = { cinesrc: 'CineSrc', vidsrc: 'VidSrc', vidspark: 'VidSpark' };
-  const PROVIDERS = ['cinesrc', 'vidsrc', 'vidspark'];
+  const LABELS = { cinesrc: 'CineSrc', vidsrc: 'VidSrc', bingeapi: 'BingeAPI' };
+  const PROVIDERS = ['cinesrc', 'vidsrc', 'bingeapi'];
   const DEFAULT_PROVIDER = 'cinesrc';
 
   function hasProvider(provider) {
@@ -107,12 +117,23 @@
       url.searchParams.set('startAt', String(position));
       url.searchParams.set('autoplay', '0');
       url.searchParams.set('autonext', '0');
-    } else if (room.provider === 'vidspark') {
+    } else if (room.provider === 'bingeapi') {
       url = new URL(room.media_type === 'tv'
-        ? `/tv/${id}/${Number(room.season)}/${Number(room.episode)}`
-        : `/movie/${id}`, ORIGINS.vidspark);
-      url.searchParams.set('t', String(position)); // overrides saved resume
-      url.searchParams.set('theme', '00d4ff');
+        ? `/embed/tv/${id}/${Number(room.season)}/${Number(room.episode)}`
+        : `/embed/movie/${id}`, ORIGINS.bingeapi);
+      // autoplay=0: wait for a click; resume=0: always start at the
+      // beginning so the room clock, not a saved position, decides;
+      // autonext=0: never advance to the next episode on its own.
+      url.searchParams.set('autoplay', '0');
+      url.searchParams.set('resume', '0');
+      url.searchParams.set('autonext', '0');
+      // Hide the player's own next-episode button and episode browser:
+      // in a party the room, not a guest's clicks, decides the episode.
+      url.searchParams.set('next', '0');
+      url.searchParams.set('episodes', '0');
+      // Try the 4K-capable servers first; the player falls back on its own.
+      url.searchParams.set('servers', '80,94,87,84,88');
+      url.searchParams.set('color', '00d4ff');
     } else {
       throw new Error('Only valid party media can be loaded.');
     }
@@ -126,8 +147,8 @@
         { type: 'cinesrc:command', command: 'getCurrentTime', args: [] },
         { type: 'cinesrc:command', command: 'getPaused', args: [] }
       ];
-      if (provider === 'vidspark') return [{ action: 'getStatus' }];
-      // VidSrc documents no status getter; state arrives via PLAYER_EVENT.
+      // BingeAPI and VidSrc document no status getter; state arrives
+      // via player events (BingeAPI `time`, VidSrc PLAYER_EVENT).
       return [];
     }
     if (!['play', 'pause', 'seek'].includes(action)) return [];
@@ -140,8 +161,12 @@
       // Docs: { player: true, action: 'seek300' } jumps to 5:00.
       return [{ player: true, action: action === 'seek' ? 'seek' + Math.floor(position) : action }];
     }
-    // VidSpark docs: { action: 'seek', time }.
-    return [action === 'seek' ? { action, time: position } : { action }];
+    // BingeAPI docs: { source: 'bingeapi_player_command', command, value }.
+    // Commands sent before the player has loaded are dropped, so the
+    // room only sends them after its first event (see watchparty-cinesrc.js).
+    return [action === 'seek'
+      ? { source: 'bingeapi_player_command', command: action, value: position }
+      : { source: 'bingeapi_player_command', command: action }];
   }
 
   function send(frame, provider, action, time) {
@@ -200,19 +225,27 @@
       else if (status === 'seeked') kind = 'seeked';
       else return null;
       time = finiteTime(data.data.player_progress);
-    } else if (provider === 'vidspark') {
-      // Docs: messages tagged source 'vidspark-player'; `playerstatus` is the
-      // reply to getStatus, with currentTime and paused.
-      if (data.source !== 'vidspark-player') return null;
-      if (data.event === 'playerstatus') {
-        kind = 'status';
-        time = finiteTime(data.currentTime);
-        paused = typeof data.paused === 'boolean' ? data.paused : null;
-      } else {
-        if (!['play', 'pause', 'ended', 'seeked', 'timeupdate'].includes(data.event)) return null;
+    } else if (provider === 'bingeapi') {
+      // Docs: messages tagged source 'bingeapi_player'; `event` names the
+      // event and `info` carries its value (seconds for time/seek, a
+      // message for error, null for play/pause/ended). There is no
+      // `playerstatus` reply: `time` (at most once a second) is the
+      // position feed, and `duration` is the title length, not a
+      // position, so it is ignored rather than published as a time.
+      if (data.source !== 'bingeapi_player') return null;
+      if (data.event === 'error') {
+        kind = 'error';
+        error = String(data.info || 'Player error').slice(0, 200);
+      } else if (data.event === 'seek') {
+        kind = 'seeked';
+        time = finiteTime(data.info);
+      } else if (data.event === 'time') {
+        kind = 'timeupdate';
+        time = finiteTime(data.info);
+      } else if (['play', 'pause', 'ended'].includes(data.event)) {
         kind = data.event;
-        time = finiteTime(data.currentTime);
-      }
+        time = finiteTime(data.info);
+      } else return null;
     } else return null;
     if (kind === 'play') paused = false;
     if (kind === 'pause' || kind === 'ended') paused = true;

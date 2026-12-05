@@ -9,10 +9,10 @@ const movie = (provider) => ({ provider, media_type: 'movie', tmdb_id: '27205', 
 const tv = (provider) => ({ provider, media_type: 'tv', tmdb_id: '1399', season: 1, episode: 1 });
 
 test('all three servers are offered, CineSrc is the default, others are rejected', () => {
-  assert.deepEqual(players.PROVIDERS, ['cinesrc', 'vidsrc', 'vidspark']);
+  assert.deepEqual(players.PROVIDERS, ['cinesrc', 'vidsrc', 'bingeapi']);
   assert.equal(players.DEFAULT_PROVIDER, 'cinesrc');
   for (const provider of players.PROVIDERS) assert.equal(players.validRoom(movie(provider)), true);
-  for (const provider of ['vidora', 'bingeapi', 'native', '', null]) {
+  for (const provider of ['vidora', 'vidspark', 'native', '', null]) {
     assert.equal(players.validRoom(movie(provider)), false);
     assert.throws(() => players.buildUrl(movie(provider), 0));
   }
@@ -34,12 +34,17 @@ test('each server builds its own documented embed URL', () => {
   const srcTv = new URL(players.buildUrl(tv('vidsrc'), 0));
   assert.equal(srcTv.pathname, '/embed/tv/1399/1/1');
 
-  const spark = new URL(players.buildUrl(movie('vidspark'), 90));
-  assert.equal(spark.origin, 'https://vidspark.to');
-  assert.equal(spark.pathname, '/movie/27205');
-  assert.equal(spark.searchParams.get('t'), '90');
-  const sparkTv = new URL(players.buildUrl(tv('vidspark'), 0));
-  assert.equal(sparkTv.pathname, '/tv/1399/1/1');
+  const binge = new URL(players.buildUrl(movie('bingeapi'), 90));
+  assert.equal(binge.origin, 'https://bingeapi.st');
+  assert.equal(binge.pathname, '/embed/movie/27205');
+  assert.equal(binge.searchParams.get('autoplay'), '0');
+  assert.equal(binge.searchParams.get('resume'), '0');
+  assert.equal(binge.searchParams.get('autonext'), '0');
+  assert.equal(binge.searchParams.get('next'), '0');
+  assert.equal(binge.searchParams.get('episodes'), '0');
+  assert.equal(binge.searchParams.get('servers'), '80,94,87,84,88');
+  const bingeTv = new URL(players.buildUrl(tv('bingeapi'), 0));
+  assert.equal(bingeTv.pathname, '/embed/tv/1399/1/1');
 });
 
 test('each server accepts play, pause and seek commands in its own format', () => {
@@ -56,9 +61,12 @@ test('each server accepts play, pause and seek commands in its own format', () =
   // VidSrc documents no status getter; polling must send nothing.
   assert.deepEqual(players.commands('vidsrc', 'status'), []);
 
-  assert.deepEqual(players.commands('vidspark', 'play'), [{ action: 'play' }]);
-  assert.deepEqual(players.commands('vidspark', 'seek', 120), [{ action: 'seek', time: 120 }]);
-  assert.deepEqual(players.commands('vidspark', 'status'), [{ action: 'getStatus' }]);
+  assert.deepEqual(players.commands('bingeapi', 'play'),
+    [{ source: 'bingeapi_player_command', command: 'play' }]);
+  assert.deepEqual(players.commands('bingeapi', 'seek', 120),
+    [{ source: 'bingeapi_player_command', command: 'seek', value: 120 }]);
+  // BingeAPI documents no status getter; polling must send nothing.
+  assert.deepEqual(players.commands('bingeapi', 'status'), []);
 
   for (const provider of players.PROVIDERS) {
     assert.deepEqual(players.commands(provider, 'seek', null), []);
@@ -92,12 +100,18 @@ test('events from each server map to the same play/pause/seek/status kinds', () 
   // Wrong origin is ignored for every provider.
   assert.equal(players.readEvent(fakeEvent(frame, 'https://evil.example', { type: 'cinesrc:play' }), frame, 'cinesrc'), null);
 
-  const sparkStatus = fakeEvent(frame, 'https://vidspark.to', { source: 'vidspark-player', event: 'playerstatus', currentTime: 77, paused: false });
-  assert.deepEqual(players.readEvent(sparkStatus, frame, 'vidspark'),
-    { kind: 'status', time: 77, paused: false, error: '' });
-  const sparkPlay = fakeEvent(frame, 'https://vidspark.to', { source: 'vidspark-player', event: 'play', currentTime: 77 });
-  assert.deepEqual(players.readEvent(sparkPlay, frame, 'vidspark'),
-    { kind: 'play', time: 77, paused: false, error: '' });
+  const bingeTime = fakeEvent(frame, 'https://bingeapi.st', { source: 'bingeapi_player', event: 'time', info: 77 });
+  assert.deepEqual(players.readEvent(bingeTime, frame, 'bingeapi'),
+    { kind: 'timeupdate', time: 77, paused: null, error: '' });
+  const bingePlay = fakeEvent(frame, 'https://bingeapi.st', { source: 'bingeapi_player', event: 'play', info: null });
+  assert.deepEqual(players.readEvent(bingePlay, frame, 'bingeapi'),
+    { kind: 'play', time: null, paused: false, error: '' });
+  const bingeSeek = fakeEvent(frame, 'https://bingeapi.st', { source: 'bingeapi_player', event: 'seek', info: 120 });
+  assert.deepEqual(players.readEvent(bingeSeek, frame, 'bingeapi'),
+    { kind: 'seeked', time: 120, paused: null, error: '' });
+  // BingeAPI `duration` is the title length, not a position: ignored.
+  const bingeDuration = fakeEvent(frame, 'https://bingeapi.st', { source: 'bingeapi_player', event: 'duration', info: 7200 });
+  assert.equal(players.readEvent(bingeDuration, frame, 'bingeapi'), null);
 });
 
 test('invites still use 80-bit codes in fragments', () => {

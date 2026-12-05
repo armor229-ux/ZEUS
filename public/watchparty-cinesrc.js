@@ -1,4 +1,4 @@
-/* Watch Party (CineSrc, VidSrc, VidSpark) using the existing ZEUS Supabase room RPCs.
+/* Watch Party (CineSrc, VidSrc, BingeAPI) using the existing ZEUS Supabase room RPCs.
    The browser uses a publishable key, not a privileged service credential.
    The database checks membership and the persistent host identity. */
 (function () {
@@ -216,7 +216,7 @@
       enterRoom(snapshot, name, finish);
     } catch (error) {
       if (details && details.p_provider === 'vidsrc' && /invalid party/i.test(String(error && error.message || error))) {
-        message('VidSrc is not enabled on the party service yet — its database update has not been applied. Try CineSrc or VidSpark.');
+        message('VidSrc is not enabled on the party service yet — its database update has not been applied. Try CineSrc or BingeAPI.');
       } else message(readableError(error));
     }
     finally { setBusy(false); }
@@ -236,7 +236,7 @@
       const finish = Date.now();
       if (!snapshot || !snapshot.room || snapshot.room.code !== code || !playerApi.validRoom(snapshot.room)) {
         await discardIncompatibleJoin(client, snapshot);
-        throw new Error('This invite is not a CineSrc, VidSrc or VidSpark party. No other player was loaded.');
+        throw new Error('This invite is not a CineSrc, VidSrc or BingeAPI party. No other player was loaded.');
       }
       recordClock(snapshot, start, finish);
       enterRoom(snapshot, name, finish);
@@ -378,7 +378,7 @@
       state.blocked = true;
       destroyPlayer();
       ui.resync.disabled = true;
-      ui.notice.textContent = 'This room is not using CineSrc, VidSrc or VidSpark. Playback stopped; leave the party. No other player will be loaded.';
+      ui.notice.textContent = 'This room is not using CineSrc, VidSrc or BingeAPI. Playback stopped; leave the party. No other player will be loaded.';
       return;
     }
     setBackLink(snapshot.room);
@@ -817,7 +817,7 @@
     } catch (error) {
       if (ui.roomProvider) ui.roomProvider.value = previous;
       if (next === 'vidsrc' && /invalid player/i.test(String(error && error.message || error))) {
-        message('VidSrc is not enabled on the party service yet — its database update has not been applied. Try CineSrc or VidSpark.', 'error');
+        message('VidSrc is not enabled on the party service yet — its database update has not been applied. Try CineSrc or BingeAPI.', 'error');
       } else message(readableError(error));
       if (ui.roomProvider) ui.roomProvider.disabled = false;
     }
