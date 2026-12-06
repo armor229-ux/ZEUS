@@ -914,3 +914,6 @@ html:has(.home-hero) body:not(.banner-visible) .zeus-navpill {
 .hero-pause-btn:hover { background: rgba(44, 44, 46, 0.8); }
 .hero-pause-btn svg { width: 20px; height: 20px; fill: currentColor; }
 @media (max-width: 640px) { .hero-pause-btn { right: 72px; bottom: 26px; width: 42px; height: 42px; } }
+
+/* Footer social icons removed 2026-12-06: no social accounts available yet — add an icon back when its account exists. */
+.footer-social{display:none!important}
