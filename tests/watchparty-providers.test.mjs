@@ -114,6 +114,15 @@ test('events from each server map to the same play/pause/seek/status kinds', () 
   assert.equal(players.readEvent(bingeDuration, frame, 'bingeapi'), null);
 });
 
+test('auto-switch picks the next untried server, each once, then stops', () => {
+  assert.equal(players.nextProvider('cinesrc', []), 'vidsrc');
+  assert.equal(players.nextProvider('vidsrc', []), 'bingeapi');
+  assert.equal(players.nextProvider('bingeapi', []), 'cinesrc');
+  assert.equal(players.nextProvider('cinesrc', ['vidsrc']), 'bingeapi');
+  assert.equal(players.nextProvider('cinesrc', ['vidsrc', 'bingeapi']), '');
+  assert.equal(players.nextProvider('vidsrc', ['cinesrc', 'vidsrc', 'bingeapi']), '');
+});
+
 test('invites still use 80-bit codes in fragments', () => {
   const code = '0123456789ABCDEF0123';
   assert.equal(players.normalizeCode('0123-4567-89ab-cdef-0123'), code);

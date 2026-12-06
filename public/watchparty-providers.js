@@ -20,6 +20,8 @@
      returned 200 live on 2026-12-05. 'bingeapi' was already in the
      Supabase provider check, so no database migration is needed.
    The room coordinates state; this module never fetches or relays video.
+   `nextProvider` picks the next server for the automatic switch when
+   the current server cannot play a title (each server tried once).
    No iframe load event is treated as proof that video is playable. */
 (function (root, factory) {
   'use strict';
@@ -40,6 +42,22 @@
 
   function hasProvider(provider) {
     return PROVIDERS.indexOf(provider) !== -1;
+  }
+
+  // Next server to try when the current one cannot play a title, in the
+  // order CineSrc -> VidSrc -> BingeAPI, wrapping once. Each provider is
+  // returned at most once per title: `tried` lists providers already
+  // tried (the current one is skipped too). Returns '' when all three
+  // have been tried. Used by the Watch Party auto-switch; pure, so it
+  // is unit-tested in tests/watchparty-providers.test.mjs.
+  function nextProvider(current, tried) {
+    const triedSet = new Set(Array.isArray(tried) ? tried : []);
+    const start = PROVIDERS.indexOf(current);
+    for (let i = 1; i <= PROVIDERS.length; i++) {
+      const candidate = PROVIDERS[(start + i) % PROVIDERS.length];
+      if (candidate !== current && !triedSet.has(candidate)) return candidate;
+    }
+    return '';
   }
 
   function normalizeCode(input) {
@@ -265,6 +283,6 @@
   return {
     ORIGINS, LABELS, PROVIDERS, DEFAULT_PROVIDER, hasProvider,
     normalizeCode, formatCode, codeFrom, inviteUrl, finiteTime,
-    validRoom, buildUrl, commands, send, readEvent, targetTime
+    validRoom, buildUrl, commands, send, readEvent, targetTime, nextProvider
   };
 });

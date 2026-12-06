@@ -44,6 +44,7 @@
     pollTimer: null, heartbeatTimer: null, playerTimer: null, retryTimer: null, retryDelay: 2000,
     realtime: false, awaitingFreshState: false, player: null, blocked: false, episodeChanged: false,
     exiting: false, resyncing: false, initialApplied: false, lastSeek: 0, lastPlayCommand: 0, playAttempts: 0, lastHostSync: 0,
+    autoSwitchTried: [], autoSwitchKey: '', autoSwitching: false,
     hostQueue: Promise.resolve(), lastMessageKey: null
   };
 
@@ -548,8 +549,55 @@
     state.initialApplied = false;
     ui.empty.hidden = false;
   }
+
+  // Automatic server switch: if the current server cannot play a title
+  // (player error, or no playback event at all — e.g. VidSrc's own
+  // "Media not found" screen sends no event), the host tries the next
+  // server once each, in order CineSrc -> VidSrc -> BingeAPI, via the
+  // same room RPC as a manual switch, so guests follow automatically.
+  // Only the host switches (guests follow the room); only before any
+  // playback has started on that server, so a mid-play error never
+  // yanks a working stream away. Each server is tried at most once
+  // per title, then it stops with a clear message — it never loops.
+  function autoSwitchMediaKey(room) {
+    if (!room) return '';
+    return [room.tmdb_id, room.media_type, room.season || '', room.episode || ''].join('|');
+  }
+  function resetAutoSwitchIfNewMedia(room) {
+    const key = autoSwitchMediaKey(room);
+    if (key && key !== state.autoSwitchKey) {
+      state.autoSwitchKey = key; state.autoSwitchTried = []; state.autoSwitching = false;
+    }
+  }
+  async function attemptAutoSwitch() {
+    if (!state.code || !state.snapshot || !state.isHost || state.autoSwitching ||
+        state.resyncing || state.exiting || state.blocked || state.awaitingFreshState) return false;
+    const room = state.snapshot.room;
+    if (!room || !playerApi.validRoom(room)) return false;
+    resetAutoSwitchIfNewMedia(room);
+    if (state.initialApplied) return false;
+    const current = room.provider;
+    const next = playerApi.nextProvider(current, state.autoSwitchTried);
+    if (!next) {
+      ui.notice.textContent = 'Tried CineSrc, VidSrc and BingeAPI — none of them could play this title. Try another title, or pick a server manually from the SERVER menu.';
+      return false;
+    }
+    state.autoSwitchTried.push(current);
+    state.autoSwitching = true;
+    const position = playerApi.targetTime(room, state.serverOffset);
+    ui.notice.textContent = providerLabel(current) + ' could not play this title — switching automatically to ' + providerLabel(next) + '…';
+    try {
+      await rpc(state.client, 'zeus_party_set_provider', { p_code: state.code, p_provider: next, p_time: position });
+      refresh();
+      return true;
+    } catch (error) {
+      ui.notice.textContent = providerLabel(current) + ' could not play this title. The automatic switch to ' + providerLabel(next) + ' failed — pick another server from the SERVER menu.';
+      return false;
+    } finally { state.autoSwitching = false; }
+  }
   function loadPlayer(room) {
     if (!state.code || !playerApi.validRoom(room)) return;
+    resetAutoSwitchIfNewMedia(room);
     let src;
     try { src = playerApi.buildUrl(room, playerApi.targetTime(room, state.serverOffset)); }
     catch (error) { ui.notice.textContent = 'This ' + providerLabel(room.provider) + ' player could not be loaded.'; return; }
@@ -658,7 +706,18 @@
     if (received.kind === 'error') {
       const detail = String(received.error || 'Player error').replace(/https?:\/\/\S+/gi, '[link omitted]')
         .replace(/\s+/g, ' ').trim().slice(0, 140);
-      player.errorNotice = providerLabel(roomProvider()) + ': ' + detail + '. Use Resync to retry. ZEUS will not switch players.';
+      // A load failure (e.g. "not found") happens before any playback:
+      // the host switches to the next server automatically; guests
+      // follow the room and just wait for the host's switch.
+      if (state.isHost && !state.initialApplied) {
+        player.errorNotice = providerLabel(roomProvider()) + ': ' + detail + '. Switching to the next server…';
+        ui.notice.textContent = player.errorNotice;
+        attemptAutoSwitch();
+        return;
+      }
+      player.errorNotice = state.isHost
+        ? providerLabel(roomProvider()) + ': ' + detail + '. Use Resync to retry, or pick another server from the SERVER menu.'
+        : providerLabel(roomProvider()) + ': ' + detail + '. Waiting for the host to switch servers.';
       ui.notice.textContent = player.errorNotice;
       return;
     }
@@ -737,7 +796,12 @@
     }
     if (!state.isHost && state.initialApplied) followHost(false);
     if (!state.player.errorNotice && !state.player.lastEventAt && now - state.player.startedAt > 14000) {
-      ui.notice.textContent = providerLabel(roomProvider()) + ' has not sent playback events. Click inside the player or use Resync; no other player will be loaded.';
+      // No event at all in 14s is how a "not found" server shows up
+      // (VidSrc's own not-found screen sends no event): the host
+      // switches to the next server automatically; guests wait.
+      if (state.isHost && !state.initialApplied) attemptAutoSwitch();
+      else if (!state.isHost) ui.notice.textContent = providerLabel(roomProvider()) + ' has not sent playback events. Waiting for the host — they can switch servers from the SERVER menu.';
+      else ui.notice.textContent = providerLabel(roomProvider()) + ' has not sent playback events. Click inside the player or use Resync.';
     }
   }
 
@@ -807,6 +871,7 @@
     if (!state.code || !state.isHost || !state.client || !state.snapshot) return;
     const next = ui.roomProvider && playerApi.hasProvider(ui.roomProvider.value) ? ui.roomProvider.value : '';
     if (!next || next === roomProvider()) return;
+    state.autoSwitchTried = []; state.autoSwitchKey = autoSwitchMediaKey(state.snapshot.room);
     const previous = roomProvider();
     const position = state.player && state.player.time !== null
       ? state.player.time : playerApi.targetTime(state.snapshot.room, state.serverOffset);
@@ -860,6 +925,7 @@
     cleanRetiredChannels();
     destroyPlayer();
     state.code = ''; state.name = ''; state.snapshot = null; state.isHost = false; state.realtime = false;
+    state.autoSwitchTried = []; state.autoSwitchKey = ''; state.autoSwitching = false;
     state.refreshing = false; state.refreshAgain = false; state.awaitingFreshState = false; state.blocked = false;
     state.episodeChanged = false; state.exiting = false; state.resyncing = false; state.hostQueue = Promise.resolve();
     state.lastSnapshotAt = 0; state.lastMessageKey = null;

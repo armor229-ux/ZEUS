@@ -12,8 +12,8 @@
   <link rel="stylesheet" href="watchparty-cinesrc.css?v=8">
   <script defer src="external-provider-links.js?v=2"></script>
   <script defer src="vendor/supabase-2.119.2.js"></script>
-  <script defer src="watchparty-providers.js?v=2"></script>
-  <script defer src="watchparty-cinesrc.js?v=6"></script>
+  <script defer src="watchparty-providers.js?v=3"></script>
+  <script defer src="watchparty-cinesrc.js?v=7"></script>
   <link rel="stylesheet" href="settings.css?v=1.1">
   <link rel="stylesheet" href="zeus-party-dialog.css?v=1">
   <link rel="stylesheet" href="zeus-theme.css?v=10">
@@ -63,7 +63,7 @@
           <form id="create-form" role="tabpanel" aria-labelledby="create-tab" novalidate>
             <div class="field is-hidden-field"><label for="video-name">TITLE</label><input id="video-name" type="text" maxlength="200" placeholder="Movie or show title"></div>
             <div class="field is-hidden-field"><label for="media-type">MEDIA TYPE</label><select id="media-type"><option value="movie">Movie</option><option value="tv">TV show</option></select></div>
-            <div class="field"><label for="party-provider">SERVER <span>SYNCED FOR EVERYONE</span></label><select id="party-provider"><option value="cinesrc" selected>CineSrc — default</option><option value="vidsrc">VidSrc</option><option value="bingeapi">BingeAPI</option></select><p class="field-hint">All three sync for the room. CineSrc is the default.</p></div>
+            <div class="field"><label for="party-provider">SERVER <span>SYNCED FOR EVERYONE</span></label><select id="party-provider"><option value="cinesrc" selected>CineSrc — default</option><option value="vidsrc">VidSrc</option><option value="bingeapi">BingeAPI</option></select><p class="field-hint">All three sync for the room. CineSrc is the default. If a server cannot play a title, ZEUS switches to the next one automatically.</p></div>
             <div class="field is-hidden-field"><label for="tmdb-id">TMDB ID</label><input id="tmdb-id" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="off" placeholder="For example, 12345"><p class="field-hint">When you open Watch Party from a ZEUS title, these details are filled in for you.</p></div>
             <div id="episode-fields" class="episode-fields is-hidden-field" hidden>
               <div class="field"><label for="season">SEASON</label><input id="season" type="number" min="1" max="999" value="1"></div>

@@ -94,7 +94,7 @@
     },
     {
       "source": "/contact",
-      "destination": "/about.html"
+      "destination": "/contact.html"
     },
     {
       "source": "/",
