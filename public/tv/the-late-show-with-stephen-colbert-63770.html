@@ -96,7 +96,7 @@
   <!-- Subtitle colour + timing preferences (saved locally, applied globally) -->
   <script src="/subtitle-prefs.js?v=1.4" defer></script>
   <link rel="stylesheet" href="/zeus-sections.min.css?v=1">
-  <link rel="stylesheet" href="../zeus-minimal.css?v=1">
+  <link rel="stylesheet" href="../zeus-flagship.css?v=1">
   <script src="/zeus-theme.js?v=7"></script>
 </head>
 <body>
@@ -127,33 +127,26 @@
   <div class="zeus-topbar">
     <!-- Left: BIG ZEUS wordmark logo (fixed top-left corner) -->
     <a href="/" class="zeus-logo-btn zeus-glass" aria-label="ZEUS home">
-      <span class="nav-logo"><img src="/logo.svg?v=2" alt="ZEUS" class="nav-logo-img zeus-logo-img" decoding="async"></span>
+      <span class="z-wordmark"><svg class="z-bolt" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="zPlatinum" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#D7DAE0"/><stop offset="1" stop-color="#9BA1AB"/></linearGradient></defs><path d="M13 2 4.5 13.5h5.2L8.6 22l8.9-11.8h-5.4L13 2z"/></svg><span class="z-word">ZEUS</span></span>
     </a>
 
     <nav class="zeus-navpill zeus-glass" aria-label="Main navigation">
       <a href="/" class="zeus-nav-item" data-nav-icon="home" title="Home">Home</a>
-      <a href="/#section-genres" class="zeus-nav-item" data-nav-icon="genres">Genres</a>
-      <a href="/#section-collections" class="zeus-nav-item" data-nav-icon="collections">Collections</a>
-      <a href="/anime" class="zeus-nav-item" data-nav-icon="anime" title="Anime">Anime</a>
-      <a href="/discover" class="zeus-nav-item" data-nav-icon="discover" title="Discover">Discover</a>
-      <a href="/watchlist.html" class="zeus-nav-item" data-nav-icon="library" title="Library">Library</a>
-      <a href="/search.html" class="zeus-nav-item zeus-nav-search" aria-label="Search">
-        <svg class="zeus-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="11" cy="11" r="7"></circle>
-          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-        </svg>
-        <span class="zeus-nav-search-label">Search</span>
-      </a>
+      <a href="../browse.html?type=movie" class="zeus-nav-item" data-nav-icon="movies" title="Movies">Movies</a>
+      <a href="../browse.html?type=tv" class="zeus-nav-item active" data-nav-icon="series" title="Series">Series</a>
+      <a href="../collections.html" class="zeus-nav-item" data-nav-icon="categories" title="Categories">Categories</a>
+      <a href="../watchlist.html" class="zeus-nav-item" data-nav-icon="mylist" title="My List">My List</a>
+      <a href="../search.html" class="zeus-nav-item zeus-nav-search" data-nav-icon="search" aria-label="Search"><svg class="zeus-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg><span class="zeus-nav-search-label">Search</span></a>
     </nav>
 
     <!-- Right: separate action buttons — Login / Settings (fixed top-right corner) -->
     <div class="zeus-header-actions">
-      <a href="/login.html" class="zeus-action-btn zeus-glass" aria-label="Login">
+      <a href="/login.html" class="zeus-action-btn zeus-glass" aria-label="Profile">
         <svg class="zeus-user-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="12" cy="8" r="3"></circle>
           <path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"></path>
         </svg>
-        <span>Login</span>
+        <span>Profile</span>
       </a>
       <a href="/settings.html" class="zeus-action-btn zeus-glass" aria-label="Settings">
       <svg class="zeus-gear-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

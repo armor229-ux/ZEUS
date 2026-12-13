@@ -87,7 +87,7 @@
   <!-- Subtitle colour + timing preferences (saved locally, applied globally) -->
   <script src="subtitle-prefs.js?v=1.4" defer></script>
   <link rel="stylesheet" href="zeus-sections.min.css?v=8">
-  <link rel="stylesheet" href="zeus-minimal.css?v=1">
+  <link rel="stylesheet" href="zeus-flagship.css?v=1">
   <script src="zeus-theme.js?v=7"></script>
 </head>
 <body>
@@ -129,33 +129,26 @@
   <div class="zeus-topbar">
     <!-- Left: BIG ZEUS wordmark logo (fixed top-left corner) -->
     <a href="index.html" class="zeus-logo-btn zeus-glass" aria-label="ZEUS home">
-      <span class="nav-logo"><img src="logo.svg?v=2" alt="ZEUS" class="nav-logo-img zeus-logo-img" decoding="async"></span>
+      <span class="z-wordmark"><svg class="z-bolt" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="zPlatinum" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#D7DAE0"/><stop offset="1" stop-color="#9BA1AB"/></linearGradient></defs><path d="M13 2 4.5 13.5h5.2L8.6 22l8.9-11.8h-5.4L13 2z"/></svg><span class="z-word">ZEUS</span></span>
     </a>
 
     <nav class="zeus-navpill zeus-glass" aria-label="Main navigation">
       <a href="/" class="zeus-nav-item active" data-nav-icon="home" title="Home">Home</a>
-      <a href="#section-genres" class="zeus-nav-item" data-nav-icon="genres">Genres</a>
-      <a href="#section-collections" class="zeus-nav-item" data-nav-icon="collections">Collections</a>
-      <a href="/anime" class="zeus-nav-item" data-nav-icon="anime" title="Anime">Anime</a>
-      <a href="/discover" class="zeus-nav-item" data-nav-icon="discover" title="Discover">Discover</a>
-      <a href="watchlist.html" class="zeus-nav-item" data-nav-icon="library" title="Library">Library</a>
-      <a href="search.html" class="zeus-nav-item zeus-nav-search" aria-label="Search">
-        <svg class="zeus-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="11" cy="11" r="7"></circle>
-          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-        </svg>
-        <span class="zeus-nav-search-label">Search</span>
-      </a>
+      <a href="browse.html?type=movie" class="zeus-nav-item" data-nav-icon="movies" title="Movies">Movies</a>
+      <a href="browse.html?type=tv" class="zeus-nav-item" data-nav-icon="series" title="Series">Series</a>
+      <a href="collections.html" class="zeus-nav-item" data-nav-icon="categories" title="Categories">Categories</a>
+      <a href="watchlist.html" class="zeus-nav-item" data-nav-icon="mylist" title="My List">My List</a>
+      <a href="search.html" class="zeus-nav-item zeus-nav-search" data-nav-icon="search" aria-label="Search"><svg class="zeus-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg><span class="zeus-nav-search-label">Search</span></a>
     </nav>
 
     <!-- Right: separate action buttons — Login / Settings (fixed top-right corner) -->
     <div class="zeus-header-actions">
-      <a href="login.html" class="zeus-action-btn zeus-glass" aria-label="Login">
+      <a href="login.html" class="zeus-action-btn zeus-glass" aria-label="Profile">
         <svg class="zeus-user-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="12" cy="8" r="3"></circle>
           <path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"></path>
         </svg>
-        <span>Login</span>
+        <span>Profile</span>
       </a>
       <a href="settings.html" class="zeus-action-btn zeus-glass" aria-label="Settings">
       <svg class="zeus-gear-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -219,9 +212,6 @@
       </div>
     </section>
 
-
-    <!-- My Watchlist — saved titles for returning visitors.
-         hidden until watchlist.js finds saved items (localStorage only). -->
     <section class="content-section cw-section" id="section-watchlist" aria-labelledby="wl-title" hidden>
       <div class="container">
         <div class="section-header">
@@ -245,13 +235,12 @@
       </div>
     </section>
 
-    <!-- NEW: TOP 10 Today (directly below the hero) -->
     <section class="content-section" aria-labelledby="top10-title">
       <div class="container">
         <div class="section-header">
           <div class="section-heading">
-            <h2 class="section-title" id="top10-title"><span class="title-bar"></span>TOP 10 Today</h2>
-            <p class="section-subtitle">The most watched titles right now · Updated 3 December 2026</p>
+            <h2 class="section-title" id="top10-title"><span class="title-bar"></span>Trending Now</h2>
+            <p class="section-subtitle">The most watched titles right now</p>
           </div>
           <div class="section-controls">
             <button class="scroll-btn prev" data-target="#top10-row" aria-label="Scroll top 10 left">
@@ -266,12 +255,11 @@
       </div>
     </section>
 
-    <!-- Trending Now -->
     <section class="content-section" aria-labelledby="trending-title">
       <div class="container">
         <div class="section-header">
-          <h2 class="section-title" id="trending-title"><span class="title-bar"></span>Trending Now</h2>
-            <p class="section-subtitle">Updated 3 December 2026</p>
+          <h2 class="section-title" id="trending-title"><span class="title-bar"></span>ZEUS Spotlight</h2>
+            <p class="section-subtitle">Hand-picked highlights from the catalogue</p>
           <div class="section-controls">
             <a href="browse.html?type=trending" class="see-all">See All
               <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z"/></svg>
@@ -288,7 +276,144 @@
       </div>
     </section>
 
-    <!-- Studios are the third visible content section, including when Continue Watching is present. -->
+    <section class="content-section" aria-labelledby="popular-title">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title" id="popular-title"><span class="title-bar"></span>Popular Movies</h2>
+            <p class="section-subtitle">Updated 3 December 2026</p>
+          <div class="section-controls">
+            <a href="browse.html?type=movie" class="see-all">See All
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z"/></svg>
+            </a>
+            <button class="scroll-btn prev" data-target="#popular-row" aria-label="Scroll popular movies left">
+              <svg viewBox="0 0 24 24"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+            </button>
+            <button class="scroll-btn next" data-target="#popular-row" aria-label="Scroll popular movies right">
+              <svg viewBox="0 0 24 24"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="movies-row" id="popular-row"></div>
+      </div>
+    </section>
+
+    <section class="content-section" aria-labelledby="latest-tv-title">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title" id="latest-tv-title"><span class="title-bar"></span>Popular Series</h2>
+            <p class="section-subtitle">Updated 3 December 2026</p>
+          <div class="section-controls">
+            <a href="browse.html?type=tv" class="see-all">See All
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z"/></svg>
+            </a>
+            <button class="scroll-btn prev" data-target="#latest-tv-row" aria-label="Scroll TV shows left">
+              <svg viewBox="0 0 24 24"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+            </button>
+            <button class="scroll-btn next" data-target="#latest-tv-row" aria-label="Scroll TV shows right">
+              <svg viewBox="0 0 24 24"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="movies-row" id="latest-tv-row"></div>
+      </div>
+    </section>
+
+    <section class="content-section genres-section" id="section-genres" aria-labelledby="genres-title" tabindex="-1">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-heading">
+            <h2 class="section-title" id="genres-title"><span class="title-bar"></span>Browse by Genre</h2>
+            <p class="section-subtitle">Find something by mood</p>
+          </div>
+          <div class="section-controls">
+            <button class="scroll-btn prev" type="button" data-target="#genre-row" aria-controls="genre-row" aria-label="Scroll genres left">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+            </button>
+            <button class="scroll-btn next" type="button" data-target="#genre-row" aria-controls="genre-row" aria-label="Scroll genres right">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="genre-row" id="genre-row" role="group" aria-label="Browse movies by genre">
+          <a class="genre-card genre-card--comedy" data-genre-id="35" href="/discover?genre=35" aria-label="Browse Comedy movies"><span class="genre-name">Comedy</span></a>
+          <a class="genre-card genre-card--action" data-genre-id="28" href="/discover?genre=28" aria-label="Browse Action movies"><span class="genre-name">Action</span></a>
+          <a class="genre-card genre-card--drama" data-genre-id="18" href="/discover?genre=18" aria-label="Browse Drama movies"><span class="genre-name">Drama</span></a>
+          <a class="genre-card genre-card--horror" data-genre-id="27" href="/discover?genre=27" aria-label="Browse Horror movies"><span class="genre-name">Horror</span></a>
+          <a class="genre-card genre-card--romance" data-genre-id="10749" href="/discover?genre=10749" aria-label="Browse Romance movies"><span class="genre-name">Romance</span></a>
+          <a class="genre-card genre-card--adventure" data-genre-id="12" href="/discover?genre=12" aria-label="Browse Adventure movies"><span class="genre-name">Adventure</span></a>
+          <a class="genre-card genre-card--scifi" data-genre-id="878" href="/discover?genre=878" aria-label="Browse Science Fiction movies"><span class="genre-name">Science Fiction</span></a>
+          <a class="genre-card genre-card--thriller" data-genre-id="53" href="/discover?genre=53" aria-label="Browse Thriller movies"><span class="genre-name">Thriller</span></a>
+          <a class="genre-card genre-card--comedy" data-genre-id="16" href="/discover?genre=16" aria-label="Browse Animation movies"><span class="genre-name">Animation</span></a>
+          <a class="genre-card genre-card--action" data-genre-id="80" href="/discover?genre=80" aria-label="Browse Crime movies"><span class="genre-name">Crime</span></a>
+          <a class="genre-card genre-card--drama" data-genre-id="99" href="/discover?genre=99" aria-label="Browse Documentary movies"><span class="genre-name">Documentary</span></a>
+          <a class="genre-card genre-card--horror" data-genre-id="10751" href="/discover?genre=10751" aria-label="Browse Family movies"><span class="genre-name">Family</span></a>
+          <a class="genre-card genre-card--romance" data-genre-id="14" href="/discover?genre=14" aria-label="Browse Fantasy movies"><span class="genre-name">Fantasy</span></a>
+          <a class="genre-card genre-card--adventure" data-genre-id="36" href="/discover?genre=36" aria-label="Browse History movies"><span class="genre-name">History</span></a>
+          <a class="genre-card genre-card--scifi" data-genre-id="10402" href="/discover?genre=10402" aria-label="Browse Music movies"><span class="genre-name">Music</span></a>
+          <a class="genre-card genre-card--thriller" data-genre-id="9648" href="/discover?genre=9648" aria-label="Browse Mystery movies"><span class="genre-name">Mystery</span></a>
+          <a class="genre-card genre-card--comedy" data-genre-id="10752" href="/discover?genre=10752" aria-label="Browse War movies"><span class="genre-name">War</span></a>
+          <a class="genre-card genre-card--action" data-genre-id="37" href="/discover?genre=37" aria-label="Browse Western movies"><span class="genre-name">Western</span></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="content-section" aria-labelledby="recent-4k-title">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-heading">
+            <h2 class="section-title" id="recent-4k-title"><span class="title-bar"></span>Recently Added</h2>
+            <p class="section-subtitle">Updated 3 December 2026</p>
+            <p class="section-subtitle">Recently released movies</p>
+          </div>
+          <div class="section-controls">
+            <button class="scroll-btn prev" data-target="#recent-4k-row" aria-label="Scroll recently added left">
+              <svg viewBox="0 0 24 24"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+            </button>
+            <button class="scroll-btn next" data-target="#recent-4k-row" aria-label="Scroll recently added right">
+              <svg viewBox="0 0 24 24"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="movies-row movies-row--wide" id="recent-4k-row"></div>
+      </div>
+    </section>
+
+    <section class="content-section collections-section" id="section-collections" aria-labelledby="collections-title" tabindex="-1">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-heading">
+            <h2 class="section-title" id="collections-title"><span class="title-bar"></span>ZEUS Featured Collection</h2>
+            <p class="section-subtitle">Great stories, together.</p>
+          </div>
+          <div class="section-controls">
+            <a class="see-all" href="collections.html">See More <span aria-hidden="true">→</span></a>
+            <button class="scroll-btn prev" type="button" data-target="#collections-row" aria-controls="collections-row" aria-label="Scroll collections left">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+            </button>
+            <button class="scroll-btn next" type="button" data-target="#collections-row" aria-controls="collections-row" aria-label="Scroll collections right">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="collections-row" id="collections-row" role="group" aria-label="Featured movie collections" aria-busy="false">
+          <p class="collections-status" role="status" hidden>Finding collections…</p>
+        </div>
+        <p class="collections-notice" id="collections-notice" role="status" hidden></p>
+        <noscript><p class="collections-noscript">Enable JavaScript to explore collections.</p></noscript>
+        <div class="collection-panel" id="collection-panel" aria-labelledby="collection-panel-title" hidden>
+          <div class="collection-panel-header">
+            <div>
+              <p class="collection-panel-kicker">Selected collection</p>
+              <h3 id="collection-panel-title"></h3>
+            </div>
+            <button class="collection-close" id="collection-close" type="button">Close</button>
+          </div>
+          <p class="collection-panel-status" id="collection-panel-status" role="status" aria-live="polite"></p>
+          <div class="movies-row movies-row--wide collection-movie-row" id="collection-movies" aria-label="Movies in the selected collection"></div>
+        </div>
+      </div>
+    </section>
+
     <section class="content-section studios-section" id="section-studios" aria-labelledby="studios-title">
       <div class="container">
         <div class="section-header">
@@ -325,7 +450,6 @@
       </div>
     </section>
 
-    <!-- Compact film shelves reuse the existing movie catalogue. -->
     <section class="content-section film-shelf" aria-labelledby="tonight-picks-title">
       <div class="container">
         <div class="section-header">
@@ -386,29 +510,6 @@
       </div>
     </section>
 
-    <!-- Popular Movies -->
-    <section class="content-section" aria-labelledby="popular-title">
-      <div class="container">
-        <div class="section-header">
-          <h2 class="section-title" id="popular-title"><span class="title-bar"></span>Popular Movies</h2>
-            <p class="section-subtitle">Updated 3 December 2026</p>
-          <div class="section-controls">
-            <a href="browse.html?type=movie" class="see-all">See All
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z"/></svg>
-            </a>
-            <button class="scroll-btn prev" data-target="#popular-row" aria-label="Scroll popular movies left">
-              <svg viewBox="0 0 24 24"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
-            </button>
-            <button class="scroll-btn next" data-target="#popular-row" aria-label="Scroll popular movies right">
-              <svg viewBox="0 0 24 24"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
-            </button>
-          </div>
-        </div>
-        <div class="movies-row" id="popular-row"></div>
-      </div>
-    </section>
-
-    <!-- NEW: Current & upcoming TV shows -->
     <section class="content-section" aria-labelledby="tv-upcoming-title">
       <div class="container">
         <div class="section-header">
@@ -430,7 +531,6 @@
       </div>
     </section>
 
-    <!-- Top Rated -->
     <section class="content-section" aria-labelledby="top-rated-title">
       <div class="container">
         <div class="section-header">
@@ -452,89 +552,6 @@
       </div>
     </section>
 
-    <!-- NEW: Recently Added -->
-    <section class="content-section" aria-labelledby="recent-4k-title">
-      <div class="container">
-        <div class="section-header">
-          <div class="section-heading">
-            <h2 class="section-title" id="recent-4k-title"><span class="title-bar"></span>Recently Added</h2>
-            <p class="section-subtitle">Updated 3 December 2026</p>
-            <p class="section-subtitle">Recently released movies</p>
-          </div>
-          <div class="section-controls">
-            <button class="scroll-btn prev" data-target="#recent-4k-row" aria-label="Scroll recently added left">
-              <svg viewBox="0 0 24 24"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
-            </button>
-            <button class="scroll-btn next" data-target="#recent-4k-row" aria-label="Scroll recently added right">
-              <svg viewBox="0 0 24 24"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
-            </button>
-          </div>
-        </div>
-        <div class="movies-row movies-row--wide" id="recent-4k-row"></div>
-      </div>
-    </section>
-
-    <!-- Latest TV Shows -->
-    <section class="content-section" aria-labelledby="latest-tv-title">
-      <div class="container">
-        <div class="section-header">
-          <h2 class="section-title" id="latest-tv-title"><span class="title-bar"></span>Latest TV Shows</h2>
-            <p class="section-subtitle">Updated 3 December 2026</p>
-          <div class="section-controls">
-            <a href="browse.html?type=tv" class="see-all">See All
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z"/></svg>
-            </a>
-            <button class="scroll-btn prev" data-target="#latest-tv-row" aria-label="Scroll TV shows left">
-              <svg viewBox="0 0 24 24"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
-            </button>
-            <button class="scroll-btn next" data-target="#latest-tv-row" aria-label="Scroll TV shows right">
-              <svg viewBox="0 0 24 24"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
-            </button>
-          </div>
-        </div>
-        <div class="movies-row" id="latest-tv-row"></div>
-      </div>
-    </section>
-
-
-    <!-- Official TMDB collections, loaded in a small set of catalogue searches. -->
-    <section class="content-section collections-section" id="section-collections" aria-labelledby="collections-title" tabindex="-1">
-      <div class="container">
-        <div class="section-header">
-          <div class="section-heading">
-            <h2 class="section-title" id="collections-title"><span class="title-bar"></span>Collections</h2>
-            <p class="section-subtitle">Great stories, together.</p>
-          </div>
-          <div class="section-controls">
-            <a class="see-all" href="collections.html">See More <span aria-hidden="true">→</span></a>
-            <button class="scroll-btn prev" type="button" data-target="#collections-row" aria-controls="collections-row" aria-label="Scroll collections left">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
-            </button>
-            <button class="scroll-btn next" type="button" data-target="#collections-row" aria-controls="collections-row" aria-label="Scroll collections right">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
-            </button>
-          </div>
-        </div>
-        <div class="collections-row" id="collections-row" role="group" aria-label="Featured movie collections" aria-busy="false">
-          <p class="collections-status" role="status" hidden>Finding collections…</p>
-        </div>
-        <p class="collections-notice" id="collections-notice" role="status" hidden></p>
-        <noscript><p class="collections-noscript">Enable JavaScript to explore collections.</p></noscript>
-        <div class="collection-panel" id="collection-panel" aria-labelledby="collection-panel-title" hidden>
-          <div class="collection-panel-header">
-            <div>
-              <p class="collection-panel-kicker">Selected collection</p>
-              <h3 id="collection-panel-title"></h3>
-            </div>
-            <button class="collection-close" id="collection-close" type="button">Close</button>
-          </div>
-          <p class="collection-panel-status" id="collection-panel-status" role="status" aria-live="polite"></p>
-          <div class="movies-row movies-row--wide collection-movie-row" id="collection-movies" aria-label="Movies in the selected collection"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Separate catalogue browsing; the featured collections above are unchanged. -->
     <section class="content-section catalogue-explorer" id="catalogue-explorer" aria-labelledby="catalogue-explorer-title">
       <div class="container">
         <div class="section-header">
@@ -577,7 +594,6 @@
       </div>
     </section>
 
-    <!-- Existing film results are mixed into one unlabelled-by-genre shelf. -->
     <section class="content-section film-shelf" aria-labelledby="more-films-title">
       <div class="container">
         <div class="section-header">
@@ -595,46 +611,6 @@
           </div>
         </div>
         <div class="movies-row" id="more-films-row"></div>
-      </div>
-    </section>
-
-    <!-- Colorful genre cards link to the existing filtered catalogue. -->
-    <section class="content-section genres-section" id="section-genres" aria-labelledby="genres-title" tabindex="-1">
-      <div class="container">
-        <div class="section-header">
-          <div class="section-heading">
-            <h2 class="section-title" id="genres-title"><span class="title-bar"></span>Genres</h2>
-            <p class="section-subtitle">Find something by mood.</p>
-          </div>
-          <div class="section-controls">
-            <button class="scroll-btn prev" type="button" data-target="#genre-row" aria-controls="genre-row" aria-label="Scroll genres left">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
-            </button>
-            <button class="scroll-btn next" type="button" data-target="#genre-row" aria-controls="genre-row" aria-label="Scroll genres right">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
-            </button>
-          </div>
-        </div>
-        <div class="genre-row" id="genre-row" role="group" aria-label="Browse movies by genre">
-          <a class="genre-card genre-card--comedy" data-genre-id="35" href="/discover?genre=35" aria-label="Browse Comedy movies"><span class="genre-name">Comedy</span></a>
-          <a class="genre-card genre-card--action" data-genre-id="28" href="/discover?genre=28" aria-label="Browse Action movies"><span class="genre-name">Action</span></a>
-          <a class="genre-card genre-card--drama" data-genre-id="18" href="/discover?genre=18" aria-label="Browse Drama movies"><span class="genre-name">Drama</span></a>
-          <a class="genre-card genre-card--horror" data-genre-id="27" href="/discover?genre=27" aria-label="Browse Horror movies"><span class="genre-name">Horror</span></a>
-          <a class="genre-card genre-card--romance" data-genre-id="10749" href="/discover?genre=10749" aria-label="Browse Romance movies"><span class="genre-name">Romance</span></a>
-          <a class="genre-card genre-card--adventure" data-genre-id="12" href="/discover?genre=12" aria-label="Browse Adventure movies"><span class="genre-name">Adventure</span></a>
-          <a class="genre-card genre-card--scifi" data-genre-id="878" href="/discover?genre=878" aria-label="Browse Science Fiction movies"><span class="genre-name">Science Fiction</span></a>
-          <a class="genre-card genre-card--thriller" data-genre-id="53" href="/discover?genre=53" aria-label="Browse Thriller movies"><span class="genre-name">Thriller</span></a>
-          <a class="genre-card genre-card--comedy" data-genre-id="16" href="/discover?genre=16" aria-label="Browse Animation movies"><span class="genre-name">Animation</span></a>
-          <a class="genre-card genre-card--action" data-genre-id="80" href="/discover?genre=80" aria-label="Browse Crime movies"><span class="genre-name">Crime</span></a>
-          <a class="genre-card genre-card--drama" data-genre-id="99" href="/discover?genre=99" aria-label="Browse Documentary movies"><span class="genre-name">Documentary</span></a>
-          <a class="genre-card genre-card--horror" data-genre-id="10751" href="/discover?genre=10751" aria-label="Browse Family movies"><span class="genre-name">Family</span></a>
-          <a class="genre-card genre-card--romance" data-genre-id="14" href="/discover?genre=14" aria-label="Browse Fantasy movies"><span class="genre-name">Fantasy</span></a>
-          <a class="genre-card genre-card--adventure" data-genre-id="36" href="/discover?genre=36" aria-label="Browse History movies"><span class="genre-name">History</span></a>
-          <a class="genre-card genre-card--scifi" data-genre-id="10402" href="/discover?genre=10402" aria-label="Browse Music movies"><span class="genre-name">Music</span></a>
-          <a class="genre-card genre-card--thriller" data-genre-id="9648" href="/discover?genre=9648" aria-label="Browse Mystery movies"><span class="genre-name">Mystery</span></a>
-          <a class="genre-card genre-card--comedy" data-genre-id="10752" href="/discover?genre=10752" aria-label="Browse War movies"><span class="genre-name">War</span></a>
-          <a class="genre-card genre-card--action" data-genre-id="37" href="/discover?genre=37" aria-label="Browse Western movies"><span class="genre-name">Western</span></a>
-        </div>
       </div>
     </section>
 
