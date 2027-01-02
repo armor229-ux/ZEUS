@@ -387,7 +387,7 @@ function hselOpen(el, by) {
   document.querySelectorAll('[data-hsel].open').forEach(o => { if (o !== el) hselClose(o, true); });
   clearTimeout(el._hselTimer);
   const panel = el._hselPanel || el.querySelector('.hsel-panel');
-  el._hselPanel = panel;
+  el._hselPanel = panel; panel._hselHost = el;
   /* Portal: settings card backdrop-filter/transform makes it the
      containing block for fixed panels, offsetting/clipping the
      language picker outside the modal. Body-level = true fixed. */
@@ -402,7 +402,8 @@ function hselOpen(el, by) {
     cancelAnimationFrame(el._hselRaf);
     let lastTop = null, lastLeft = null;
     const anchor = () => {
-      if (!el.classList.contains('open') || !el.isConnected) return;
+      if (!el.isConnected) { panel.hidden = true; panel.classList.remove('show'); panel.remove(); return; }
+      if (!el.classList.contains('open')) return;
       const r = el.querySelector('.hsel-btn').getBoundingClientRect();
       if (lastTop === null || Math.abs(r.top - lastTop) > 1 || Math.abs(r.left - lastLeft) > 1) {
         lastTop = r.top; lastLeft = r.left; hselPlace(el);
@@ -420,7 +421,7 @@ function hselClose(el, instant = false) {
   el.classList.remove('open'); delete el.dataset.openBy;
   el.querySelector('.hsel-btn').setAttribute('aria-expanded', 'false');
   panel.classList.remove('show');
-  if (instant) panel.hidden = true;
+  if (instant) { panel.hidden = true; panel.remove(); }
   else el._hselTimer = setTimeout(() => { if (!el.classList.contains('open')) panel.hidden = true; }, 190);
 }
 function hselPick(el, opt) {
@@ -443,7 +444,7 @@ function hselPick(el, opt) {
 document.addEventListener('pointerover', e => {
   if (!hselHoverable()) return;
   const el = e.target.closest && e.target.closest('[data-hsel]');
-  if (el) { hselOpen(el, 'hover'); return; }
+  if (el) { if (!el.dataset.hselSuppress) hselOpen(el, 'hover'); return; }
   /* Panel is portalled to body: hovering it cancels close. */
   if (e.target.closest && e.target.closest('.hsel-panel')) {
     const host = document.querySelector('[data-hsel].open');
@@ -455,28 +456,32 @@ document.addEventListener('pointerout', e => {
   const el = (e.target.closest && e.target.closest('[data-hsel]'))
     || (e.target.closest && e.target.closest('.hsel-panel') ? document.querySelector('[data-hsel].open') : null);
   if (el && !(e.relatedTarget && (el.contains(e.relatedTarget) || (el._hselPanel && el._hselPanel.contains(e.relatedTarget))))) {
+    delete el.dataset.hselSuppress;
     clearTimeout(el._hselTimer);
+    const px = e.clientX, py = e.clientY;
     el._hselTimer = setTimeout(() => { const panel = el._hselPanel;
-      if (!el.matches(':hover') && !(panel && panel.matches(':hover'))
+      const inside = r => px >= r.left - 14 && px <= r.right + 14 && py >= r.top - 14 && py <= r.bottom + 14;
+      const pointerStillThere = inside(el.querySelector('.hsel-btn').getBoundingClientRect()) || (panel && !panel.hidden && inside(panel.getBoundingClientRect()));
+      if (Date.now() > (el._hselScrollGrace || 0) && !pointerStillThere && !el.matches(':hover') && !(panel && panel.matches(':hover'))
         && !(document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('hsel-opt')))
         hselClose(el); }, 180);
   }
 });
 document.addEventListener('click', e => {
   const opt = e.target.closest && e.target.closest('[data-hsel-opt]');
-  if (opt) { const host = document.querySelector('[data-hsel].open'); if (host) hselPick(host, opt); return; }
+  if (opt) { const panel = opt.closest('.hsel-panel'); const host = (panel && panel._hselHost) || document.querySelector('[data-hsel].open'); if (host && host.isConnected) hselPick(host, opt); else if (panel) panel.remove(); return; }
   const btn = e.target.closest && e.target.closest('.hsel-btn');
   if (btn) {
     const el = btn.closest('[data-hsel]');
-    if (el.classList.contains('open') && (el.dataset.openBy === 'click' || (!hselHoverable() && Date.now() - (el._hselOpenedAt || 0) > 400))) hselClose(el);
-    else if (!el.classList.contains('open')) hselOpen(el, 'click');
+    if (el.classList.contains('open')) { el.dataset.hselSuppress = '1'; hselClose(el, true); }
+    else { delete el.dataset.hselSuppress; hselOpen(el, 'click'); }
     return;
   }
   document.querySelectorAll('[data-hsel].open').forEach(o => hselClose(o));
 });
 document.addEventListener('focusin', e => {
   const el = e.target.closest && e.target.closest('[data-hsel]');
-  if (el && !el.dataset.hselSuppress) hselOpen(el, 'focus');
+  if (el && !el.dataset.hselSuppress && e.target.matches && e.target.matches(':focus-visible')) hselOpen(el, 'focus');
 });
 document.addEventListener('focusout', e => {
   const el = (e.target.closest && e.target.closest('[data-hsel]')) || (e.target.closest && e.target.closest('.hsel-panel') ? document.querySelector('[data-hsel].open') : null);
@@ -505,7 +510,13 @@ document.addEventListener('keydown', e => {
 });
 addEventListener('scroll', e => {
   if (e.target && e.target.closest && e.target.closest('.hsel-panel')) return;
-  document.querySelectorAll('[data-hsel].open').forEach(o => hselClose(o, true));
+  document.querySelectorAll('[data-hsel].open').forEach(o => {
+    if (!o.isConnected) { hselClose(o, true); return; }
+    const r = o.querySelector('.hsel-btn').getBoundingClientRect();
+    /* Settings-card scroll must not kill the subtitles picker mid-select:
+       re-anchor while the button is visible, close only once it leaves. */
+    if (r.bottom < 0 || r.top > innerHeight - 8) hselClose(o, true); else { o._hselScrollGrace = Date.now() + 1500; hselPlace(o); }
+  });
 }, { passive: true, capture: true });
 addEventListener('resize', () => {
   document.querySelectorAll('[data-hsel].open').forEach(o => hselPlace(o));
@@ -2077,6 +2088,7 @@ async function viewWatch(type, id, season0, episode0) {
           <p class="wp-error" id="wp-error" role="alert"></p>
         </div>
         <div id="wp-room" hidden>
+          <p class="wp-notice" id="wp-notice" role="status" hidden></p>
           <div class="wp-invite"><div><small>Invite code</small><b id="wp-room-code"></b></div>
             <button class="wp-copy" id="wp-copy">Copy link</button></div>
           <ul class="wp-members" id="wp-members"></ul>
@@ -2717,8 +2729,9 @@ function wireWatchParty(ctx) {
     if (P.busy || P.code) return;
     P.busy = true;
     /* Warn BEFORE switching (was cleared instantly by showError('')). */
-    showError(action === 'create' && P.partyServer !== P.prePartyServer
-      ? `Watch Party sync needs ${serverName(P.partyServer)} — switching from ${serverName(P.prePartyServer)} for the room. Your server returns when you leave.` : '');
+    P.warn = action === 'create' && P.partyServer !== P.prePartyServer
+      ? `Watch Party sync needs ${serverName(P.partyServer)} — switching from ${serverName(P.prePartyServer)} for the room. Your server returns when you leave.` : '';
+    showError(P.warn);
     $('wp-create').textContent = 'Connecting…';
     $('wp-join').textContent = 'Joining…'; $('wp-join').disabled = true; $('wp-create').disabled = true;
     try {
@@ -2756,6 +2769,7 @@ function wireWatchParty(ctx) {
     const sn = Date.parse(snap.server_now);
     if (Number.isFinite(sn)) P.offset = sn - Date.now();
     $('wp-entry').hidden = true; $('wp-room').hidden = false;
+    const notice = $('wp-notice'); if (notice) { notice.textContent = P.warn || ''; notice.hidden = !P.warn; }
     $('wp-room-code').textContent = P.code.match(/.{1,4}/g).join(' · '); $('wp-room-code').title = 'Tap to copy code';
     /* Guest starts AT the host's moment (Halo start= / Aurora startAt),
        never at 0 waiting for a sync command that may never come — and
@@ -3219,7 +3233,7 @@ function wireWatchParty(ctx) {
     finish(''); };
   function finish(msg) {
     cleanup(); P.code = ''; P.snap = null; try{sessionStorage.removeItem('lumora_party_restore')}catch(e){} P.msgKey = ''; P.chatPrimed = false;
-    $('wp-room').hidden = true; $('wp-entry').hidden = false;
+    $('wp-room').hidden = true; $('wp-entry').hidden = false; P.warn = ''; const notice = $('wp-notice'); if (notice) { notice.textContent=''; notice.hidden=true; }
     count.hidden = true; markPartySync(false); showError(msg); setOpen(!!msg);
     window.__lumoraParty = null;
     /* Restore the server the viewer was on before the party forced
