@@ -4302,8 +4302,8 @@ html[data-motion="reduced"] .settings-sub-inner{transition:none}
 
 /* Icon 3 aurora orb theme button + smoothness 20270102m */
 #theme-btn{width:42px;height:42px;padding:0;justify-content:center;border-radius:50%}
-#theme-btn .theme-orb{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;filter:drop-shadow(0 0 9px rgba(217,70,239,.75));transition:transform .35s cubic-bezier(.22,1,.36,1),filter .25s ease}
-#theme-btn .theme-orb svg{width:34px;height:34px}
+#theme-btn .theme-orb{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;filter:drop-shadow(0 0 9px rgba(217,70,239,.75));transition:transform .35s cubic-bezier(.22,1,.36,1),filter .25s ease}
+#theme-btn .theme-orb svg{width:38px;height:38px}
 #theme-btn:hover .theme-orb,#theme-btn:focus-visible .theme-orb{transform:rotate(28deg) scale(1.08);filter:drop-shadow(0 0 14px rgba(240,171,252,.95))}
 [data-skin="aurora"] #theme-btn .theme-orb{filter:drop-shadow(0 0 9px rgba(96,165,250,.8))}
 [data-skin="noir"] #theme-btn .theme-orb{filter:drop-shadow(0 0 9px rgba(227,185,89,.85))}
