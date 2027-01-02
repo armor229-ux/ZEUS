@@ -2247,6 +2247,9 @@ async function viewWatch(type, id, season0, episode0) {
     /* Loader must NEVER stick: some embeds never fire iframe load (or fire it
        before listeners attach). Hard cap — reveal player, keep a hint note. */
     loadTimer = setTimeout(() => {
+      if (overlay.playing || autoPlaying) { /* playing: no banner */
+        loadingBox.classList.add('done'); frame.classList.add('ready');
+        if (bufferNote) bufferNote.hidden = true; return; }
       if (!loadingBox.classList.contains('done')) {
         loadingBox.classList.add('done');
         frame.classList.add('ready');
@@ -2293,8 +2296,10 @@ async function viewWatch(type, id, season0, episode0) {
       evServer = 'comet'; event = e.data.event; time = e.data.currentTime; }
     else return;
     if (evServer !== server) return;
-    if (typeof time === 'number' && time >= 0) { switchPos = time; switchAt = Date.now(); }
-    if (event === 'play' || event === 'playing') { switchPaused = false; overlay.setPlaying(true); }
+    if (typeof time === 'number' && time >= 0) { switchPos = time; switchAt = Date.now();
+      if (time > 0.5 && bufferNote) bufferNote.hidden = true; }
+    if (event === 'play' || event === 'playing') { switchPaused = false; overlay.setPlaying(true);
+      if (bufferNote) bufferNote.hidden = true; }
     if (event === 'pause' || event === 'ended') { switchPaused = true; overlay.setPlaying(false); }
   };
   window.addEventListener('message', trackSwitchPos);
@@ -2321,7 +2326,7 @@ async function viewWatch(type, id, season0, episode0) {
      A playing/time event stops the chain and remembers that server
      for this title. A manual server click stops auto immediately.
      Watch Party owns playback there, so auto never runs in a party. */
-  const AUTO_TIMEOUT={atlas:10000,sahara:10000,beamcube:12000,vidora:35000,vidy:45000,binge:35000,cinesrc:35000,comet:45000,blossom:45000};
+  const AUTO_TIMEOUT={atlas:9000,sahara:9000,beamcube:9000,vidora:35000,vidy:45000,binge:35000,cinesrc:35000,comet:45000,blossom:45000};
   const autoOrder=()=>{
     const mapped=!!atlasVideo(type,id,season,episode);
     let order=mapped?['atlas','sahara','comet','vidora','vidy','beamcube','binge','cinesrc','blossom']
@@ -2333,7 +2338,7 @@ async function viewWatch(type, id, season0, episode0) {
       order=[remembered,...order.filter(x=>x!==remembered)];
     return order;
   };
-  let autoOn=false,autoTimer=0,autoToastTimer=0,autoTried=[],autoStartedAt=0,autoPlaying=false;
+  let autoOn=false,autoTimer=0,autoToastTimer=0,autoTried=[],autoStartedAt=0,autoDeadline=0,autoPlaying=false,autoProof={server:'',time:null};
   const partyActive=()=>document.getElementById('wp-room')?.hidden===false
     ||!!new URLSearchParams(location.search).get('party');
   const serverToast=(msg,sticky=false)=>{
@@ -2368,6 +2373,7 @@ async function viewWatch(type, id, season0, episode0) {
   };
   const autoSuccess=()=>{
     overlay.setPlaying(true); /* incl. no-event servers assumed playing */
+    if(bufferNote)bufferNote.hidden=true; /* never banner while playing */
     if(autoPlaying)return; autoPlaying=true;
     clearTimeout(autoTimer);
     rememberWorking();
@@ -2395,15 +2401,26 @@ async function viewWatch(type, id, season0, episode0) {
       : `${serverName(server)} didn't start — trying ${serverName(next)}…`,true);
     const pos=(switchPos>10&&Date.now()-switchAt<20000)?switchPos:null;
     server=next;autoTried.push(next);autoExtended=false;paintServerBtns();
+    autoStartedAt=Date.now();autoDeadline=0;autoProof={server:'',time:null};
     document.dispatchEvent(new CustomEvent('lumora-server-change',{detail:server}));
     if(pos!=null&&server!=='vidy'){play(pos,true);seekAfterSwitch(pos,++switchToken);}
     else{switchToken++;play();}
     armAuto();
   };
-  const armAuto=()=>{
+  const armAuto=(extendToCap=false)=>{
     clearTimeout(autoTimer);
     if(!autoOn||autoPlaying)return;
-    autoStartedAt=Date.now();
+    /* Hard per-attempt deadline anchored at attempt start: internal
+       source cycling / click-inside can never reset it. Multi-source
+       cap is 45s total from start; single-source cap is its 9s
+       timeout, so the skip lands <=10s from the play press. A blur
+       extension only stretches a shorter multi wait up to the 45s
+       cap, never beyond it. */
+    if(!autoStartedAt)autoStartedAt=Date.now();
+    const cap=MULTI_SOURCE_SERVERS.has(server)?45000:(AUTO_TIMEOUT[server]||9000);
+    const want=autoStartedAt+(extendToCap&&MULTI_SOURCE_SERVERS.has(server)
+      ?45000:(AUTO_TIMEOUT[server]||35000));
+    autoDeadline=Math.min(autoStartedAt+cap,Math.max(autoDeadline||0,want));
     /* Patient only where it helps: multi-source servers need time for
        their internal sources to fail over. Single-source servers arm
        the short timeout above. No-event multi servers (Nebula/Blossom)
@@ -2415,12 +2432,13 @@ async function viewWatch(type, id, season0, episode0) {
       if(['vidy','blossom'].includes(server)&&frame.classList.contains('ready')){
         autoSuccess();return;}
       autoNext('timeout');
-    },AUTO_TIMEOUT[server]||35000);
+    },Math.max(0,autoDeadline-Date.now()));
   };
   const startAuto=()=>{
     if(partyActive())return;
     const order=autoOrder();
     autoOn=true;autoPlaying=false;autoExtended=false;autoTried=[order[0]];
+    autoStartedAt=Date.now();autoDeadline=0;autoProof={server:'',time:null};
     if(server!==order[0]){server=order[0];}
     paintServerBtns();
     serverToast(MULTI_SOURCE_SERVERS.has(server)
@@ -2472,6 +2490,19 @@ async function viewWatch(type, id, season0, episode0) {
     if(evServer!==server)return;
     if(event==='pause'||event==='ended'){overlay.setPlaying(false);return;}
     if(event==='play'||event==='playing'||(typeof time==='number'&&time>0.5)){
+      if(bufferNote)bufferNote.hidden=true;
+      /* Sahara (media-not-found screen) and Comet (black internal
+         source cycling) can report play / a saved progress position
+         without actually playing — that false proof stopped the
+         chain and the skip never came. For these two, proof is
+         advancing time across two samples; the hard deadline caps
+         the wait either way. */
+      if(autoOn&&['sahara','comet'].includes(server)){
+        if(typeof time==='number'&&time>0.5){
+          if(autoProof.server===server&&autoProof.time!=null&&time>=autoProof.time+0.4){
+            autoSuccess();return;}
+          autoProof={server,time};}
+        return;}
       autoSuccess();return;}
     if(!autoOn)return;
     if(event==='all-servers-failed'){clearTimeout(autoTimer);autoNext('all-sources-failed');return;}
@@ -2480,7 +2511,8 @@ async function viewWatch(type, id, season0, episode0) {
         clearTimeout(autoTimer);autoNext('media-not-found');return;}
       const waited=Date.now()-autoStartedAt;
       clearTimeout(autoTimer);
-      autoTimer=setTimeout(()=>autoNext('error'),Math.max(0,10000-waited));
+      autoTimer=setTimeout(()=>autoNext('error'),
+        Math.max(0,Math.min(10000-waited,(autoDeadline||Date.now())-Date.now())));
     }
   };
   window.addEventListener('message',autoEvent);
@@ -2502,9 +2534,10 @@ async function viewWatch(type, id, season0, episode0) {
     if(!autoOn||autoPlaying||autoExtended||!frame.isConnected)return;
     if(document.activeElement!==frame)return;
     autoExtended=true;
-    if(MULTI_SOURCE_SERVERS.has(server)){armAuto();
-      serverToast(`Giving ${serverName(server)} more time…`,true);}
-    else serverToast(`Trying ${serverName(server)}…`,true);
+    if(MULTI_SOURCE_SERVERS.has(server)){const before=autoDeadline;armAuto(true);
+      serverToast(autoDeadline>before?`Giving ${serverName(server)} more time…`
+        :`Trying ${serverName(server)} — next server is automatic…`,true);}
+    else serverToast(`Trying ${serverName(server)}…`,true); /* single: no extension, deadline stands */
   });
   document.querySelectorAll('[data-server]').forEach(b => b.onclick = () => {
     const next = b.dataset.server;
