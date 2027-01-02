@@ -1986,6 +1986,14 @@ const ATLAS_BNAT={
 for(const [sn,eps] of Object.entries(ATLAS_BNAT)) eps.forEach((v,i)=>ATLAS_YT[`tv:245594:${sn}:${i+1}`]=v);
 const atlasVideo=(type,id,season,episode)=>ATLAS_YT[type==='tv'?`tv:${id}:${season}:${episode}`:`movie:${id}`]
   || (type==='tv'?ATLAS_YT[`tv:${id}:${season}`]:null) || null;
+/* Internal source structure (Mohamed 2027-01-02): multi-source servers
+   hold several sources/servers inside the player and fail over or let
+   the viewer pick inside, so auto fallback gives them patient time.
+   Evidence: Aurora/Nebula/Eclipse/Nova/Comet/Blossom document multiple
+   internal sources or server switching. Single-source servers
+   (Sahara/Halo/Atlas) have one source: a media-not-found/error skips
+   immediately and no-play gets only a short wait, never 45s. */
+const MULTI_SOURCE_SERVERS=new Set(['vidora','vidy','binge','cinesrc','comet','blossom']);
 const PARTY_SERVERS=['binge','beamcube','cinesrc'];
 const PARTY_NAMES={binge:'eclipse',beamcube:'halo',cinesrc:'nova'};
 const validServer=id=>SERVERS.some(x=>x[0]===id)?id:'vidora';
@@ -2171,7 +2179,10 @@ async function viewWatch(type, id, season0, episode0) {
     clearTimeout(loadTimer); clearTimeout(hintTimer);
     hintTimer = setTimeout(() => {   // third-party buffering: say so, offer the other server
       if (!loadingBox.classList.contains('done'))
-        loadingText.textContent = autoOn ? `Still loading ${serverName(server)} — giving it time, next server is automatic…` : 'Still buffering — if it does not start, switch server below.';
+        loadingText.textContent = autoOn ? (MULTI_SOURCE_SERVERS.has(server)
+          ? `Still loading ${serverName(server)} — giving it time, next server is automatic…`
+          : `Trying ${serverName(server)} — next server is automatic…`)
+          : 'Still buffering — if it does not start, switch server below.';
     }, 6000);
     /* Loader must NEVER stick: some embeds never fire iframe load (or fire it
        before listeners attach). Hard cap — reveal player, keep a hint note. */
@@ -2217,13 +2228,13 @@ async function viewWatch(type, id, season0, episode0) {
     else if (e.origin === 'https://vidora.ac' && e.data?.type === 'PLAYER_EVENT') {
       evServer = 'vidora'; event = e.data.data?.event; time = e.data.data?.currentTime; }
     else if (/^https:\/\/([a-z0-9-]+\.)?autoembed\.me$/.test(e.origin) && e.data?.type === 'PLAYER_EVENT') {
-      evServer = 'sahara'; event = e.data.data?.event; time = e.data.data?.currentTime; }
+      evServer = 'sahara'; event = e.data.data?.event || e.data.data?.player_status; time = e.data.data?.currentTime ?? e.data.data?.player_progress; }
     else if (e.origin === 'https://vidsrc.work' && e.data?.type === 'VIDSRC_PLAYER_EVENT') {
       evServer = 'comet'; event = e.data.event; time = e.data.currentTime; }
     else return;
     if (evServer !== server) return;
     if (typeof time === 'number' && time >= 0) { switchPos = time; switchAt = Date.now(); }
-    if (event === 'play') switchPaused = false;
+    if (event === 'play' || event === 'playing') switchPaused = false;
     if (event === 'pause' || event === 'ended') switchPaused = true;
   };
   window.addEventListener('message', trackSwitchPos);
@@ -2241,13 +2252,16 @@ async function viewWatch(type, id, season0, episode0) {
   };
 
   /* Auto best-server fallback (Mohamed 2027-01-02): start on the best
-     server for the title type, give it real time (some servers hold
-     another server/source picker inside), and only if playback never
-     starts switch to the next best, one by one. A playing/time event
-     stops the chain and remembers that server for this title. A manual
-     server click stops auto immediately. Watch Party owns playback
-     there, so auto never runs in a party. */
-  const AUTO_TIMEOUT={atlas:45000,sahara:45000,comet:45000,vidora:35000,vidy:45000,beamcube:35000,binge:35000,cinesrc:35000,blossom:45000};
+     server for the title type and switch to the next best if playback
+     never starts. Time goes only to multi-source servers (several
+     sources inside need time to fail over / be picked): 35-45s.
+     Single-source servers (Sahara/Halo/Atlas) get a short 10-12s
+     no-play wait, and an explicit media-not-found/error event skips
+     them immediately — one source saying not found will not recover.
+     A playing/time event stops the chain and remembers that server
+     for this title. A manual server click stops auto immediately.
+     Watch Party owns playback there, so auto never runs in a party. */
+  const AUTO_TIMEOUT={atlas:10000,sahara:10000,beamcube:12000,vidora:35000,vidy:45000,binge:35000,cinesrc:35000,comet:45000,blossom:45000};
   const autoOrder=()=>{
     const mapped=!!atlasVideo(type,id,season,episode);
     let order=mapped?['atlas','sahara','comet','vidora','vidy','beamcube','binge','cinesrc','blossom']
@@ -2313,7 +2327,11 @@ async function viewWatch(type, id, season0, episode0) {
         bufferNote.textContent='Every server was tried automatically. Pick a server above to try again.';}
       return;
     }
-    serverToast(`${serverName(server)} didn't start — trying ${serverName(next)}…`,true);
+    serverToast(reason==='media-not-found'
+      ? `${serverName(server)}: media not found — trying ${serverName(next)}…`
+      : reason==='all-sources-failed'
+      ? `${serverName(server)}: all sources failed — trying ${serverName(next)}…`
+      : `${serverName(server)} didn't start — trying ${serverName(next)}…`,true);
     const pos=(switchPos>10&&Date.now()-switchAt<20000)?switchPos:null;
     server=next;autoTried.push(next);autoExtended=false;paintServerBtns();
     document.dispatchEvent(new CustomEvent('lumora-server-change',{detail:server}));
@@ -2325,10 +2343,12 @@ async function viewWatch(type, id, season0, episode0) {
     clearTimeout(autoTimer);
     if(!autoOn||autoPlaying)return;
     autoStartedAt=Date.now();
-    /* Patient by design: nested source pickers inside a server need
-       time. No-event servers (Nebula/Blossom) get the longest wait;
-       if their frame loaded and nothing reported an error, assume it
-       is playing rather than switching away from a working player. */
+    /* Patient only where it helps: multi-source servers need time for
+       their internal sources to fail over. Single-source servers arm
+       the short timeout above. No-event multi servers (Nebula/Blossom)
+       get the longest wait; if their frame loaded and nothing reported
+       an error, assume playing rather than switching away from a
+       working player. */
     autoTimer=setTimeout(()=>{
       if(!autoOn||autoPlaying||!frame.isConnected)return;
       if(['vidy','blossom'].includes(server)&&frame.classList.contains('ready')){
@@ -2342,12 +2362,19 @@ async function viewWatch(type, id, season0, episode0) {
     autoOn=true;autoPlaying=false;autoExtended=false;autoTried=[order[0]];
     if(server!==order[0]){server=order[0];}
     paintServerBtns();
-    serverToast(`Best server first · ${serverName(server)}`,true);
+    serverToast(MULTI_SOURCE_SERVERS.has(server)
+      ? `Best server first · ${serverName(server)}`
+      : `Trying ${serverName(server)}…`,true);
     play();armAuto();
   };
   /* Playback proof: play events, advancing time, YouTube state 1.
-     Explicit error events fail faster, but never before 10s so a
-     nested source picker still gets its chance. */
+     Error handling follows the source structure: a single-source
+     server reporting media-not-found/error is skipped immediately
+     (its only source already answered); a multi-source server keeps
+     a 10s floor so its internal sources can fail over — unless it
+     reports every source failed, which also skips immediately.
+     Cross-origin iframe text ("Media not found") cannot be read, so
+     a silent single-source failure is caught by the short timeout. */
   const autoEvent=e=>{
     if(!frame.isConnected){window.removeEventListener('message',autoEvent);return;}
     let evServer=null,event='',time=null;
@@ -2358,12 +2385,22 @@ async function viewWatch(type, id, season0, episode0) {
     else if(e.origin==='https://cinesrc.st'&&String(e.data?.type||'').startsWith('cinesrc:')){
       evServer='cinesrc';event=e.data.type.slice(8);time=e.data.currentTime;}
     else if(e.origin==='https://vidora.ac'&&e.data?.type==='PLAYER_EVENT'){
-      evServer='vidora';event=e.data.data?.event;time=e.data.data?.currentTime;}
+      evServer='vidora';event=e.data.data?.event||e.data.data?.player_status;
+      time=e.data.data?.currentTime??e.data.data?.player_progress;}
     else if(/^https:\/\/([a-z0-9-]+\.)?autoembed\.me$/.test(e.origin)&&e.data?.type==='PLAYER_EVENT'){
-      evServer='sahara';event=e.data.data?.event;time=e.data.data?.currentTime;}
+      evServer='sahara';event=e.data.data?.event||e.data.data?.player_status;
+      time=e.data.data?.currentTime??e.data.data?.player_progress;}
     else if(e.origin==='https://vidsrc.work'&&e.data?.type==='VIDSRC_PLAYER_EVENT'){
       evServer='comet';event=e.data.event;time=e.data.currentTime;}
-    else if(/youtube(-nocookie)?\.com$/.test(new URL(e.origin).hostname)){
+    else if(e.origin==='https://www.viduki.net'){
+      evServer='vidy';
+      if(e.data?.type==='viduki:all-servers-failed')event='all-servers-failed';
+      else if(e.data?.type==='MEDIA_DATA'){
+        const vals=Object.values(e.data.data||{});
+        const watched=vals.map(v=>v?.progress?.watched).find(v=>typeof v==='number');
+        if(typeof watched==='number')time=watched;}
+      else return;}
+    else if(/youtube(-nocookie)?\.com$/.test((()=>{try{return new URL(e.origin).hostname}catch(err){return ''}})())){
       evServer='atlas';
       try{const d=typeof e.data==='string'?JSON.parse(e.data):e.data;
         if(d?.info?.playerState===1)event='play';
@@ -2373,7 +2410,11 @@ async function viewWatch(type, id, season0, episode0) {
     if(evServer!==server)return;
     if(event==='play'||event==='playing'||(typeof time==='number'&&time>0.5)){
       autoSuccess();return;}
-    if(autoOn&&/error|fail/i.test(String(event))){
+    if(!autoOn)return;
+    if(event==='all-servers-failed'){clearTimeout(autoTimer);autoNext('all-sources-failed');return;}
+    if(/error|fail|not.?found|unavailable/i.test(String(event))){
+      if(!MULTI_SOURCE_SERVERS.has(server)){
+        clearTimeout(autoTimer);autoNext('media-not-found');return;}
       const waited=Date.now()-autoStartedAt;
       clearTimeout(autoTimer);
       autoTimer=setTimeout(()=>autoNext('error'),Math.max(0,10000-waited));
@@ -2388,15 +2429,19 @@ async function viewWatch(type, id, season0, episode0) {
       {event:'listening',id:'lumora-atlas',channel:'widget'}),
       'https://www.youtube-nocookie.com');}catch(e){}
   });
-  /* Clicking inside the player (nested source picker / play button)
-     blurs our window: the viewer is working with this server, so
-     give it more time instead of switching under their hands. */
+  /* Clicking inside the player blurs our window. On a multi-source
+     server the viewer may be using its internal source picker, so
+     give it more time instead of switching under their hands. A
+     single-source server has no picker inside: no extension, the
+     short wait keeps running. */
   let autoExtended=false;
   window.addEventListener('blur',()=>{
     if(!autoOn||autoPlaying||autoExtended||!frame.isConnected)return;
     if(document.activeElement!==frame)return;
-    autoExtended=true;armAuto();
-    serverToast(`Giving ${serverName(server)} more time…`,true);
+    autoExtended=true;
+    if(MULTI_SOURCE_SERVERS.has(server)){armAuto();
+      serverToast(`Giving ${serverName(server)} more time…`,true);}
+    else serverToast(`Trying ${serverName(server)}…`,true);
   });
   document.querySelectorAll('[data-server]').forEach(b => b.onclick = () => {
     const next = b.dataset.server;
