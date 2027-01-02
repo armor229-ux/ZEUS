@@ -2092,6 +2092,7 @@ async function viewWatch(type, id, season0, episode0) {
       </div>
       <div class="server-toast" id="server-toast" role="status" aria-live="polite" hidden><span class="server-toast-dot" aria-hidden="true"></span><span id="server-toast-text"></span></div>
       <button class="wp-fs" id="wp-fs" aria-label="Fullscreen with Watch Party" title="Fullscreen">⛶</button>
+      <div class="overlay-zone overlay-zone-tr" aria-hidden="true"></div><div class="overlay-zone overlay-zone-br" aria-hidden="true"></div>
       <button class="wp-pill" id="wp-pill" aria-expanded="false"><span class="wp-pill-dot" aria-hidden="true"></span>Watch Party<span class="wp-pill-count" id="wp-pill-count" hidden></span></button>
       <section class="wp-panel" id="wp-panel" aria-label="Watch Party" hidden>
         <div class="wp-head"><div><h2>Watch Party</h2></div><button type="button" class="wp-close" id="wp-close" aria-label="Close Watch Party">✕</button></div>
@@ -2138,6 +2139,64 @@ async function viewWatch(type, id, season0, episode0) {
   const loadingText = document.getElementById('player-loading-text');
   let loadTimer = 0, hintTimer = 0;
   const bufferNote = document.getElementById('buffer-note');
+
+  /* Overlay auto-hide (Mohamed): the fullscreen button and Watch
+     Party pill disappear once the movie is playing and show again
+     on hover. Visible before play, while paused, while the party
+     panel is open / chat is being typed in, and while the buttons
+     themselves are hovered or keyboard-focused. Server toasts are
+     separate and never hidden by this. Playing state comes from the
+     same provider events auto-fallback uses; Nebula/Blossom report
+     no play event, so for them a click/tap inside the player (window
+     blur) or the auto-success assumption marks playing. Pointer
+     moves inside a cross-origin iframe never reach this page, so
+     hover = entering the player frame (or the buttons), then an
+     idle fade like real streaming players. */
+  const overlayBox = document.getElementById('player-box');
+  const overlay = { playing: false, timer: 0,
+    blocked() { const panel = document.getElementById('wp-panel'),
+        pill = document.getElementById('wp-pill'), fs = document.getElementById('wp-fs');
+      return (panel && !panel.hidden) || panel?.contains(document.activeElement)
+        || pill?.matches(':hover') || fs?.matches(':hover') || panel?.matches(':hover')
+        || pill?.matches(':focus-visible') || fs?.matches(':focus-visible'); },
+    show() { overlayBox?.classList.remove('overlay-hidden'); },
+    schedule(ms = 2000) { clearTimeout(overlay.timer); if (!overlay.playing) return;
+      overlay.timer = setTimeout(() => {
+        if (!overlay.playing || !overlayBox?.isConnected) return;
+        if (overlay.blocked()) { overlay.schedule(800); return; }
+        overlayBox.classList.add('overlay-hidden'); }, ms); },
+    reveal(ms = 2200) { overlay.show(); overlay.schedule(ms); },
+    setPlaying(v) { overlay.playing = !!v;
+      if (v) overlay.schedule(1800);
+      else { clearTimeout(overlay.timer); overlay.show(); } },
+    reset() { overlay.playing = false; clearTimeout(overlay.timer); overlay.show(); } };
+  if (overlayBox) {
+    overlayBox.addEventListener('pointerenter', () => overlay.reveal(2200));
+    overlayBox.addEventListener('pointerleave', () => overlay.schedule(700));
+    overlayBox.addEventListener('focusin', () => overlay.reveal(2600));
+    overlayBox.addEventListener('touchstart', () => {
+      if (overlayBox.classList.contains('overlay-hidden')) overlay.reveal(2600);
+    }, { passive: true });
+    /* Corner hover zones: while buttons are hidden they cannot be
+       hovered (pointer-events none) and moves inside the cross-origin
+       iframe never reach this page — moving to a corner where a
+       button lives reveals them, then the zones switch off. */
+    overlayBox.querySelectorAll('.overlay-zone').forEach(z =>
+      z.addEventListener('pointerenter', () => overlay.reveal(2600)));
+    ['wp-pill', 'wp-fs', 'wp-panel'].forEach(id2 => {
+      const el = document.getElementById(id2); if (!el) return;
+      el.addEventListener('pointerenter', () => overlay.reveal(2600));
+      el.addEventListener('pointerleave', () => overlay.schedule(1400)); });
+  }
+  /* No-play-event servers (Nebula/Blossom): clicking/tapping inside
+     the player blurs this window — treat that as playing and fade
+     the buttons; hover/tap brings them back. Event servers rely on
+     their real play/pause events instead, so a pause click there
+     keeps the buttons visible. */
+  window.addEventListener('blur', () => {
+    if (!started || document.activeElement !== frame || !frame.isConnected) return;
+    if (['vidy', 'blossom'].includes(server)) { overlay.show(); overlay.setPlaying(true); }
+  });
   frame.addEventListener('load', () => {
     clearTimeout(loadTimer); clearTimeout(hintTimer);
     loadingBox.classList.add('done');
@@ -2147,6 +2206,7 @@ async function viewWatch(type, id, season0, episode0) {
   let started = false;
   const play = (startAt, autoplay) => {
     started = true;
+    overlay.reset(); /* buttons visible while loading / before play */
     const atlasCard = document.getElementById('atlas-unavailable');
     if (server === 'atlas' && !atlasVideo(type,id,season,episode)) {
       document.getElementById('player-gate')?.remove();
@@ -2234,8 +2294,8 @@ async function viewWatch(type, id, season0, episode0) {
     else return;
     if (evServer !== server) return;
     if (typeof time === 'number' && time >= 0) { switchPos = time; switchAt = Date.now(); }
-    if (event === 'play' || event === 'playing') switchPaused = false;
-    if (event === 'pause' || event === 'ended') switchPaused = true;
+    if (event === 'play' || event === 'playing') { switchPaused = false; overlay.setPlaying(true); }
+    if (event === 'pause' || event === 'ended') { switchPaused = true; overlay.setPlaying(false); }
   };
   window.addEventListener('message', trackSwitchPos);
   const seekAfterSwitch = (pos, token) => {
@@ -2307,6 +2367,7 @@ async function viewWatch(type, id, season0, episode0) {
     store.set('lumora_server_memory',mem);
   };
   const autoSuccess=()=>{
+    overlay.setPlaying(true); /* incl. no-event servers assumed playing */
     if(autoPlaying)return; autoPlaying=true;
     clearTimeout(autoTimer);
     rememberWorking();
@@ -2404,10 +2465,12 @@ async function viewWatch(type, id, season0, episode0) {
       evServer='atlas';
       try{const d=typeof e.data==='string'?JSON.parse(e.data):e.data;
         if(d?.info?.playerState===1)event='play';
+        if(d?.info?.playerState===2)event='pause';
         if(d?.event==='onError')event='error';}catch(err){}
     }
     else return;
     if(evServer!==server)return;
+    if(event==='pause'||event==='ended'){overlay.setPlaying(false);return;}
     if(event==='play'||event==='playing'||(typeof time==='number'&&time>0.5)){
       autoSuccess();return;}
     if(!autoOn)return;

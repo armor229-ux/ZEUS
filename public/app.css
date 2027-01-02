@@ -4642,3 +4642,14 @@ html{scroll-padding-top:164px}
 .server-panel{position:static;top:auto;z-index:auto}
 [data-theme="bright"] .studio-copy,[data-theme="bright"] .server-head{
   background:none}
+
+/* Player overlay auto-hide (Mohamed): fullscreen + Watch Party
+   buttons fade out silk-smooth once the movie is playing, return
+   on hover. Toasts and the party panel are never hidden by this. */
+.player .wp-pill,.player .wp-fs{transition:opacity .45s cubic-bezier(.22,1,.36,1),transform .18s ease,box-shadow .18s ease,background .16s ease,visibility 0s}
+.player.overlay-hidden .wp-pill,.player.overlay-hidden .wp-fs{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .45s cubic-bezier(.22,1,.36,1),transform .18s ease,box-shadow .18s ease,background .16s ease,visibility 0s linear .45s}
+@media (prefers-reduced-motion:reduce){.player .wp-pill,.player .wp-fs,.player.overlay-hidden .wp-pill,.player.overlay-hidden .wp-fs{transition:none}}
+.overlay-zone{position:absolute;z-index:7;pointer-events:none}
+.overlay-zone-tr{top:0;right:0;width:230px;height:66px}
+.overlay-zone-br{bottom:0;right:0;width:96px;height:66px}
+.player.overlay-hidden .overlay-zone{pointer-events:auto}
