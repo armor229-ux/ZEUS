@@ -4299,3 +4299,31 @@ html[data-motion="reduced"] .settings-sub-inner{transition:none}
 #theme-btn{width:auto;padding:0 12px;gap:7px;display:inline-flex;align-items:center}
 #theme-btn svg{width:19px;height:19px;flex:none}
 @media(max-width:1100px){.theme-btn-label{display:none}#theme-btn{padding:0 9px}}
+
+/* Icon 3 aurora orb theme button + smoothness 20270102m */
+#theme-btn{width:42px;height:42px;padding:0;justify-content:center;border-radius:50%}
+#theme-btn .theme-orb{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;filter:drop-shadow(0 0 9px rgba(217,70,239,.75));transition:transform .35s cubic-bezier(.22,1,.36,1),filter .25s ease}
+#theme-btn .theme-orb svg{width:34px;height:34px}
+#theme-btn:hover .theme-orb,#theme-btn:focus-visible .theme-orb{transform:rotate(28deg) scale(1.08);filter:drop-shadow(0 0 14px rgba(240,171,252,.95))}
+[data-skin="aurora"] #theme-btn .theme-orb{filter:drop-shadow(0 0 9px rgba(96,165,250,.8))}
+[data-skin="noir"] #theme-btn .theme-orb{filter:drop-shadow(0 0 9px rgba(227,185,89,.85))}
+@media(max-width:760px){#theme-btn{width:40px;height:40px}#theme-btn .theme-orb,#theme-btn .theme-orb svg{width:31px;height:31px}}
+/* Smoothness: skip offscreen section rendering, contain cards, pause ambient anims when tab hidden */
+#app .section{content-visibility:auto;contain-intrinsic-size:auto 560px}
+#app .section:first-of-type{content-visibility:visible}
+.card,.top-card,.poster-card{contain:layout paint}
+html.tab-hidden *,html.tab-hidden *::before,html.tab-hidden *::after{animation-play-state:paused!important}
+@media (prefers-reduced-motion:reduce){#theme-btn .theme-orb{transition:none}}
+
+/* Audit fixes 20270102m: honest server dots, studio block, settings overflow */
+.server-state-dot{background:#8b93a7!important;box-shadow:none!important}
+.server-btn.active .server-state-dot{background:#34d399!important;box-shadow:0 0 8px rgba(52,211,153,.9)!important}
+.studio-pop{max-height:min(72svh,620px);overflow-y:auto;overscroll-behavior:contain}
+.settings-overlay{padding:12px}
+.settings-card{width:min(600px,calc(100vw - 24px));max-width:calc(100vw - 24px);overflow-x:hidden;box-sizing:border-box}
+.settings-card.wide{width:min(760px,calc(100vw - 24px))}
+.settings-card *{min-width:0}
+.settings-card .seg,.settings-card .theme-picker,.settings-card .chips{flex-wrap:wrap;max-width:100%}
+.settings-line,.settings-row{flex-wrap:wrap}
+.settings-line>div,.settings-row-text{flex:1 1 180px}
+@media(max-width:640px){.settings-card{width:calc(100vw - 16px);max-width:calc(100vw - 16px);padding:26px 18px}.settings-overlay{padding:8px}}

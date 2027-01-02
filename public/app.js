@@ -1,4 +1,5 @@
 'use strict';
+document.addEventListener('visibilitychange',()=>document.documentElement.classList.toggle('tab-hidden',document.hidden));
 /* LUMORA clean — TMDB data, third-party playback, local accounts.
    Logic reused from production; UI rebuilt from zero. */
 const API_KEY = '713e5af0bbfe1f11c6dca936987279ad';
@@ -318,9 +319,9 @@ const railClaimer = (seed = []) => {
 };
 const setTitle = t => { document.title = t ? `${t} — Lumora` : 'Lumora — Watch Movies & Series'; };
 /* Hide 0.0 — an unrated title shows no star, never a fake-looking zero. */
-const rating = (m, suffix = '') => (m.vote_average > 0)
+const rating = (m, suffix = '') => (m.vote_average > 0 && released(m) && (m.vote_count == null || m.vote_count >= 5))
   ? `<span><span class="star">★</span> ${m.vote_average.toFixed(1)}${suffix}</span>` : '';
-const ratingText = m => (m.vote_average > 0) ? ` · ★ ${m.vote_average.toFixed(1)}` : '';
+const ratingText = m => (m.vote_average > 0 && released(m) && (m.vote_count == null || m.vote_count >= 5)) ? ` · ★ ${m.vote_average.toFixed(1)}` : '';
 /* Meta line with each fact once — a year must never render twice
    ("2021 · 2021" seen in Mohamed's Chrome audit). */
 const metaLine = (m, facts) => rating(m) + [...new Set(facts.map(f => String(f || '').trim()).filter(Boolean))]
@@ -925,7 +926,7 @@ async function showStudioPop(tile, sheet) {
   studioPop.setAttribute('role', 'dialog');
   studioPop.setAttribute('aria-label', name + (isNetwork ? ' series' : ' movies'));
   tile.setAttribute('aria-controls', 'studio-pop');
-  const head = `<div class="studio-pop-head"><b>${esc(name)}</b><span>${isNetwork ? 'Top series' : 'Biggest titles'}</span>${sheet ? '<button class="studio-pop-x" aria-label="Close">✕</button>' : ''}</div>`;
+  const head = `<div class="studio-pop-head"><b>${esc(name)}</b><span>${isNetwork ? 'Top series' : 'Biggest titles'}</span><button class="studio-pop-x" aria-label="Close">✕</button></div>`;
   if (switching) {
     /* Keep old titles visible while new ones load — no skeleton flash/flicker */
     const oldHead = studioPop.querySelector('.studio-pop-head');
@@ -991,7 +992,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && studioPop)
 let studioScrollRaf = 0;
 addEventListener('scroll', () => {
   if (!studioPop || studioPop.classList.contains('sheet') || !studioPopTile) return;
-  if (Math.abs(scrollY - studioOpenScrollY) > 56) { closeStudioPop(); return; }
+  if (Math.abs(scrollY - studioOpenScrollY) > 8) { closeStudioPop(); return; }
   if (!studioScrollRaf) studioScrollRaf = requestAnimationFrame(() => {
     studioScrollRaf = 0;
     if (studioPop && studioPopTile) positionStudioPop(studioPopTile);
@@ -1255,7 +1256,8 @@ function regionCurate(items, kind, byRating = false) {
     if (base) seenTitle.add(base);
     /* French-language co-productions filmed in Morocco leaked into
        Moroccan rails (Survivre/C.R.A.Z.Y.); require real audience. */
-    if (kind === 'moroccan' && m.original_language === 'fr' && (m.vote_count || 0) < 8) return false;
+    if (kind === 'moroccan' && m.original_language === 'fr' && ((m.vote_count || 0) < 25 || (m.origin_country && m.origin_country.length && !m.origin_country.includes('MA')))) return false;
+    if (kind === 'moroccan' && m.origin_country && m.origin_country.length && !m.origin_country.includes('MA')) return false;
     /* Dated + established only: a missing/future date must never lead
        a Moroccan/Hindi rail or hero (Survive 2026 in Mohamed's test). */
     const date = m && (m.release_date || m.first_air_date || '');
@@ -1277,24 +1279,25 @@ function regionCurate(items, kind, byRating = false) {
    TMDB spells Farkous "Ferkous" and Bnat Lalla Mannana only in Arabic,
    so Latin/Darija queries found nothing. Aliases resolve to the real
    TMDB person/title; person filmography comes from combined credits. */
-const normSearch = q => String(q||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N} ]/gu,' ').replace(/\s+/g,' ').trim();
+const normSearch = q => String(q||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u064b-\u0652\u0640]/g,'').replace(/[إأآا]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/[^\p{L}\p{N} ]/gu,' ').replace(/\s+/g,' ').trim();
 const SEARCH_ALIASES = [
   [/farkous|ferkous|فركوس/, ['Abdellah Ferkous','عبد الله فركوس']],
   [/said naciri|saïd naciri|سعيد الناصري|الناصري/, ['Saïd Naciri']],
-  [/bnat lalla|banat lalla|bnate lalla|lalla mannana|lalla manana|lalla mennana|بنات لالة|لالة منانة/, ['بنات لالة منانة']],
+  [/bnat lalla|banat lalla|bnate lalla|lalla mannana|lalla manana|lalla mennana|بنات لال[ةه]|لال[ةه] منان[ةه]|بنات لاله/, ['بنات لالة منانة']],
   [/weld mo|ould mo|weld mou|ولد مو/, ["His Mother's Son",'ولد مو']],
   [/lalla fatima|لالة فاطمة/, ['Lalla Fatima']],
   [/kabour|كبور/, ['Kabour and Lahbib']],
   [/salamat abou|salamat abu|سلامات/, ['Salamat Abu Al Banat']]
 ];
-const searchAliases = q => { const n=normSearch(q); const out=[];
+const searchAliases = q => { const n=normSearch(q); const out=[]; const raw=String(q||'');
   for (const [re,vals] of SEARCH_ALIASES) if (re.test(n)||re.test(String(q||''))) out.push(...vals);
   return [...new Set(out)]; };
-function creditCurate(items) {
+function creditCurate(items, moroccanOnly=false) {
   const seen=new Set();
   return (items||[]).filter(m=>{
     const date=m&&(m.release_date||m.first_air_date||'');
     if(!m||m.adult||ADULT_TITLE.test(titleOf(m))||!m.poster_path||!date||date>ESTABLISHED) return false;
+    if(moroccanOnly && !(m.original_language==='ar' || (m.origin_country||[]).includes('MA'))) return false;
     const k=keyOf(m); if(seen.has(k)) return false; seen.add(k);
     if((m.genre_ids||[]).some(g=>JUNK_GENRES.has(g))) return false;
     return true;
@@ -1335,7 +1338,7 @@ const localStarsShelf = () => `<section class="section"><div class="section-head
   <div class="mood-chips">${LOCAL_STARS.map(st=>`<a class="mood-chip" href="#/search/${encodeURIComponent(st.name)}">${esc(st.ar||st.name)}</a>`).join('')}</div></section>`;
 async function personById(id, language) {
   const c=await tmdb(`/person/${id}/combined_credits`, language?{language}:{}).catch(()=>({cast:[],crew:[]}));
-  return creditCurate([...(c.cast||[]),...(c.crew||[])].map(m=>({...m,media_type:m.media_type||(m.title?'movie':'tv')})));
+  return creditCurate([...(c.cast||[]),...(c.crew||[])].map(m=>({...m,media_type:m.media_type||(m.title?'movie':'tv')})), language==='ar');
 }
 async function personFilmography(queries, fallbackId, language) {
   let person=null;
@@ -1348,7 +1351,7 @@ async function personFilmography(queries, fallbackId, language) {
   const id=(person&&person.id)||fallbackId;
   if(!id) return {person:null,films:[]};
   const c=await tmdb(`/person/${id}/combined_credits`, language?{language}:{}).catch(()=>({cast:[],crew:[]}));
-  const films=creditCurate([...(c.cast||[]),...(c.crew||[])].map(m=>({...m,media_type:m.media_type||(m.title?'movie':'tv')})));
+  const films=creditCurate([...(c.cast||[]),...(c.crew||[])].map(m=>({...m,media_type:m.media_type||(m.title?'movie':'tv')})), language==='ar');
   return {person:person||{id},films};
 }
 /* Official local TV sources only (verified ownership): Forja is SNRT's
@@ -1429,8 +1432,8 @@ async function viewRegion(kind) {
   const dramaRail = claim(mixed.filter(m => (m.genre_ids || []).includes(18) && !(m.genre_ids || []).includes(35)));
   const comedyRail = claim(mixed.filter(m => (m.genre_ids || []).includes(35) && !(m.genre_ids || []).some(g => [53, 80, 27].includes(g))));
   const localRail = isMA ? claim(regionCurate([...comedyM.results, ...comedyS.results], kind)) : [];
-  const tv2mRail = isMA ? creditCurate(tv2m.results.map(m=>({...m,media_type:'tv'}))).slice(0,14) : [];
-  const tvAoulaRail = isMA ? creditCurate(tvAoula.results.map(m=>({...m,media_type:'tv'}))).slice(0,14) : [];
+  const tv2mRail = isMA ? creditCurate(tv2m.results.map(m=>({...m,media_type:'tv'})),true).slice(0,14) : [];
+  const tvAoulaRail = isMA ? creditCurate(tvAoula.results.map(m=>({...m,media_type:'tv'})),true).slice(0,14) : [];
   const saidRail = isMA ? (said.films||[]).slice(0,14) : [];
   const farkousRail = isMA ? (farkous.films||[]).slice(0,14) : [];
   const greatRail = claim(regionCurate(mixed, kind, true)
@@ -1751,19 +1754,23 @@ async function viewSearch(q = '') {
     }
     status.textContent = `Searching for “${query}”…`;
     const aliases = searchAliases(query);
+    const isAr = /[\u0600-\u06FF]/.test(query);
+    const langP = isAr ? { language: 'ar-SA' } : {};
     const [data, peopleData, ...aliasData] = await Promise.all([
-      tmdb('/search/multi', { query }).catch(()=>({results:[]})),
-      tmdb('/search/person', { query }).catch(()=>({results:[]})),
-      ...aliases.map(a => tmdb('/search/multi', { query: a }).catch(()=>({results:[]}))),
+      tmdb('/search/multi', { query, ...langP }).catch(()=>({results:[]})),
+      tmdb('/search/person', { query, ...langP }).catch(()=>({results:[]})),
+      ...(isAr ? [tmdb('/search/multi', { query }).catch(()=>({results:[]}))] : []),
+      ...aliases.map(a => tmdb('/search/multi', { query: a, ...(/[\u0600-\u06FF]/.test(a)?{language:'ar-SA'}:{}) }).catch(()=>({results:[]}))),
       ...aliases.map(a => tmdb('/search/person', { query: a }).catch(()=>({results:[]})))
     ]);
     if (my !== token) return;   // a newer keystroke already won
+    const extraTitles = isAr ? (aliasData.shift()?.results||[]) : [];
     const half = Math.ceil(aliasData.length/2);
-    const aliasTitles = aliasData.slice(0,half).flatMap(d=>d.results||[]);
+    const aliasTitles = [...extraTitles, ...aliasData.slice(0,half).flatMap(d=>d.results||[])];
     const aliasPeople = aliasData.slice(half).flatMap(d=>d.results||[]);
     data.results = [...(data.results||[]), ...aliasTitles];
-    const qn = query.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-    const score = m => { const t=(titleOf(m)+' '+(m.original_title||m.original_name||'')).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    const qn = normSearch(query);
+    const score = m => { const t=normSearch(titleOf(m)+' '+(m.original_title||m.original_name||''));
       const words=qn.split(/\s+/).filter(Boolean);
       if(t===qn) return 1000; if(t.startsWith(qn)) return 800; if(t.includes(qn)) return 600;
       const hit=words.filter(w=>t.includes(w)).length; return hit? hit/words.length*400 : 0; };
@@ -2071,13 +2078,14 @@ async function viewWatch(type, id, season0, episode0) {
       if (lbl) lbl.textContent = `S${season} · E${episode}`;
       clearTimeout(loadTimer); clearTimeout(hintTimer);
       loadingBox.classList.add('done');
-      frame.removeAttribute('src'); frame.classList.remove('ready');
+      frame.removeAttribute('src'); frame.src='about:blank'; frame.style.visibility='hidden'; frame.classList.remove('ready');
       if (bufferNote) bufferNote.hidden = true;
       if (atlasCard) atlasCard.hidden = false;
       setHashSilently(type === 'tv' ? `#/watch/tv/${id}/${season}/${episode}` : `#/watch/movie/${id}`, false);
       return;
     }
     if (atlasCard) atlasCard.hidden = true;
+    frame.style.visibility='';
     document.getElementById('player-gate')?.remove();
     document.getElementById('player-box')?.classList.add('started');
     document.querySelector('.player-poster')?.classList.add('gone');
@@ -2671,7 +2679,8 @@ function wireWatchParty(ctx) {
     const name = mk.body.slice(MARKER.length).trim();
     return Object.keys(PARTY_NAMES).find(k => PARTY_NAMES[k] === name) || 'beamcube'; }
   function enter(snap) {
-    P.code = snap.room.code; P.snap = snap; P.host = snap.you === snap.room.host_id;
+    P.code = snap.room.code;
+    try{ sessionStorage.setItem('lumora_party_restore', JSON.stringify({code:P.code,ps:PARTY_NAMES[P.partyServer]||'halo',type:ctx.type,id:String(ctx.id),at:Date.now()})); }catch(e){} P.snap = snap; P.host = snap.you === snap.room.host_id;
     /* Initial-sync speed: resolve the host's server from the join
        snapshot BEFORE the first embed load. A code-joiner previously
        loaded the guessed server, then apply() saw the marker and
@@ -3141,14 +3150,19 @@ function wireWatchParty(ctx) {
     try { await rpc(P.host ? 'zeus_party_end' : 'zeus_party_leave', { p_code: P.code }); } catch (e) {}
     finish(''); };
   function finish(msg) {
-    cleanup(); P.code = ''; P.snap = null; P.msgKey = ''; P.chatPrimed = false;
+    cleanup(); P.code = ''; P.snap = null; try{sessionStorage.removeItem('lumora_party_restore')}catch(e){} P.msgKey = ''; P.chatPrimed = false;
     $('wp-room').hidden = true; $('wp-entry').hidden = false;
     count.hidden = true; markPartySync(false); showError(msg); setOpen(!!msg);
     window.__lumoraParty = null;
     if (ctx.syncServerUi) ctx.syncServerUi();
   }
   const invite = normCode(new URLSearchParams(location.search).get('party') || '');
-  if (invite) { $('wp-code').value = invite; setOpen(true); begin('join', invite); }
+  let restoreCode = '';
+  try{ const r=JSON.parse(sessionStorage.getItem('lumora_party_restore')||'null');
+    if(r && r.type===ctx.type && String(r.id)===String(ctx.id) && Date.now()-r.at < 6*3600e3) restoreCode=normCode(r.code);
+    else if(r) sessionStorage.removeItem('lumora_party_restore'); }catch(e){}
+  const joinCode = invite || restoreCode;
+  if (joinCode) { $('wp-code').value = joinCode; setOpen(true); begin('join', joinCode); }
 }
 
 /* ---------- Settings / profiles / account ---------- */
@@ -3175,8 +3189,11 @@ const displayName = (name, fallback = 'Guest') => cleanName(name) || fallback;
 /* Extra themes (2027-01-02): Original default/restored; Aurora/Noir opt-in. */
 const SKINS=[['original','Original','linear-gradient(135deg,#7c3aed,#c026d3)'],['aurora','Aurora Glass','linear-gradient(135deg,#93c5fd,#b45cff)'],['noir','Cinema Noir','linear-gradient(135deg,#e3b959,#7c3aed)']];
 function currentSkin(){const v=document.documentElement.dataset.skin;return SKINS.some(x=>x[0]===v)?v:'original'}
-function setSkin(v){if(!SKINS.some(x=>x[0]===v))v='original';document.documentElement.dataset.skin=v;try{localStorage.setItem('lumora_skin',v)}catch(e){}
+function setSkin(v){if(!SKINS.some(x=>x[0]===v))v='original';
+  try{ if(currentSkin()==='original') localStorage.setItem('lumora_theme_original',document.documentElement.dataset.theme==='bright'?'bright':'dark'); }catch(e){}
+  document.documentElement.dataset.skin=v;try{localStorage.setItem('lumora_skin',v)}catch(e){}
   if(v==='aurora')setTheme('bright');else if(v==='noir')setTheme('dark');
+  else { let t='dark'; try{t=localStorage.getItem('lumora_theme_original')||'dark'}catch(e){} setTheme(t==='bright'?'bright':'dark'); }
   const b=document.getElementById('theme-btn');if(b)b.title='Theme: '+SKINS.find(x=>x[0]===v)[1];try{paintThemeMenu()}catch(e){}}
 function cycleSkin(){const i=SKINS.findIndex(x=>x[0]===currentSkin());setSkin(SKINS[(i+1)%SKINS.length][0])}
 function themePickerHtml(){const cur=currentSkin();return `<span class="theme-picker" role="group" aria-label="Theme">${SKINS.map(([v,label,sw])=>`<button type="button" class="theme-chip${v===cur?' active':''}" data-skin="${v}" aria-pressed="${v===cur}"><span class="sw" style="background:${sw}"></span>${label}</button>`).join('')}</span>`}
@@ -3277,7 +3294,7 @@ function viewSettings() {
   };
   const wireSwitch = (id, fn) => { const el = document.getElementById(id);
     if (el) el.onclick = () => fn(el.getAttribute('aria-checked') !== 'true'); };
-  wireSwitch('theme-switch', on => { setSkin('original'); setTheme(on ? 'bright' : 'dark'); viewSettings(); });
+  wireSwitch('theme-switch', on => { const sk=currentSkin(); if(sk==='aurora'||sk==='noir') setSkin(on?'aurora':'noir'); else setTheme(on ? 'bright' : 'dark'); viewSettings(); });
   wireSwitch('motion-switch', on => {
     setPref('reduceMotion', on);
     if (on) document.documentElement.dataset.motion = 'reduced'; else delete document.documentElement.dataset.motion;
@@ -3712,7 +3729,7 @@ function paintSettings(view, section = '') {
   });
   card.querySelectorAll('[data-switch]').forEach(el => el.onclick = () => {
     const on = el.getAttribute('aria-checked') !== 'true', k = el.dataset.switch;
-    if (k === 'theme') { setSkin('original'); setTheme(on ? 'bright' : 'dark'); }
+    if (k === 'theme') { const sk=currentSkin(); if(sk==='aurora'||sk==='noir') setSkin(on?'aurora':'noir'); else setTheme(on ? 'bright' : 'dark'); }
     else if (k === 'motion') { setPref('reduceMotion', on);
       if (on) document.documentElement.dataset.motion = 'reduced'; else delete document.documentElement.dataset.motion; }
     else if (k === 'hero') setPref('heroRotate', on);
