@@ -2166,7 +2166,15 @@ async function viewWatch(type, id, season0, episode0) {
         if (overlay.blocked()) { overlay.schedule(800); return; }
         overlayBox.classList.add('overlay-hidden'); }, ms); },
     reveal(ms = 2200) { overlay.show(); overlay.schedule(ms); },
-    setPlaying(v) { overlay.playing = !!v;
+    /* Idempotent: providers stream time/state events several times a
+       second while playing (Aurora especially). Only the
+       paused->playing transition may arm the 1.8s hide timer —
+       re-arming on every event reset it forever, so the buttons
+       never faded on Aurora while sparse-event servers hid fine.
+       Hover/idle timing is owned by reveal()/schedule() callers. */
+    setPlaying(v) { v = !!v;
+      if (v === overlay.playing) return;
+      overlay.playing = v;
       if (v) overlay.schedule(1800);
       else { clearTimeout(overlay.timer); overlay.show(); } },
     reset() { overlay.playing = false; clearTimeout(overlay.timer); overlay.show(); } };
