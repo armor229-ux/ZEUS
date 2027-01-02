@@ -4612,3 +4612,33 @@ html{scroll-padding-top:164px}
   color:#ffe4e6!important;font-size:13.5px;font-weight:700;line-height:1.5}
 .wp-error:empty{display:none}
 [data-theme="bright"] .wp-error{background:#fff1f2;border-color:#fda4af;color:#881337!important}
+
+/* Detail audit 20270102u: Moroccan hero clip, sticky overlap, theme keys */
+/* Moroccan hero: the -webkit-box line-clamp (overflow:hidden) clipped
+   Arabic glyph side-bearings/ascenders at the RTL start edge. Arabic
+   hero title is a plain block, never clamped, with inline glyph room
+   and a taller line box; body keeps a clear inset from hero edge. */
+.region-ar .hero-body{padding-inline-start:clamp(28px,4.5vw,84px);
+  padding-inline-end:clamp(28px,4.5vw,84px)}
+.region-ar .hero h1{display:block;-webkit-line-clamp:unset;
+  -webkit-box-orient:initial;overflow:visible;text-overflow:clip;
+  line-height:1.18;padding-inline:.14em;box-sizing:border-box;
+  max-width:100%;text-wrap:wrap}
+.region-ar .hero h1 .accent{display:block;padding-inline:.06em;
+  overflow:visible}
+@media(max-width:760px){.region-ar .hero-body{padding-inline-start:26px;
+  padding-inline-end:26px}}
+/* Sticky overlap root fix: sticky Studio/server headings and the
+   sticky server panel slid OVER tiles/cards while scrolling (glass
+   bar hiding logos/labels). Headings/panel are static again and
+   scroll with the page; scroll-margin keeps anchor jumps clear of
+   the floating navbar. */
+.studio-copy{position:static;top:auto;z-index:auto;padding:0;
+  margin-inline:0;background:none;backdrop-filter:none;
+  -webkit-backdrop-filter:none}
+.server-head{position:static;top:auto;z-index:auto;padding:0;
+  margin:0 0 14px;background:none;backdrop-filter:none;
+  -webkit-backdrop-filter:none}
+.server-panel{position:static;top:auto;z-index:auto}
+[data-theme="bright"] .studio-copy,[data-theme="bright"] .server-head{
+  background:none}

@@ -3937,8 +3937,29 @@ themeBtn.onclick=e=>{e.stopPropagation();clearTimeout(themeCloseTimer);
 themeBtn.parentElement.addEventListener('mouseenter',()=>{if(Date.now()-themeNavAt<700)return;clearTimeout(themeCloseTimer);openThemeMenu()});
 themeBtn.parentElement.addEventListener('mouseleave',()=>{if(!themePinned)themeCloseTimer=setTimeout(closeThemeMenu,220)});
 document.addEventListener('click',e=>{if(!e.target.closest('.theme-wrap'))shutThemeMenu()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')shutThemeMenu()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){const inMenu=themeMenu.contains(document.activeElement);shutThemeMenu();if(inMenu)themeBtn.focus({preventScroll:true})}});
 window.addEventListener('hashchange',()=>{themeNavAt=Date.now();clearTimeout(themeCloseTimer);shutThemeMenu();themeMenu.classList.remove('open');themeMenu.hidden=true});
+/* Theme menu keyboard: ArrowUp/Down/Home/End move between themes
+   (wrap), never scroll the page behind the open menu. */
+document.addEventListener('keydown',e=>{
+  if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key))return;
+  const t=e.target;
+  if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable))return;
+  const menuOpen=!themeMenu.hidden&&themeMenu.classList.contains('open');
+  const onBtn=t===themeBtn||themeBtn.contains(t);
+  if(!menuOpen&&!onBtn)return;
+  e.preventDefault();e.stopPropagation();
+  if(!menuOpen){themePinned=true;openThemeMenu()}
+  const items=[...themeMenu.querySelectorAll('button[data-skin]')];
+  if(!items.length)return;
+  const cur=items.indexOf(document.activeElement);
+  let next;
+  if(e.key==='Home')next=0;
+  else if(e.key==='End')next=items.length-1;
+  else if(cur<0)next=e.key==='ArrowDown'?0:items.length-1;
+  else next=(cur+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;
+  items[next].focus({preventScroll:true});
+},true);
 paintThemeMenu();
 document.addEventListener('click', e => { const c = e.target.closest && e.target.closest('button[data-skin]');
   if (!c) return; setSkin(c.dataset.skin);
