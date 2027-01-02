@@ -2645,7 +2645,8 @@ function wireWatchParty(ctx) {
   const setOpen = open => { pill.setAttribute('aria-expanded', String(open));
     clearTimeout(closeAnim);
     if (open) { panel.hidden = false;
-      requestAnimationFrame(() => requestAnimationFrame(() => panel.classList.add('open'))); }
+      requestAnimationFrame(() => requestAnimationFrame(() => { panel.classList.add('open');
+        const box = $('wp-chat'); if (box) box.scrollTop = box.scrollHeight; })); }
     else { panel.classList.remove('open');
       /* Let the quick fade/slide-out finish before hiding. */
       closeAnim = setTimeout(() => { if (!panel.classList.contains('open')) panel.hidden = true; }, 190); } };
@@ -2859,10 +2860,15 @@ function wireWatchParty(ctx) {
     if (msgs) P.chatPrimed = true;
     if (incoming) LumoraSound.play('message');
     const box = $('wp-chat'); if (!box) return;
+    /* Chat scroll: follow new messages only when already near the
+       bottom (or own pending send) — never yank a reader of history. */
+    const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 72;
+    const ownPending = all.some(m => m.tmp);
     box.innerHTML = all.length ? all.map(m =>
       `<p${m.tmp ? ' class="wp-pending"' : ''}><b>${esc(m.name || 'Guest')}</b> ${esc(m.body || '')}${m.tmp ? ' <span class="wp-tick">✓</span>' : ''}</p>`).join('')
       : '<p class="wp-chat-empty">No messages yet — say hello to the room.</p>';
-    requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; }); }
+    if (nearBottom || ownPending || !oldKeys.size)
+      requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; }); }
   function apply(snap) {
     if (!snap || !snap.room || snap.room.code !== P.code) return;
     if (snap.room.ended) return finish('This party has ended.');
@@ -3541,7 +3547,8 @@ function closeSettingsCard() {
 }
 function openSettingsCard(view = 'settings') {
   closeProfileMenu();
-  if (settingsOverlay) { paintSettings(view); return; }
+  /* Subtitles expanded on open: Playback is the default open section. */
+  if (settingsOverlay) { paintSettings(view, view === 'settings' ? 'playback' : ''); return; }
   settingsReturnFocus = document.activeElement;
   settingsOverlay = document.createElement('div');
   settingsOverlay.className = 'settings-overlay';
@@ -3551,7 +3558,7 @@ function openSettingsCard(view = 'settings') {
   settingsOverlay.addEventListener('click', e => { if (e.target.hasAttribute('data-close')) closeSettingsCard(); });
   const cardEl = settingsOverlay.querySelector('.settings-card');
   cardEl.addEventListener('scroll', () => cardEl.classList.toggle('scrolled', cardEl.scrollTop > 4), { passive: true });
-  paintSettings(view);
+  paintSettings(view, view === 'settings' ? 'playback' : '');
 }
 document.addEventListener('keydown', e => {
   if (!settingsOverlay) return;
