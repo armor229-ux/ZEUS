@@ -434,7 +434,7 @@ function hselPick(el, opt) {
     if (on && !chk) o.insertAdjacentHTML('beforeend', '<span class="hsel-check" aria-hidden="true">✓</span>');
     if (!on && chk) chk.remove();
   });
-  hselClose(el);
+  hselClose(el, true); /* instant: pick often re-renders host, portalled panel must not linger */
   el.dataset.hselSuppress = '1';
   el.querySelector('.hsel-btn').focus({ preventScroll: true });
   if (el._onPick) el._onPick(value);
@@ -443,14 +443,23 @@ function hselPick(el, opt) {
 document.addEventListener('pointerover', e => {
   if (!hselHoverable()) return;
   const el = e.target.closest && e.target.closest('[data-hsel]');
-  if (el) hselOpen(el, 'hover');
+  if (el) { hselOpen(el, 'hover'); return; }
+  /* Panel is portalled to body: hovering it cancels close. */
+  if (e.target.closest && e.target.closest('.hsel-panel')) {
+    const host = document.querySelector('[data-hsel].open');
+    if (host) clearTimeout(host._hselTimer);
+  }
 });
 document.addEventListener('pointerout', e => {
   if (!hselHoverable()) return;
-  const el = e.target.closest && e.target.closest('[data-hsel]');
+  const el = (e.target.closest && e.target.closest('[data-hsel]'))
+    || (e.target.closest && e.target.closest('.hsel-panel') ? document.querySelector('[data-hsel].open') : null);
   if (el && !(e.relatedTarget && (el.contains(e.relatedTarget) || (el._hselPanel && el._hselPanel.contains(e.relatedTarget))))) {
     clearTimeout(el._hselTimer);
-    el._hselTimer = setTimeout(() => { if (!el.matches(':hover') && !(document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('hsel-opt') && el.contains(document.activeElement))) hselClose(el); }, 180);
+    el._hselTimer = setTimeout(() => { const panel = el._hselPanel;
+      if (!el.matches(':hover') && !(panel && panel.matches(':hover'))
+        && !(document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('hsel-opt')))
+        hselClose(el); }, 180);
   }
 });
 document.addEventListener('click', e => {
@@ -470,14 +479,15 @@ document.addEventListener('focusin', e => {
   if (el && !el.dataset.hselSuppress) hselOpen(el, 'focus');
 });
 document.addEventListener('focusout', e => {
-  const el = e.target.closest && e.target.closest('[data-hsel]');
+  const el = (e.target.closest && e.target.closest('[data-hsel]')) || (e.target.closest && e.target.closest('.hsel-panel') ? document.querySelector('[data-hsel].open') : null);
   if (el && !(e.relatedTarget && (el.contains(e.relatedTarget) || (el._hselPanel && el._hselPanel.contains(e.relatedTarget))))) {
     delete el.dataset.hselSuppress;
     if (!el.matches(':hover')) hselClose(el);
   }
 });
 document.addEventListener('keydown', e => {
-  const el = e.target.closest && e.target.closest('[data-hsel]');
+  const el = (e.target.closest && e.target.closest('[data-hsel]'))
+    || (e.target.closest && e.target.closest('.hsel-panel') ? document.querySelector('[data-hsel].open') : null);
   if (!el) return;
   if (e.key === 'Escape' && el.classList.contains('open')) {
     el.dataset.hselSuppress = '1'; hselClose(el);
@@ -2704,10 +2714,11 @@ function wireWatchParty(ctx) {
     P.partyServer = action === 'create'
       ? (PARTY_SERVERS.includes(ctx.getServer()) ? ctx.getServer() : 'beamcube')
       : (Object.keys(PARTY_NAMES).find(k => PARTY_NAMES[k] === psParam) || 'beamcube');
-    if (action === 'create' && P.partyServer !== P.prePartyServer)
-      showError(`Watch Party sync needs ${serverName(P.partyServer)} — switching from ${serverName(P.prePartyServer)} for the room. Your server returns when you leave.`);
     if (P.busy || P.code) return;
-    P.busy = true; showError('');
+    P.busy = true;
+    /* Warn BEFORE switching (was cleared instantly by showError('')). */
+    showError(action === 'create' && P.partyServer !== P.prePartyServer
+      ? `Watch Party sync needs ${serverName(P.partyServer)} — switching from ${serverName(P.prePartyServer)} for the room. Your server returns when you leave.` : '');
     $('wp-create').textContent = 'Connecting…';
     $('wp-join').textContent = 'Joining…'; $('wp-join').disabled = true; $('wp-create').disabled = true;
     try {
@@ -2745,7 +2756,7 @@ function wireWatchParty(ctx) {
     const sn = Date.parse(snap.server_now);
     if (Number.isFinite(sn)) P.offset = sn - Date.now();
     $('wp-entry').hidden = true; $('wp-room').hidden = false;
-    $('wp-room-code').textContent = P.code.match(/.{1,4}/g).join('-');
+    $('wp-room-code').textContent = P.code.match(/.{1,4}/g).join(' · '); $('wp-room-code').title = 'Tap to copy code';
     /* Guest starts AT the host's moment (Halo start= / Aurora startAt),
        never at 0 waiting for a sync command that may never come — and
        paused when the host is paused, never autoplaying past them. */

@@ -4349,3 +4349,21 @@ html.tab-hidden *,html.tab-hidden *::before,html.tab-hidden *::after{animation-p
 .player:fullscreen .wp-pill,.player.is-fullscreen .wp-pill{z-index:31}
 .player:fullscreen .wp-fs,.player.is-fullscreen .wp-fs{z-index:32;right:14px;bottom:14px}
 .wp-panel{max-height:min(78svh,640px);overflow-y:auto;overscroll-behavior:contain}
+
+/* Subtitles/party/contrast/settings-clip 20270102o */
+.hsel-panel{z-index:700}
+.wp-room-code,#wp-room-code{letter-spacing:.14em;font-variant-numeric:tabular-nums;word-break:break-all}
+.wp-invite b{font-size:17px}
+.player:fullscreen .wp-panel,.player.is-fullscreen .wp-panel{top:64px;max-height:calc(100% - 142px)}
+.player:fullscreen .wp-fs,.player.is-fullscreen .wp-fs{position:absolute}
+.settings-overlay{align-items:flex-start!important;overflow-y:auto;padding-top:max(76px,env(safe-area-inset-top))!important;padding-bottom:24px}
+.settings-card{max-height:calc(100svh - 100px);overflow-y:auto;overscroll-behavior:contain;margin:auto}
+.settings-card .chips,.settings-card .seg,.settings-card .theme-picker{overflow:visible}
+[data-theme="bright"] .card-sub,[data-theme="bright"] .poster-card .s{color:#4b3866!important}
+[data-theme="bright"] .star,[data-skin="aurora"] .star{color:#b45309!important}
+.tab.active,.chip.active,.genre-chip.active,.cat-chip.active{color:#fff!important;text-shadow:0 1px 8px rgba(0,0,0,.45)}
+[data-theme="bright"] .tab:not(.active),[data-skin="aurora"] .tab:not(.active){color:#2a1454!important}
+.acct-avatar span,.avatar-picker span,.settings-picker span{color:var(--text)!important;font-weight:700}
+[data-skin="noir"] .theme-chip:not(.active){color:#f4ead2!important}
+.wp-error{color:#fda4af;font-weight:700;line-height:1.45}
+[data-theme="bright"] .wp-error{color:#be123c}
