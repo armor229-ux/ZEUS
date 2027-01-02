@@ -4557,3 +4557,58 @@ html{scroll-padding-top:164px}
 .card,.top-card,.poster-card,.server-btn,.chip-btn,.tab-btn{will-change:auto}
 .shelf{scroll-behavior:smooth}
 @media(prefers-reduced-motion:reduce){.shelf{scroll-behavior:auto}#theme-btn .theme-orb{transition:none}}
+
+/* Detail audit 20270102t: play center, sticky heads, orb noir,
+   Moroccan hero RTL, party warning contrast */
+/* Play disc: exact vertical+horizontal centre of the artwork on
+   every card type, rest and hover, LTR and RTL. Classic 50%/50%
+   + translate centering (margin/inset auto could sit low when a
+   card's art box stretched); hover scales only the glyph. */
+.card-art .card-play,.top-art .card-play,.ep-still .card-play,
+.studio-pop-art .card-play,.poster-card .art .card-play{
+  position:absolute;left:50%!important;right:auto!important;
+  top:50%!important;bottom:auto!important;margin:0!important;
+  transform:translate(-50%,-50%)!important;translate:none;
+  aspect-ratio:1;flex:none}
+.card:hover .card-play,.card:focus-visible .card-play,
+.top-card:hover .card-play,.top-card:focus-visible .card-play,
+.ep-row:hover .card-play,.ep-row:focus-visible .card-play,
+.studio-pop-movie:hover .card-play,.studio-pop-movie:focus-visible .card-play,
+.poster-card:hover .card-play{
+  transform:translate(-50%,-50%)!important;translate:none}
+/* Sticky headings: Studio + server headings stick below the
+   floating navbar instead of sliding under it while scrolling. */
+.studio-copy{position:sticky;top:112px;z-index:34;
+  padding:10px 14px;margin-inline:-14px;border-radius:18px;
+  background:rgba(18,7,42,.72);backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px)}
+[data-theme="bright"] .studio-copy{background:rgba(255,255,255,.78)}
+.server-head{position:sticky;top:140px;z-index:36;
+  padding:8px 10px;margin:-8px -10px 12px;border-radius:14px;
+  background:rgba(30,14,64,.92);backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px)}
+[data-theme="bright"] .server-head{background:rgba(255,255,255,.94)}
+@media(max-width:900px){.server-head{top:88px}}
+@media(max-width:760px){.studio-copy{top:84px}}
+/* Orb in Cinema Noir: gold crescent + ring, never black/empty.
+   Aurora Glass: sky crescent. Original keeps purple/pink. */
+#theme-btn .theme-orb svg{display:block}
+[data-skin="noir"] #theme-btn .theme-orb-crescent{fill:#f2cd72}
+[data-skin="noir"] #theme-btn .theme-orb svg circle[stroke]{stroke:#e3b959}
+[data-skin="aurora"] #theme-btn .theme-orb-crescent{fill:#38bdf8}
+[data-skin="aurora"] #theme-btn .theme-orb svg circle[stroke]{stroke:#818cf8}
+/* Moroccan hero: Arabic title never clipped, letters stay joined
+   (no Latin letter-spacing/uppercase), fits hero body width. */
+.hero h1{max-width:100%}
+.hero-body{width:min(880px,100%);box-sizing:border-box}
+.region-ar .hero-body,.region-ar .hero h1{text-align:right}
+.region-ar .hero h1{letter-spacing:0!important;text-transform:none;
+  overflow-wrap:normal;word-break:normal;hyphens:none}
+.region-ar .hero h1 .accent{display:block}
+.region-ar .hero-tag,.region-ar .hero .meta{text-align:right}
+/* Party Halo warning / errors: readable on dark purple. */
+.wp-error{margin:12px 0 0;padding:12px 14px;border-radius:14px;
+  background:rgba(127,29,29,.62);border:1px solid rgba(253,164,175,.65);
+  color:#ffe4e6!important;font-size:13.5px;font-weight:700;line-height:1.5}
+.wp-error:empty{display:none}
+[data-theme="bright"] .wp-error{background:#fff1f2;border-color:#fda4af;color:#881337!important}

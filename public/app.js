@@ -2640,7 +2640,9 @@ function wireWatchParty(ctx) {
   const every = (ms, fn) => P.timers.push(setInterval(() => { if (!alive()) return cleanup(); fn(); }, ms));
   function cleanup() { P.timers.forEach(clearInterval); P.timers = [];
     if (P.client && P.channel) P.client.removeChannel(P.channel); P.channel = null;
-    window.removeEventListener('message', onPlayerEvent); }
+    window.removeEventListener('message', onPlayerEvent);
+    window.removeEventListener('scroll', onPartyScroll); window.removeEventListener('wheel', onPartyScroll);
+    window.removeEventListener('touchmove', onPartyScroll); window.removeEventListener('pointermove', onPartyMove); }
   let closeAnim = 0;
   const setOpen = open => { pill.setAttribute('aria-expanded', String(open));
     clearTimeout(closeAnim);
@@ -2657,23 +2659,31 @@ function wireWatchParty(ctx) {
      never closes while focus is inside it (typing chat / invite code),
      and touch devices keep the click toggle untouched. */
   const hoverable = window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
-  let leaveTimer = 0, partySuppress = false;
+  let leaveTimer = 0, partySuppress = false, partyScrollHold = false;
+  const onPartyScroll = () => { if (!panel.hidden) partyScrollHold = true; };
+  const onPartyMove = e => { if (!partyScrollHold) return; partyScrollHold = false;
+    const inside = el => { const r = el.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
+    if (!inside(pill) && !inside(panel)) hoverClose(); };
+  window.addEventListener('scroll', onPartyScroll, { passive: true });
+  window.addEventListener('wheel', onPartyScroll, { passive: true });
+  window.addEventListener('touchmove', onPartyScroll, { passive: true });
+  window.addEventListener('pointermove', onPartyMove, { passive: true });
   const preWarn = () => { if (P.code) return; const cur = ctx.getServer();
     showError(PARTY_SERVERS.includes(cur) ? '' :
       `Watch Party sync needs Halo — creating a room switches from ${serverName(cur)} to Halo. Your server returns when you leave.`); };
   const hoverOpen = () => { if (partySuppress) return; clearTimeout(leaveTimer);
     if (panel.hidden) { setOpen(true); preWarn(); client().catch(() => {}); } };
-  const hoverClose = () => { if (P.code) return; /* in-room: page scroll moves panel under a stationary pointer and fires pointerleave — never collapse the room on scroll */
+  const hoverClose = () => { if (P.code || partyScrollHold) return; /* in-room: page scroll moves panel under a stationary pointer and fires pointerleave — never collapse the room on scroll */
     clearTimeout(leaveTimer);
     leaveTimer = setTimeout(() => {
-      if (!P.code && !panel.contains(document.activeElement)) setOpen(false); }, 180); };
+      if (!P.code && !partyScrollHold && !panel.contains(document.activeElement)) setOpen(false); }, 180); };
   if (hoverable) {
     pill.addEventListener('pointerenter', hoverOpen);
     pill.addEventListener('pointerleave', hoverClose);
     panel.addEventListener('pointerenter', () => clearTimeout(leaveTimer));
     panel.addEventListener('pointerleave', hoverClose);
     panel.addEventListener('focusout', () => setTimeout(() => {
-      if (!P.code && !panel.contains(document.activeElement) && !panel.matches(':hover')) setOpen(false); }, 0));
+      if (!P.code && !partyScrollHold && !panel.contains(document.activeElement) && !panel.matches(':hover')) setOpen(false); }, 0));
   }
   $('wp-close').onclick = e => { e.stopPropagation(); partySuppress = true; setOpen(false); pill.focus(); };
   pill.addEventListener('pointerleave', () => { partySuppress = false; });
@@ -3915,19 +3925,20 @@ function setTheme(t) {
 }
 const themeBtn=document.getElementById('theme-btn'),themeMenu=document.getElementById('theme-menu');
 function paintThemeMenu(){themeMenu.querySelectorAll('button[data-skin]').forEach(b=>{const on=b.dataset.skin===currentSkin();b.classList.toggle('active',on);b.setAttribute('aria-checked',on)});themeBtn.title='Theme: '+SKINS.find(x=>x[0]===currentSkin())[1]}
-function openThemeMenu(){paintThemeMenu();themeMenu.hidden=false;themeBtn.setAttribute('aria-expanded','true');requestAnimationFrame(()=>themeMenu.classList.add('open'))}
+function openThemeMenu(){try{closeProfileMenu()}catch(e){}paintThemeMenu();themeMenu.hidden=false;themeBtn.setAttribute('aria-expanded','true');requestAnimationFrame(()=>themeMenu.classList.add('open'))}
 function closeThemeMenu(){themeMenu.classList.remove('open');themeBtn.setAttribute('aria-expanded','false');setTimeout(()=>{if(!themeMenu.classList.contains('open'))themeMenu.hidden=true},180)}
-let themeCloseTimer=null,themePinned=false;
+let themeCloseTimer=null,themePinned=false,themeNavAt=0;
 function shutThemeMenu(){themePinned=false;closeThemeMenu()}
 themeBtn.onclick=e=>{e.stopPropagation();clearTimeout(themeCloseTimer);
   /* Hover already opened it: first click pins it open instead of toggling shut. */
   if(themeMenu.hidden||!themeMenu.classList.contains('open')){themePinned=true;openThemeMenu()}
   else if(!themePinned){themePinned=true;openThemeMenu()}
   else shutThemeMenu()};
-themeBtn.parentElement.addEventListener('mouseenter',()=>{clearTimeout(themeCloseTimer);openThemeMenu()});
+themeBtn.parentElement.addEventListener('mouseenter',()=>{if(Date.now()-themeNavAt<700)return;clearTimeout(themeCloseTimer);openThemeMenu()});
 themeBtn.parentElement.addEventListener('mouseleave',()=>{if(!themePinned)themeCloseTimer=setTimeout(closeThemeMenu,220)});
 document.addEventListener('click',e=>{if(!e.target.closest('.theme-wrap'))shutThemeMenu()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')shutThemeMenu()});
+window.addEventListener('hashchange',()=>{themeNavAt=Date.now();clearTimeout(themeCloseTimer);shutThemeMenu();themeMenu.classList.remove('open');themeMenu.hidden=true});
 paintThemeMenu();
 document.addEventListener('click', e => { const c = e.target.closest && e.target.closest('button[data-skin]');
   if (!c) return; setSkin(c.dataset.skin);
@@ -3977,6 +3988,7 @@ function fillProfileMenu() {
     `<button type="button" class="${guest ? 'guest-add-account' : ''}" data-profile-add aria-label="${guest ? 'Add account' : 'Add profile'}"><span class="profile-menu-add">${guest ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="8" r="3.4"/><path d="M4.6 19.2c.8-3 2.8-4.5 5.4-4.5 1.7 0 3.1.65 4.1 1.9"/><path d="M15.5 5.5H19a1.5 1.5 0 0 1 1.5 1.5v10A1.5 1.5 0 0 1 19 18.5h-3.5"/><path d="m14.5 9.5 2.5 2.5-2.5 2.5"/></svg>' : '+'}</span><span>${guest ? 'Add account' : 'Add'}</span></button>`;
 }
 function openProfileMenu() {
+  try{shutThemeMenu()}catch(e){}
   if (!profileBtn || !profileMenu || profileSuppress || settingsOverlay) return;
   clearTimeout(profileCloseTimer); clearTimeout(profileHideTimer);
   if (profileMenu.hidden) {
