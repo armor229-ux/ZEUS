@@ -4327,3 +4327,25 @@ html.tab-hidden *,html.tab-hidden *::before,html.tab-hidden *::after{animation-p
 .settings-line,.settings-row{flex-wrap:wrap}
 .settings-line>div,.settings-row-text{flex:1 1 180px}
 @media(max-width:640px){.settings-card{width:calc(100vw - 16px);max-width:calc(100vw - 16px);padding:26px 18px}.settings-overlay{padding:8px}}
+
+/* Remaining retest 20270102n */
+.theme-chip{color:var(--text)!important;background:rgba(127,127,180,.18)!important;border-color:rgba(150,130,220,.45)!important}
+.theme-chip.active{color:#fff!important}
+[data-skin="noir"] .theme-chip{color:#f4ead2!important;background:rgba(32,24,16,.85)!important;border-color:rgba(227,185,89,.5)!important}
+[data-skin="noir"] .theme-chip.active{color:#fff!important;background:linear-gradient(92deg,#c9973f,#8b5cf6)!important}
+[data-skin="aurora"] .theme-chip{color:#26366e!important;background:rgba(255,255,255,.9)!important;border-color:rgba(124,140,248,.5)!important}
+[data-skin="aurora"] .theme-chip.active{color:#fff!important}
+[data-theme="bright"] .theme-chip{color:#2a1454!important}
+[data-theme="bright"] .theme-chip.active{color:#fff!important}
+.theme-menu button{color:#fff!important}
+[data-skin="aurora"] .theme-menu button{color:#26366e!important}
+[data-skin="aurora"] .theme-menu button.active,[data-skin="noir"] .theme-menu button.active{color:#fff!important}
+.server-state-dot.off{background:#f87171!important;box-shadow:none!important}
+.server-btn.unavailable{opacity:.72}
+.server-btn.unavailable .server-text small{color:#fca5a5}
+[data-theme="bright"] .server-btn.unavailable .server-text small{color:#b91c1c}
+.search-big input[dir="rtl"]{text-align:right}
+.player:fullscreen .wp-panel,.player.is-fullscreen .wp-panel{top:58px;right:14px;width:min(360px,calc(100% - 28px));max-height:calc(100% - 128px);overflow-y:auto;z-index:30}
+.player:fullscreen .wp-pill,.player.is-fullscreen .wp-pill{z-index:31}
+.player:fullscreen .wp-fs,.player.is-fullscreen .wp-fs{z-index:32;right:14px;bottom:14px}
+.wp-panel{max-height:min(78svh,640px);overflow-y:auto;overscroll-behavior:contain}

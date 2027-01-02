@@ -1251,13 +1251,22 @@ function regionCurate(items, kind, byRating = false) {
     if (m && ADULT_TITLE.test(titleOf(m))) return false;
     /* Near-duplicate sequels (Dhurandhar / Dhurandhar: The Revenge)
        must not both occupy a rail. */
-    const base = normSearch(titleOf(m)).replace(/\b(the revenge|the return|returns|part \d+|chapter \d+)\b/g, '').replace(/\s+/g, ' ').trim();
+    const base = normSearch(titleOf(m)).replace(/\b(the revenge|the return|returns|part \d+|chapter \d+)\b/g, '').replace(/\s+/g, ' ').trim() || normSearch(m.original_title||m.original_name||'');
     if (base && seenTitle.has(base)) return false;
     if (base) seenTitle.add(base);
     /* French-language co-productions filmed in Morocco leaked into
        Moroccan rails (Survivre/C.R.A.Z.Y.); require real audience. */
-    if (kind === 'moroccan' && m.original_language === 'fr' && ((m.vote_count || 0) < 25 || (m.origin_country && m.origin_country.length && !m.origin_country.includes('MA')))) return false;
-    if (kind === 'moroccan' && m.origin_country && m.origin_country.length && !m.origin_country.includes('MA')) return false;
+    /* Strict Moroccan (retest): Egyptian/Lebanese/Syrian/French/Canadian
+       contamination entered via Arabic language + person credits.
+       Require MA origin when TMDB states origin; French co-productions
+       need a real audience AND MA origin; known foreign titles out. */
+    if (kind === 'moroccan') {
+      const oc = m.origin_country || [];
+      if (oc.length && !oc.includes('MA')) return false;
+      if (m.original_language === 'fr' && ((m.vote_count || 0) < 40 || !oc.includes('MA'))) return false;
+      if (!['ar','fr'].includes(m.original_language)) return false;
+      if (/رامز|فيفي عبده|الهيبة|ملوك الطوائف|ربيع قرطبة|صقر قريش|des hommes et des dieux|c\.r\.a\.z\.y|solomon/i.test(titleOf(m)+' '+(m.original_title||m.original_name||''))) return false;
+    }
     /* Dated + established only: a missing/future date must never lead
        a Moroccan/Hindi rail or hero (Survive 2026 in Mohamed's test). */
     const date = m && (m.release_date || m.first_air_date || '');
@@ -1287,7 +1296,9 @@ const SEARCH_ALIASES = [
   [/weld mo|ould mo|weld mou|ولد مو/, ["His Mother's Son",'ولد مو']],
   [/lalla fatima|لالة فاطمة/, ['Lalla Fatima']],
   [/kabour|كبور/, ['Kabour and Lahbib']],
-  [/salamat abou|salamat abu|سلامات/, ['Salamat Abu Al Banat']]
+  [/salamat abou|salamat abu|سلامات/, ['Salamat Abu Al Banat']],
+  [/dar nsa|dar nssa|دار النساء|دار نسا/, ['دار النساء','Dar Nsa']],
+  [/dangal|دنجل|دانغال/, ['Dangal']]
 ];
 const searchAliases = q => { const n=normSearch(q); const out=[]; const raw=String(q||'');
   for (const [re,vals] of SEARCH_ALIASES) if (re.test(n)||re.test(String(q||''))) out.push(...vals);
@@ -1297,7 +1308,11 @@ function creditCurate(items, moroccanOnly=false) {
   return (items||[]).filter(m=>{
     const date=m&&(m.release_date||m.first_air_date||'');
     if(!m||m.adult||ADULT_TITLE.test(titleOf(m))||!m.poster_path||!date||date>ESTABLISHED) return false;
-    if(moroccanOnly && !(m.original_language==='ar' || (m.origin_country||[]).includes('MA'))) return false;
+    if(moroccanOnly){ const oc=m.origin_country||[];
+      if(oc.length && !oc.includes('MA')) return false;
+      if(!['ar','fr'].includes(m.original_language)) return false;
+      if(m.original_language==='fr' && !oc.includes('MA')) return false;
+      if(/رامز|فيفي عبده|الهيبة|ملوك الطوائف|ربيع قرطبة|صقر قريش|des hommes et des dieux|c\.r\.a\.z\.y|solomon/i.test(titleOf(m)+' '+(m.original_title||m.original_name||''))) return false; }
     const k=keyOf(m); if(seen.has(k)) return false; seen.add(k);
     if((m.genre_ids||[]).some(g=>JUNK_GENRES.has(g))) return false;
     return true;
@@ -1697,7 +1712,7 @@ async function viewSearch(q = '') {
   setTitle(q ? `Search: ${q}` : 'Search');
   app.innerHTML = `<div class="page search-page"><p class="page-eyebrow">✦ Search Lumora</p><h1>Find Your <em>Next Story</em></h1>
     <div class="search-big"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-    <input id="search-input" type="search" placeholder="Search titles..." value="${esc(q)}" aria-label="Search titles" autocomplete="off">
+    <input id="search-input" type="search" dir="auto" placeholder="Search titles..." value="${esc(q)}" aria-label="Search titles" autocomplete="off">
     <button id="search-clear" aria-label="Clear search" ${q ? '' : 'hidden'}>✕</button></div>
     <div class="search-panel" id="search-suggest" aria-label="Suggestions"></div>
     <div class="search-trending" id="search-trending"></div><div id="search-people"></div>
@@ -1740,6 +1755,10 @@ async function viewSearch(q = '') {
   if (clearBtn) clearBtn.onclick = () => { input.value = ''; const ni = document.getElementById('nav-search'); if (ni) ni.value = ''; input.focus(); run().catch(() => {}); };
   const run = async () => {
     const query = input.value.trim();
+    const rtlQ = /[\u0600-\u06FF]/.test(query);
+    input.dir = rtlQ ? 'rtl' : 'ltr'; input.style.textAlign = rtlQ ? 'right' : '';
+    const navI = document.getElementById('nav-search'); if (navI) { navI.dir = rtlQ ? 'rtl' : 'ltr'; if (navI.value !== query) navI.value = query; }
+    setTitle(query ? `Search: ${query}` : 'Search');
     const my = ++token;
     setHashSilently(query ? '#/search/' + encodeURIComponent(query) : '#/search', false);
     if (!query) {   // blank search shows trending, never an empty page
@@ -1793,11 +1812,33 @@ async function viewSearch(q = '') {
       peopleFilms=withFilms.reduce((n,x)=>n+x.films.length,0);
       if (peopleBox.innerHTML) wireShelves(peopleBox);
     }
-    paintSuggest(items, query);
-    status.textContent = ''; const cb = document.getElementById('search-clear'); if (cb) cb.hidden = !query;
+    /* Typo fuzzy (retest: "spiderman brand new dy" found nothing):
+       if exact search is empty, retry with each long word shortened
+       to a prefix and score by word overlap. */
+    let finalItems = items;
+    if (!finalItems.length) {
+      const words = query.split(/\s+/).filter(Boolean);
+      const variants = [...new Set([
+        words.map(w => w.length > 3 ? w.slice(0, -1) : w).join(' '),
+        words.slice(0, -1).join(' '),
+        words.map(w => w.replace(/man$/i,'-Man')).join(' ')
+      ])].filter(v => v && normSearch(v) !== normSearch(query));
+      for (const v of variants) {
+        const d = await tmdb('/search/multi', { query: v }).catch(()=>({results:[]}));
+        if (my !== token) return;
+        const seen2 = new Set();
+        finalItems = (d.results||[]).filter(m => m.poster_path && m.media_type !== 'person')
+          .filter(m=>{const k=keyOf(m); if(seen2.has(k)) return false; seen2.add(k); return true;})
+          .sort((a,b)=>(b.popularity||0)-(a.popularity||0)).slice(0,20);
+        if (finalItems.length) { status.textContent = `Showing results for “${v}”`; break; }
+      }
+    }
+    paintSuggest(finalItems, query);
+    if (!finalItems.length || !status.textContent.startsWith('Showing')) status.textContent = '';
+    const cb = document.getElementById('search-clear'); if (cb) cb.hidden = !query;
     /* A person shelf IS a result: never print "No results" under it
        (Farkous / Said Naciri in Mohamed's Chrome test). */
-    grid.innerHTML = items.length ? items.map(m => landscapeCard(m)).join('')
+    grid.innerHTML = finalItems.length ? finalItems.map(m => landscapeCard(m)).join('')
       : peopleFilms ? ''
       : `<p class="notice">No results for “${esc(query)}”. Check the spelling or try a shorter title.</p>`;
   };
@@ -1890,7 +1931,7 @@ async function viewDetail(type, id, seasonParam) {
 }
 
 /* ---------- Watch servers 1-3 ---------- */
-const SERVERS=[['vidora','Aurora','International · Moroccan · Hindi'],['vidy','Nebula','International · Moroccan · Hindi'],['binge','Eclipse','Party sync · All'],['beamcube','Halo','Party · Most stable · All'],['cinesrc','Nova','Party sync · All'],['sahara','Sahara','Moroccan · Hindi'],['comet','Comet','Moroccan · Hindi'],['blossom','Blossom','International · English subs'],['atlas','Atlas','Moroccan Local · Official']];
+const SERVERS=[['vidora','Aurora','International · Arabic/Hindi subs'],['vidy','Nebula','International'],['binge','Eclipse','Party sync'],['beamcube','Halo','Party · Most stable'],['cinesrc','Nova','Party sync · Arabic subs'],['sahara','Sahara','Moroccan/Hindi · subs'],['comet','Comet','Moroccan/Hindi'],['blossom','Blossom','International · English subs'],['atlas','Atlas','Moroccan Local · Official']];
 /* Party-capable = documented postMessage play/pause/seek commands:
    Eclipse, Halo, Nova. Aurora/Nebula/Sahara/Comet/Blossom expose events only (no
    commands), so a party created there starts on Halo, the most stable
@@ -1972,7 +2013,7 @@ async function viewWatch(type, id, season0, episode0) {
          follow() lands the guest on the host moment after load. */
       return startAt!=null?`${base}?autoplay=${autoplay?1:0}&resume=0`:base; }
     if(server==='sahara') { const base=tv?`https://autoembed.me/tv/tmdb/${id}-${season}-${episode}`:`https://autoembed.me/movie/tmdb/${id}`;
-      const q=[]; if(saharaLang) q.push(`ds_lang=${saharaLang}`);
+      const q=[]; const subPref=prefs().subtitleLang; const dsLang=(subPref&&subPref!=='auto'&&subPref!=='off')?subPref:saharaLang; if(dsLang) q.push(`ds_lang=${dsLang}`);
       if(startAt!=null) q.push(`startAt=${Math.max(0,Math.floor(startAt))}`);
       return q.length?`${base}?${q.join('&')}`:base; }
     if(server==='atlas') { const v=atlasVideo(type,id,season,episode);
@@ -2008,8 +2049,8 @@ async function viewWatch(type, id, season0, episode0) {
         <div class="atlas-unavailable-card">
           <span class="atlas-unavailable-mark" aria-hidden="true">◆</span>
           <h2>Atlas</h2>
-          <p class="atlas-unavailable-ar" lang="ar" dir="rtl">غير متوفر على Atlas لهذه الحلقة بعد</p>
-          <p>Not available on Atlas for this episode yet.</p>
+          <p class="atlas-unavailable-ar" id="atlas-unavailable-ar" lang="ar" dir="rtl">غير متوفر على Atlas بعد</p>
+          <p id="atlas-unavailable-en">Not available on Atlas yet.</p>
           <button type="button" class="atlas-unavailable-btn" id="atlas-try-sahara">Watch on Sahara</button>
         </div>
       </div>
@@ -2080,7 +2121,10 @@ async function viewWatch(type, id, season0, episode0) {
       loadingBox.classList.add('done');
       frame.removeAttribute('src'); frame.src='about:blank'; frame.style.visibility='hidden'; frame.classList.remove('ready');
       if (bufferNote) bufferNote.hidden = true;
-      if (atlasCard) atlasCard.hidden = false;
+      if (atlasCard) { atlasCard.hidden = false;
+        const ae=document.getElementById('atlas-unavailable-en'), aa=document.getElementById('atlas-unavailable-ar');
+        if(ae) ae.textContent = type==='tv' ? 'Not available on Atlas for this episode yet.' : 'Not available on Atlas for this movie yet.';
+        if(aa) aa.textContent = type==='tv' ? 'غير متوفر على Atlas لهذه الحلقة بعد' : 'غير متوفر على Atlas لهذا الفيلم بعد'; }
       setHashSilently(type === 'tv' ? `#/watch/tv/${id}/${season}/${episode}` : `#/watch/movie/${id}`, false);
       return;
     }
@@ -2198,9 +2242,14 @@ async function viewWatch(type, id, season0, episode0) {
       setTimeout(()=>{t.hidden=true;},350);},4200);
   };
   const paintServerBtns=()=>{
+    const atlasMapped=!!atlasVideo(type,id,season,episode);
     document.querySelectorAll('[data-server]').forEach(x=>{
       const on=x.dataset.server===server;
-      x.classList.toggle('active',on);x.setAttribute('aria-pressed',String(on));});
+      x.classList.toggle('active',on);x.setAttribute('aria-pressed',String(on));
+      if(x.dataset.server==='atlas'){ x.classList.toggle('unavailable',!atlasMapped);
+        const sm=x.querySelector('small');
+        if(sm) sm.innerHTML='<span class="server-state-dot'+(atlasMapped?'':' off')+'" aria-hidden="true"></span>'+(atlasMapped?'Moroccan Local · Official':'Moroccan Local · Not for this title'); }
+    });
     const cur=document.getElementById('server-current');
     if(cur)cur.textContent='Watch on '+serverName(server);
     const hint=document.getElementById('server-hint');
@@ -2524,6 +2573,7 @@ async function viewWatch(type, id, season0, episode0) {
     });
     loadSeason(season); /* prefetch so the first hover is instant */
   }
+  paintServerBtns();
   document.getElementById('player-gate').onclick = () => { if (partyActive()) play(); else startAuto(); };
   wireWatchParty({ type, id, title: titleOf(m),
     getSeasonEpisode: () => ({ season, episode }),
@@ -2555,7 +2605,7 @@ function wireWatchParty(ctx) {
   if (!pill || !panel) return;
   const P = { client: null, channel: null, code: '', snap: null, host: false, busy: false,
     timers: [], offset: 0, partyServer: 'beamcube', lastRoomPlaying: null, lastResync: 0, localTime: null, localPaused: null, localAt: 0, resyncPending: false, lastSync: 0, lastSeek: 0, lastCmd: 0, ignoreUntil: 0, pausedFixes: 0, pausedLoadT: null, pausedLoadAt: 0, msgKey: '', chatPrimed: false, pending: [],
-    advanceAt: 0, prevTime: null, lastTarget: null, lastTargetAt: 0, memberKey: '', pendingSeek: null, seekTries: 0, lastFollowEv: 0 };
+    advanceAt: 0, prevTime: null, lastTarget: null, lastTargetAt: 0, memberKey: '', pendingSeek: null, seekTries: 0, lastFollowEv: 0, prePartyServer: null, warned: false };
   const alive = () => document.body.contains(panel);
   window.__lumoraParty = { canPick: id2 => !!P.code && P.host && PARTY_SERVERS.includes(id2) };
   const every = (ms, fn) => P.timers.push(setInterval(() => { if (!alive()) return cleanup(); fn(); }, ms));
@@ -2608,6 +2658,9 @@ function wireWatchParty(ctx) {
   const fsBtn = $('wp-fs'), boxEl = $('player-box');
   if (fsBtn && boxEl) fsBtn.onclick = () => { if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
     else boxEl.requestFullscreen?.().catch(()=>{}); };
+  document.addEventListener('fullscreenchange', () => {
+    if (boxEl) boxEl.classList.toggle('is-fullscreen', !!document.fullscreenElement);
+  });
   const showError = t => { $('wp-error').textContent = t || ''; };
   const myName = () => displayName(currentProfile().name, 'Guest').slice(0, 32);
   const normCode = v => { const c = String(v || '').trim().replace(/[\s-]/g, '').toUpperCase();
@@ -2647,9 +2700,12 @@ function wireWatchParty(ctx) {
        created there starts on Halo, the most stable party server.
        Joiners start from the invite ps hint; the host marker in the
        join snapshot then confirms the real server before first load. */
+    P.prePartyServer = ctx.getServer();
     P.partyServer = action === 'create'
       ? (PARTY_SERVERS.includes(ctx.getServer()) ? ctx.getServer() : 'beamcube')
       : (Object.keys(PARTY_NAMES).find(k => PARTY_NAMES[k] === psParam) || 'beamcube');
+    if (action === 'create' && P.partyServer !== P.prePartyServer)
+      showError(`Watch Party sync needs ${serverName(P.partyServer)} — switching from ${serverName(P.prePartyServer)} for the room. Your server returns when you leave.`);
     if (P.busy || P.code) return;
     P.busy = true; showError('');
     $('wp-create').textContent = 'Connecting…';
@@ -2724,6 +2780,7 @@ function wireWatchParty(ctx) {
     /* Server list always shows party status (Eclipse/Nova 'Party sync',
        Halo 'Party · Most stable') — restore those exact labels. */
     SERVERS.forEach(([id2,,state]) => {
+      if (id2 === 'atlas') return; /* Atlas label/dot is title-specific */
       const btn = document.querySelector(`[data-server="${id2}"] small`);
       if (btn) btn.innerHTML = '<span class="server-state-dot' + (state.includes('Slow') ? ' slow' : '') +
         '" aria-hidden="true"></span>' + state; }); }
@@ -3154,6 +3211,11 @@ function wireWatchParty(ctx) {
     $('wp-room').hidden = true; $('wp-entry').hidden = false;
     count.hidden = true; markPartySync(false); showError(msg); setOpen(!!msg);
     window.__lumoraParty = null;
+    /* Restore the server the viewer was on before the party forced
+       Halo/Eclipse/Nova (retest: Aurora never came back). */
+    if (P.prePartyServer && ctx.getServer() !== P.prePartyServer && ctx.usePartyServer)
+      ctx.usePartyServer(P.prePartyServer, undefined, true);
+    P.prePartyServer = null;
     if (ctx.syncServerUi) ctx.syncServerUi();
   }
   const invite = normCode(new URLSearchParams(location.search).get('party') || '');
@@ -3229,7 +3291,8 @@ function viewSettings() {
         <div class="seg" role="group" aria-label="Default server">
           ${SERVERS.map(([x,label]) => `<button class="chip-btn${x === server ? ' active' : ''}" data-defserver="${x}" aria-pressed="${x === server}">${label}</button>`).join('')}
         </div></div>
-      <div class="row"><div><strong>Subtitles</strong></div><span class="notice">In player</span></div>
+      <div class="row"><div><strong>Subtitles</strong></div>
+        ${hoverSelect({ id: 'sub-select', btnCls: 'input', label: 'Subtitles', value: pf.subtitleLang || 'auto', options: [['auto','Auto (player)'],['ar','العربية'],['en','English'],['hi','हिन्दी'],['fr','Français'],['off','Off']] })}</div>
       <div class="row"><div><strong>Catalogue language</strong></div>
         ${hoverSelect({ id: 'lang-select', btnCls: 'input', label: 'Catalogue language', value: lang, options: [['en-US', 'English'], ['ar-SA', 'العربية'], ['fr-FR', 'Français']] })}</div>
     </section>
@@ -3286,6 +3349,8 @@ function viewSettings() {
   document.querySelectorAll('[data-defserver]').forEach(b => b.onclick = () => {
     store.set('lumora_watch_server', { id: b.dataset.defserver }); viewSettings();
   });
+  const subSel = document.getElementById('sub-select');
+  if (subSel) subSel._onPick = v => { setPref('subtitleLang', v); viewSettings(); };
   document.getElementById('lang-select')._onPick = v => {
     setPref('language', v);
     cache.clear();
@@ -3508,7 +3573,8 @@ function paintSettings(view, section = '') {
         <span class="seg">${SERVERS.map(([x,label]) => `<button class="chip-btn${x === server ? ' active' : ''}" data-defserver="${x}" aria-pressed="${x === server}">${label}</button>`).join('')}</span></div>
       <div class="settings-line"><span><strong>Catalogue language</strong></span>
         ${hoverSelect({ id: 'card-lang', btnCls: 'input', label: 'Catalogue language', value: lang, options: [['en-US', 'English'], ['ar-SA', 'العربية'], ['fr-FR', 'Français']] })}</div>
-      <div class="settings-line"><span><strong>Subtitles</strong></span><span class="notice">In player</span></div></div></div>
+      <div class="settings-line"><span><strong>Subtitles</strong></span>
+        ${hoverSelect({ id: 'card-sub', btnCls: 'input', label: 'Subtitles', value: pf.subtitleLang || 'auto', options: [['auto','Auto (player)'],['ar','العربية'],['en','English'],['hi','हिन्दी'],['fr','Français'],['off','Off']] })}</div></div></div>
     ${row('appearance', '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/></svg>', 'Appearance', 'Theme, sound, motion, hero rotation')}
     <div class="settings-sub${section === 'appearance' ? ' open' : ''}" data-sub="appearance"><div class="settings-sub-inner">
       <div class="settings-line"><span><strong>Theme</strong></span>${themePickerHtml()}</div>
@@ -3745,6 +3811,8 @@ function paintSettings(view, section = '') {
     };
     cardSoundVolume.onchange = () => LumoraSound.setVolume(cardSoundVolume.value, true);
   }
+  const cardSub = card.querySelector('#card-sub');
+  if (cardSub) cardSub._onPick = v => { setPref('subtitleLang', v); paintSettings('settings', 'playback'); };
   const langSel = card.querySelector('#card-lang');
   if (langSel) langSel._onPick = v => { setPref('language', v); cache.clear(); prefetched.clear();
     try { sessionStorage.removeItem('lumora_cache_v4'); } catch (e) {} paintSettings('settings', 'playback'); rerenderPage(); };
