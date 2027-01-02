@@ -2658,23 +2658,27 @@ function wireWatchParty(ctx) {
      and touch devices keep the click toggle untouched. */
   const hoverable = window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
   let leaveTimer = 0, partySuppress = false;
+  const preWarn = () => { if (P.code) return; const cur = ctx.getServer();
+    showError(PARTY_SERVERS.includes(cur) ? '' :
+      `Watch Party sync needs Halo — creating a room switches from ${serverName(cur)} to Halo. Your server returns when you leave.`); };
   const hoverOpen = () => { if (partySuppress) return; clearTimeout(leaveTimer);
-    if (panel.hidden) { setOpen(true); client().catch(() => {}); } };
-  const hoverClose = () => { clearTimeout(leaveTimer);
+    if (panel.hidden) { setOpen(true); preWarn(); client().catch(() => {}); } };
+  const hoverClose = () => { if (P.code) return; /* in-room: page scroll moves panel under a stationary pointer and fires pointerleave — never collapse the room on scroll */
+    clearTimeout(leaveTimer);
     leaveTimer = setTimeout(() => {
-      if (!panel.contains(document.activeElement)) setOpen(false); }, 180); };
+      if (!P.code && !panel.contains(document.activeElement)) setOpen(false); }, 180); };
   if (hoverable) {
     pill.addEventListener('pointerenter', hoverOpen);
     pill.addEventListener('pointerleave', hoverClose);
     panel.addEventListener('pointerenter', () => clearTimeout(leaveTimer));
     panel.addEventListener('pointerleave', hoverClose);
     panel.addEventListener('focusout', () => setTimeout(() => {
-      if (!panel.contains(document.activeElement) && !panel.matches(':hover')) setOpen(false); }, 0));
+      if (!P.code && !panel.contains(document.activeElement) && !panel.matches(':hover')) setOpen(false); }, 0));
   }
   $('wp-close').onclick = e => { e.stopPropagation(); partySuppress = true; setOpen(false); pill.focus(); };
   pill.addEventListener('pointerleave', () => { partySuppress = false; });
   panel.addEventListener('pointerleave', () => { partySuppress = false; });
-  pill.onclick = () => { partySuppress = false; if (hoverable) { hoverOpen(); return; }
+  pill.onclick = () => { partySuppress = false; if (hoverable && !P.code) { hoverOpen(); return; }
     setOpen(panel.hidden); if (!panel.hidden) client().catch(() => {}); };
   /* Initial-sync speed: fetch/parse the party SDK while the viewer is
      still deciding, and warm sign-in on intent (hover/focus) — Join then

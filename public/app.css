@@ -4524,3 +4524,36 @@ html{scroll-padding-top:148px}
   overflow:hidden;max-height:calc(100% - 128px)}
 @media(max-width:640px){.wp-panel:not([hidden]){max-height:calc(100svh - 196px)}
   .player:fullscreen .wp-panel,.player.is-fullscreen .wp-panel{max-height:calc(100% - 128px)}}
+
+/* Final audit 20270102s: sticky heading, party scroll, orb smooth, play center */
+/* Play button exact center on EVERY card (incl. Moroccan RTL):
+   inset+auto-margin centering cannot be shifted by RTL direction
+   or a hover transform override; hover only scales via inner svg
+   glow, disc itself never moves off center. */
+.card-art .card-play,.top-art .card-play,.ep-still .card-play,.studio-pop-art .card-play{
+  position:absolute;inset:0;margin:auto;left:0;right:0;top:0;bottom:0;
+  transform:none!important;translate:none}
+.card:hover .card-play,.card:focus-visible .card-play,
+.top-card:hover .card-play,.top-card:focus-visible .card-play,
+.ep-row:hover .card-play,.ep-row:focus-visible .card-play,
+.studio-pop-movie:hover .card-play,.studio-pop-movie:focus-visible .card-play{
+  transform:none!important;translate:none}
+.card-art .card-play svg,.top-art .card-play svg,.ep-still .card-play svg,.studio-pop-art .card-play svg{
+  margin-left:2px;transition:transform .22s cubic-bezier(.22,1,.36,1)}
+.card:hover .card-play svg,.top-card:hover .card-play svg,
+.ep-row:hover .card-play svg,.studio-pop-movie:hover .card-play svg{transform:scale(1.18)}
+/* Sticky server heading clear of expanded navbar at every width */
+.server-panel{top:124px}
+html{scroll-padding-top:164px}
+.server-panel,.server-head,.section,.studio,.section-head{scroll-margin-top:164px}
+@media(max-width:900px){.server-panel{position:static}}
+/* Orb icon silk-smooth: GPU layer, transform/opacity only */
+#theme-btn .theme-orb{will-change:transform;transform:translateZ(0);backface-visibility:hidden;
+  transition:transform .45s cubic-bezier(.22,1,.36,1),filter .3s ease}
+#theme-btn:hover .theme-orb,#theme-btn:focus-visible .theme-orb{transform:rotate(28deg) scale(1.08) translateZ(0)}
+#theme-btn:active .theme-orb{transform:rotate(12deg) scale(.96) translateZ(0);transition-duration:.12s}
+.theme-menu{will-change:opacity,transform;transform-origin:top right}
+/* Smoothness everywhere: compositor-friendly hovers, no layout anims */
+.card,.top-card,.poster-card,.server-btn,.chip-btn,.tab-btn{will-change:auto}
+.shelf{scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){.shelf{scroll-behavior:auto}#theme-btn .theme-orb{transition:none}}
