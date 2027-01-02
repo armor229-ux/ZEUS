@@ -4400,3 +4400,34 @@ html{scroll-padding-top:132px}
 .wp-invite b,#wp-room-code{font-size:clamp(12px,3.4vw,14px)!important;letter-spacing:.06em!important;line-height:1.55;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere;word-break:normal!important}
 .wp-chat{overscroll-behavior:contain;touch-action:pan-y}
 @media(max-width:640px){.player-wrap{padding-top:104px}.wp-head{top:-18px;margin:-18px -18px 0;padding:18px 18px 10px}.wp-send-row{bottom:-18px;margin:0 -18px -18px;padding:10px 18px 18px}}
+
+/* Retest 20270102q: Original contrast, sticky SERVER, party scroll/chat */
+/* Original contrast: muted/small text readable dark + bright */
+[data-skin="original"]{--muted:#e7defc}
+[data-skin="original"][data-theme="bright"]{--muted:#3d2766;--text:#140826}
+[data-skin="original"] .server-panel .server-text small{opacity:1;color:#e7defc}
+[data-skin="original"][data-theme="bright"] .server-panel .server-text small{color:#3d2766}
+[data-skin="original"] .server-btn.unavailable{opacity:.88}
+[data-skin="original"] .server-btn.unavailable .server-text small{color:#fda4af}
+[data-skin="original"][data-theme="bright"] .server-btn.unavailable .server-text small{color:#9f1239}
+[data-skin="original"] .card-sub,[data-skin="original"] .poster-card .s,[data-skin="original"] .cast small,[data-skin="original"] .empty,[data-skin="original"] .page .lede{color:var(--muted)!important}
+[data-skin="original"] .search-pill input::placeholder,[data-skin="original"] .wp-input::placeholder{color:rgba(231,222,252,.78)}
+[data-skin="original"][data-theme="bright"] .search-pill input::placeholder{color:#5b4486}
+[data-skin="original"] .wp-member-text small,[data-skin="original"] .wp-chat .wp-chat-empty,[data-skin="original"] .wp-or{color:rgba(255,255,255,.82)!important}
+[data-skin="original"] .hero-tag{color:#f3efff;text-shadow:0 1px 14px rgba(0,0,0,.55)}
+[data-skin="original"][data-theme="bright"] .settings-row small,[data-skin="original"][data-theme="bright"] .settings-line small{color:#3d2766!important}
+/* Sticky navbar must never cover SERVER: generous anchor offset */
+html{scroll-padding-top:148px}
+.server-panel,.server-head,.section,.studio,.section-head{scroll-margin-top:148px}
+.server-head{position:static}
+/* Party: head fixed in layout, only room/entry scrolls; chat + send never overlap */
+.wp-panel:not([hidden]){display:flex;flex-direction:column;overflow:hidden}
+.wp-head{position:static;flex:none;margin:0;padding:0;background:none}
+#wp-entry,#wp-room{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;min-height:0;scrollbar-width:thin;scrollbar-color:rgba(216,180,254,.65) transparent;padding-bottom:2px}
+#wp-entry::-webkit-scrollbar,#wp-room::-webkit-scrollbar{width:6px}
+#wp-entry::-webkit-scrollbar-thumb,#wp-room::-webkit-scrollbar-thumb{background:rgba(216,180,254,.55);border-radius:99px}
+.wp-chat{max-height:168px;flex:none}
+.wp-send-row{position:sticky;bottom:0;z-index:3;margin:0;padding:10px 0 4px;background:linear-gradient(0deg,rgba(30,14,64,.98) 78%,rgba(30,14,64,.86))}
+.wp-leave{margin-top:10px}
+@media(max-width:640px){.wp-panel{position:fixed;top:96px;right:12px;left:12px;width:auto;max-height:calc(100svh - 196px);z-index:55}.player:fullscreen .wp-panel,.player.is-fullscreen .wp-panel{top:58px;right:10px;left:10px;max-height:calc(100% - 128px)}}
+[data-skin="original"] .server-panel .server-btn.active .server-text small{color:#fff}

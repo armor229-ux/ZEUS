@@ -418,7 +418,7 @@ function hselClose(el, instant = false) {
   clearTimeout(el._hselTimer); cancelAnimationFrame(el._hselRaf);
   const panel = el._hselPanel || el.querySelector('.hsel-panel');
   if (!panel) return;
-  el.classList.remove('open'); delete el.dataset.openBy;
+  el.classList.remove('open'); delete el.dataset.openBy; delete el.dataset.hselPinned;
   el.querySelector('.hsel-btn').setAttribute('aria-expanded', 'false');
   panel.classList.remove('show');
   if (instant) { panel.hidden = true; panel.remove(); }
@@ -457,6 +457,7 @@ document.addEventListener('pointerout', e => {
     || (e.target.closest && e.target.closest('.hsel-panel') ? document.querySelector('[data-hsel].open') : null);
   if (el && !(e.relatedTarget && (el.contains(e.relatedTarget) || (el._hselPanel && el._hselPanel.contains(e.relatedTarget))))) {
     delete el.dataset.hselSuppress;
+    if (el.dataset.hselPinned) return; /* click-pinned: stays until pick/outside/2nd click */
     clearTimeout(el._hselTimer);
     const px = e.clientX, py = e.clientY;
     el._hselTimer = setTimeout(() => { const panel = el._hselPanel;
@@ -473,8 +474,14 @@ document.addEventListener('click', e => {
   const btn = e.target.closest && e.target.closest('.hsel-btn');
   if (btn) {
     const el = btn.closest('[data-hsel]');
-    if (el.classList.contains('open')) { el.dataset.hselSuppress = '1'; hselClose(el, true); }
-    else { delete el.dataset.hselSuppress; hselOpen(el, 'click'); }
+    /* First click after hover-open pins it (subtitles flaw: click used
+       to toggle shut, so picking needed a second open). Second click,
+       outside click, Escape or picking closes. */
+    if (el.classList.contains('open') && el.dataset.openBy === 'hover' && !el.dataset.hselPinned) {
+      el.dataset.hselPinned = '1'; el.dataset.openBy = 'click'; clearTimeout(el._hselTimer);
+    }
+    else if (el.classList.contains('open')) { el.dataset.hselSuppress = '1'; hselClose(el, true); }
+    else { delete el.dataset.hselSuppress; el.dataset.hselPinned = '1'; hselOpen(el, 'click'); }
     return;
   }
   document.querySelectorAll('[data-hsel].open').forEach(o => hselClose(o));
@@ -487,7 +494,7 @@ document.addEventListener('focusout', e => {
   const el = (e.target.closest && e.target.closest('[data-hsel]')) || (e.target.closest && e.target.closest('.hsel-panel') ? document.querySelector('[data-hsel].open') : null);
   if (el && !(e.relatedTarget && (el.contains(e.relatedTarget) || (el._hselPanel && el._hselPanel.contains(e.relatedTarget))))) {
     delete el.dataset.hselSuppress;
-    if (!el.matches(':hover')) hselClose(el);
+    if (!el.dataset.hselPinned && !el.matches(':hover')) hselClose(el);
   }
 });
 document.addEventListener('keydown', e => {
